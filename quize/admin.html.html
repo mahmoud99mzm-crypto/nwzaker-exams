@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>لوحة المشرف - nwzaker-exam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+</head>
+<body>
+<header class="site-header">
+  <a class="brand" href="index.html">nwzaker-exam <span>- لوحة المشرف</span></a>
+  <button id="logoutBtn" class="button button-small button-outline hidden" type="button">تسجيل خروج</button>
+</header>
+
+<main class="page-shell">
+<section id="loginBox" class="card login-box">
+  <h2>🔒 دخول المشرف</h2>
+  <form id="loginForm">
+    <div class="field"><label for="adminEmail">البريد الإلكتروني</label><input id="adminEmail" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="passInput">كلمة السر</label><input id="passInput" type="password" autocomplete="current-password" required></div>
+    <button type="submit" class="button" style="width:100%">دخول</button>
+  </form>
+  <p id="errMsg" class="error" role="alert"></p>
+</section>
+
+<div id="adminBox" class="hidden">
+  <div class="tabs">
+    <button class="tab active" data-tab="examsTab">الامتحانات</button>
+    <button class="tab" data-tab="videosTab">الفيديوهات</button>
+    <button class="tab" data-tab="studentsTab">الطلاب</button>
+  </div>
+  <p id="globalMsg" class="notice" role="status"></p>
+
+  <!-- الامتحانات -->
+  <section id="examsTab" class="tabpane">
+    <form id="examForm" class="card">
+      <h3>➕ إضافة امتحان</h3>
+      <div class="field"><label for="newExamTitle">اسم الامتحان</label><input id="newExamTitle" required></div>
+      <div class="field"><label for="examDesc">وصف (اختياري)</label><input id="examDesc"></div>
+      <div class="field"><label for="examDuration">مدة الامتحان بالدقائق</label><input id="examDuration" type="number" min="1" value="7" required></div>
+
+      <div class="card" style="background:#f0faf8">
+        <h4>📄 استيراد الأسئلة من ملف PDF</h4>
+        <p class="muted">يدعم ملفات PDF النصية والممسوحة ضوئيًا (OCR بالعربية). الأسئلة تظهر بالأسفل وتقدر تراجعها وتعدلها قبل الحفظ. المطلوب: أسئلة مرقمة، اختيارات أ ب ج د (أو A B C D)، وسطر "الإجابة: ب" بعد كل سؤال إن وُجد.</p>
+        <input id="pdfInput" type="file" accept="application/pdf">
+        <p id="pdfMsg" class="notice"></p>
+      </div>
+
+      <div id="questionEditors"></div>
+      <div class="form-actions">
+        <button id="addQuestionBtn" type="button" class="button button-secondary">+ إضافة سؤال</button>
+        <button id="saveExamBtn" type="submit" class="button">حفظ الامتحان والأسئلة</button>
+      </div>
+      <p id="examFormMessage" class="notice" role="status"></p>
+    </form>
+    <h3>الامتحانات الحالية</h3>
+    <div id="list" class="exam-grid"></div>
+  </section>
+
+  <!-- الفيديوهات -->
+  <section id="videosTab" class="tabpane hidden">
+    <form id="videoForm" class="card">
+      <h3>➕ إضافة فيديو من يوتيوب</h3>
+      <div class="field"><label>عنوان الفيديو</label><input id="vTitle" required></div>
+      <div class="field"><label>رابط يوتيوب</label><input id="vUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." required></div>
+      <div class="field"><label>وصف (اختياري)</label><input id="vDesc"></div>
+      <button class="button" type="submit">حفظ الفيديو</button>
+    </form>
+    <h3>الفيديوهات الحالية</h3>
+    <div id="videoList" class="exam-grid"></div>
+  </section>
+
+  <!-- الطلاب -->
+  <section id="studentsTab" class="tabpane hidden">
+    <div class="section-heading"><h3>معلومات الطلاب</h3><button id="refreshStudents" class="button button-small button-outline" type="button">تحديث</button></div>
+    <div class="form-actions"><input id="studentSearch" placeholder="بحث بالاسم أو الإيميل" style="max-width:320px"></div>
+    <div class="table-wrap" style="margin-top:12px">
+      <table>
+        <thead><tr><th>الاسم</th><th>الإيميل</th><th>آخر دخول</th><th>الامتحانات</th><th>متوسط الدرجات</th><th>الفيديوهات</th><th>إجراءات</th></tr></thead>
+        <tbody id="studentRows"><tr><td colspan="7" class="muted">جاري التحميل...</td></tr></tbody>
+      </table>
+    </div>
+    <div id="studentDetail" class="card hidden" style="margin-top:16px"></div>
+  </section>
+</div>
+</main>
+
+<script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+<script>
+const sb = window.supabaseClient;
+const $ = (id) => document.getElementById(id);
+const say = (el, text, type) => { el.textContent = text; el.className = "notice" + (type ? " " + type : ""); };
+const gmsg = (t, ty) => say($("globalMsg"), t, ty);
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
+
+/* ---------- تسجيل الدخول (Supabase Auth + جدول admins) ---------- */
+async function enter(session) {
+  const { data: row, error } = await sb.from("admins").select("user_id").eq("user_id", session.user.id).maybeSingle();
+  if (error || !row) {
+    await sb.auth.signOut();
+    say($("errMsg"), "هذا الحساب ليس مشرفًا.", "error");
+    return;
+  }
+  $("loginBox").classList.add("hidden");
+  $("adminBox").classList.remove("hidden");
+  $("logoutBtn").classList.remove("hidden");
+  loadExams(); loadVideos();
+}
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  say($("errMsg"), "");
+  const { data, error } = await sb.auth.signInWithPassword({ email: $("adminEmail").value.trim(), password: $("passInput").value });
+  if (error) { say($("errMsg"), "بيانات الدخول غير صحيحة.", "error"); return; }
+  enter(data.session);
+});
+$("logoutBtn").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+sb.auth.getSession().then(({ data }) => { if (data.session) enter(data.session); });
+
+document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => {
+  document.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+  document.querySelectorAll(".tabpane").forEach((p) => p.classList.toggle("hidden", p.id !== t.dataset.tab));
+  if (t.dataset.tab === "studentsTab") loadStudents();
+}));
+
+/* ---------- محرر الأسئلة ---------- */
+let qn = 0;
+function addQuestion(q) {
+  q = q || {};
+  qn += 1;
+  const ed = document.createElement("section");
+  ed.className = "question-editor";
+  ed.innerHTML = `
+    <div class="question-heading"><h4>سؤال</h4><button type="button" class="button button-small button-danger" data-remove>حذف السؤال</button></div>
+    <label class="block">نص السؤال<textarea data-f="question_text" required></textarea></label>
+    ${["a","b","c","d"].map((k, i) => `<label class="block">الاختيار ${"أبجد"[i]}<input data-f="option_${k}" required></label>`).join("")}
+    <div class="answer-options"><strong>الإجابة الصحيحة:</strong>
+      ${["a","b","c","d"].map((k, i) => `<label><input type="radio" name="c${qn}" value="${k}" required> ${"أبجد"[i]}</label>`).join("")}
+    </div>`;
+  ed.querySelector('[data-f="question_text"]').value = q.question_text || "";
+  ["a","b","c","d"].forEach((k) => ed.querySelector(`[data-f="option_${k}"]`).value = q["option_" + k] || "");
+  if (q.correct_option) { const r = ed.querySelector(`input[type=radio][value="${q.correct_option}"]`); if (r) r.checked = true; }
+  $("questionEditors").append(ed);
+  renumber();
+}
+function renumber() { [...$("questionEditors").children].forEach((e, i) => e.querySelector("h4").textContent = "السؤال " + (i + 1)); }
+$("addQuestionBtn").addEventListener("click", () => addQuestion());
+$("questionEditors").addEventListener("click", (e) => {
+  if (!e.target.closest("[data-remove]")) return;
+  if ($("questionEditors").children.length === 1) return say($("examFormMessage"), "لازم يكون في الامتحان سؤال واحد على الأقل.", "error");
+  e.target.closest(".question-editor").remove(); renumber();
+});
+addQuestion();
+
+/* ---------- استيراد PDF ---------- */
+const AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+const BIDI = /[\u200e\u200f\u202a-\u202e\u2066-\u2069\u061c]/g;
+const norm = (s) => s.normalize("NFKC").replace(BIDI, "").replace(/[٠-٩]/g, (d) => AR_DIGITS.indexOf(d)).replace(/[۰-۹]/g, (d) => "۰۱۲۳۴۵۶۷۸۹".indexOf(d)).replace(/ـ/g, "").replace(/[\u064B-\u0652]/g, "");
+const L2K = { "أ": "a", "ا": "a", "إ": "a", "آ": "a", "ب": "b", "ج": "c", "د": "d", a: "a", b: "b", c: "c", d: "d", A: "a", B: "b", C: "c", D: "d" };
+const LET = "أاإآبجدabcdABCD";
+const NOTLET = "(?![\\u0600-\\u06FFA-Za-z])";
+
+// يحوّل عناصر pdf.js (حرف حرف بترتيب بصري) إلى أسطر نص منطقية
+function itemsToLines(items) {
+  const rows = [];
+  items.forEach((it) => {
+    if (!it.str) return;
+    const y = it.transform[5], x = it.transform[4];
+    let row = rows.find((r) => Math.abs(r.y - y) < 3);
+    if (!row) { row = { y, items: [] }; rows.push(row); }
+    row.items.push({ x, w: it.width || 0, s: it.str });
+  });
+  return rows.sort((a, b) => b.y - a.y).map((r) => {
+    const all = r.items.map((i) => i.s).join("");
+    const rtl = /[\u0600-\u06FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(all);
+    let list = r.items.sort((a, b) => rtl ? (b.x - a.x) : (a.x - b.x));
+    if (rtl) {
+      // الأرقام والحروف اللاتينية تُقرأ من اليسار لليمين داخل السطر العربي: نعيد ترتيبها
+      const isAl = (s) => /^[0-9A-Za-z]+$/.test(s);
+      const isNeutral = (s) => /^[\s+\-=.,\/%×÷:*^]+$/.test(s);
+      const out = []; let i = 0;
+      while (i < list.length) {
+        if (isAl(list[i].s)) {
+          let j = i, last = i;
+          while (j + 1 < list.length && (isAl(list[j + 1].s) || isNeutral(list[j + 1].s))) { j++; if (isAl(list[j].s)) last = j; }
+          out.push(...list.slice(i, last + 1).reverse());
+          i = last + 1;
+        } else { out.push(list[i]); i++; }
+      }
+      list = out;
+    }
+    let t = list.map((i) => i.s).join("");
+    t = t.normalize("NFKC").replace(BIDI, "");
+    if (rtl) {
+      t = t.replace(/[()\[\]<>]/g, (c) => ({ "(": ")", ")": "(", "[": "]", "]": "[", "<": ">", ">": "<" }[c]));
+      t = t.replace(/ا([أإآ])ل/g, "ال$1"); // خلل ترتيب لام-ألف مع الهمزة في بعض ملفات Chrome
+    }
+    return t.replace(/\s+/g, " ").trim();
+  }).filter(Boolean);
+}
+
+function parseQuestions(raw) {
+  const lines = norm(raw).split(/\r?\n/).map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean);
+  const qs = []; let cur = null, last = null;
+  const qRe = /^(?:السؤال|سؤال|س|Q(?:uestion)?)?\s*(\d{1,3})\s*[\.\-\):،]\s*(.+)$/i;
+  const oRe = new RegExp("^[\\(\\[]?\\s*([" + LET + "])\\s*[\\)\\.\\-:\\]،]\\s*(.+)$");
+  const aRe = new RegExp("(?:ال[إأا]جاب[ةه]|الجواب|Answer|Ans)\\s*(?:الصحيح[ةه])?\\s*(?:هي|is)?\\s*[:：\\-]?\\s*[\\(\\[]?\\s*([" + LET + "])" + NOTLET, "i");
+  const marker = new RegExp("(?:^|\\s)[\\(\\[]?([" + LET + "])\\s*[\\)\\.\\-:\\]،]\\s+", "g");
+
+  const feed = (line) => {
+    const am = line.match(aRe);
+    if (am && cur) { cur.correct_option = L2K[am[1]] || ""; last = null; return; }
+    const om = cur && line.match(oRe);
+    if (om && L2K[om[1]]) {
+      // سطر فيه أكثر من اختيار (أ) ... ب) ... ج) ... )
+      const marks = [...line.matchAll(marker)].filter((m) => L2K[m[1]]);
+      const keys = marks.map((m) => L2K[m[1]]);
+      if (marks.length >= 2 && keys[0] === "a" && keys.slice(1).every((k, i) => k > keys[i])) {
+        marks.forEach((m, i) => {
+          const start = m.index + m[0].length, end = i + 1 < marks.length ? marks[i + 1].index : line.length;
+          cur["option_" + L2K[m[1]]] = line.slice(start, end).trim(); last = "option_" + L2K[m[1]];
+        });
+        return;
+      }
+      cur["option_" + L2K[om[1]]] = om[2].trim(); last = "option_" + L2K[om[1]]; return;
+    }
+    const qm = line.match(qRe);
+    if (qm) { cur = { question_text: qm[2].trim(), option_a: "", option_b: "", option_c: "", option_d: "", correct_option: "" }; qs.push(cur); last = "question_text"; return; }
+    if (cur && last) cur[last] += " " + line;
+  };
+  lines.forEach(feed);
+  return qs.filter((q) => q.question_text);
+}
+
+async function pdfToText(file, onProgress) {
+  const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+  let text = "";
+  for (let p = 1; p <= pdf.numPages; p++) {
+    onProgress(`قراءة النص: صفحة ${p} من ${pdf.numPages}`);
+    const content = await (await pdf.getPage(p)).getTextContent();
+    text += itemsToLines(content.items).join("\n") + "\n";
+  }
+  return { text, pdf };
+}
+async function pdfOcr(pdf, onProgress) {
+  if (!window.Tesseract) throw new Error("تعذر تحميل مكتبة OCR");
+  const worker = await Tesseract.createWorker("ara+eng");
+  let text = "";
+  for (let p = 1; p <= pdf.numPages; p++) {
+    onProgress(`OCR: صفحة ${p} من ${pdf.numPages} (قد يستغرق دقائق)`);
+    const page = await pdf.getPage(p);
+    const vp = page.getViewport({ scale: 2.5 });
+    const canvas = document.createElement("canvas");
+    canvas.width = vp.width; canvas.height = vp.height;
+    await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+    const { data } = await worker.recognize(canvas);
+    text += data.text + "\n";
+  }
+  await worker.terminate();
+  return text;
+}
+$("pdfInput").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const msg = $("pdfMsg");
+  try {
+    if (!window.pdfjsLib) throw new Error("تعذر تحميل قارئ PDF، تأكد من الإنترنت");
+    const prog = (t) => say(msg, t);
+    let { text, pdf } = await pdfToText(file, prog);
+    let qs = parseQuestions(text);
+    if (text.replace(/\s/g, "").length < 40 * pdf.numPages || !qs.length) {
+      prog("الملف يبدو ممسوحًا ضوئيًا، جاري استخدام OCR...");
+      text = await pdfOcr(pdf, prog);
+      qs = parseQuestions(text);
+    }
+    if (!qs.length) { say(msg, "ما قدرتش أستخرج أسئلة. تأكد أن الأسئلة مرقمة (1. 2. ...) والاختيارات أ) ب) ج) د).", "error"); return; }
+    $("questionEditors").replaceChildren(); qn = 0;
+    qs.forEach(addQuestion);
+    const noAns = qs.filter((q) => !q.correct_option).length;
+    say(msg, `تم استخراج ${qs.length} سؤال.${noAns ? ` ${noAns} سؤال بدون إجابة صحيحة، حددها يدويًا.` : ""} راجع الأسئلة بالأسفل قبل الحفظ، خصوصًا مع OCR.`, "success");
+    $("questionEditors").scrollIntoView({ behavior: "smooth" });
+  } catch (err) { console.error(err); say(msg, "تعذر قراءة الملف: " + err.message, "error"); }
+});
+
+/* ---------- حفظ امتحان ---------- */
+$("examForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const msg = $("examFormMessage");
+  const questions = [...$("questionEditors").querySelectorAll(".question-editor")].map((ed) => {
+    const o = {};
+    ed.querySelectorAll("[data-f]").forEach((i) => o[i.dataset.f] = i.value.trim());
+    o.correct_option = ed.querySelector("input[type=radio]:checked")?.value;
+    return o;
+  });
+  if (!questions.length || questions.some((q) => !q.correct_option)) return say(msg, "أضف سؤالًا واحدًا على الأقل وحدد إجابته الصحيحة.", "error");
+  $("saveExamBtn").disabled = true; say(msg, "جاري الحفظ...");
+  let examId;
+  try {
+    const { data: exam, error } = await sb.from("exams").insert({ title: $("newExamTitle").value.trim(), description: $("examDesc").value.trim(), duration_minutes: Number($("examDuration").value) }).select("id").single();
+    if (error) throw error;
+    examId = exam.id;
+    const { error: qe } = await sb.from("questions").insert(questions.map((q) => ({ ...q, exam_id: examId })));
+    if (qe) throw qe;
+  } catch (error) {
+    if (examId) await sb.from("exams").delete().eq("id", examId);
+    say(msg, "تعذر الحفظ: " + error.message, "error");
+    $("saveExamBtn").disabled = false; return;
+  }
+  $("saveExamBtn").disabled = false;
+  $("examForm").reset(); $("examDuration").value = "7"; $("questionEditors").replaceChildren(); qn = 0; addQuestion(); say($("pdfMsg"), "");
+  say(msg, "تم حفظ الامتحان والأسئلة بنجاح.", "success");
+  loadExams();
+});
+
+/* ---------- قائمة الامتحانات ---------- */
+async function loadExams() {
+  const { data, error } = await sb.from("exams").select("*").order("created_at", { ascending: false });
+  if (error) { $("list").textContent = "خطأ: " + error.message; return; }
+  $("list").innerHTML = data.length ? "" : '<p class="muted">مفيش امتحانات</p>';
+  data.forEach((e) => {
+    const c = document.createElement("article");
+    c.className = "exam-card";
+    c.innerHTML = `<h3>${esc(e.title)}</h3><span class="pill">${e.duration_minutes || 0} دقيقة</span>
+      <div class="card-actions"><button class="button button-small button-secondary" data-a="edit">تعديل</button><button class="button button-small button-danger" data-a="del">حذف</button></div>`;
+    c.querySelector('[data-a=edit]').onclick = async () => {
+      const t = prompt("اسم الامتحان:", e.title); if (!t) return;
+      const d = prompt("المدة بالدقائق:", e.duration_minutes); if (!d || isNaN(Number(d))) return;
+      const { error } = await sb.from("exams").update({ title: t.trim(), duration_minutes: Number(d) }).eq("id", e.id);
+      error ? gmsg(error.message, "error") : (gmsg("تم التعديل.", "success"), loadExams());
+    };
+    c.querySelector('[data-a=del]').onclick = async () => {
+      if (!confirm("متأكد تمسح الامتحان وأسئلته؟")) return;
+      await sb.from("questions").delete().eq("exam_id", e.id);
+      const { error } = await sb.from("exams").delete().eq("id", e.id);
+      error ? gmsg(error.message, "error") : (gmsg("اتمسح.", "success"), loadExams());
+    };
+    $("list").append(c);
+  });
+}
+
+/* ---------- الفيديوهات ---------- */
+$("videoForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!youtubeId($("vUrl").value)) return gmsg("رابط يوتيوب غير صالح.", "error");
+  const { error } = await sb.from("videos").insert({ title: $("vTitle").value.trim(), youtube_url: $("vUrl").value.trim(), description: $("vDesc").value.trim() });
+  if (error) return gmsg("تعذر الحفظ: " + error.message, "error");
+  e.target.reset(); gmsg("تم حفظ الفيديو.", "success"); loadVideos();
+});
+async function loadVideos() {
+  const { data, error } = await sb.from("videos").select("*").order("created_at", { ascending: false });
+  if (error) { $("videoList").textContent = "خطأ: " + error.message; return; }
+  $("videoList").innerHTML = data.length ? "" : '<p class="muted">مفيش فيديوهات</p>';
+  data.forEach((v) => {
+    const c = document.createElement("article");
+    c.className = "exam-card";
+    c.innerHTML = `<h3>${esc(v.title)}</h3><p>${esc(v.youtube_url)}</p><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
+    c.querySelector("button").onclick = async () => {
+      if (!confirm("حذف الفيديو؟")) return;
+      const { error } = await sb.from("videos").delete().eq("id", v.id);
+      error ? gmsg(error.message, "error") : loadVideos();
+    };
+    $("videoList").append(c);
+  });
+}
+
+/* ---------- الطلاب ---------- */
+let students = [], resultsAll = [], viewsAll = [], activityAll = [], badgesAll = [], videoTitles = {};
+async function callFn(body) {
+  const { data, error } = await sb.functions.invoke("hyper-api", { body });
+  if (error) {
+    let m = error.message;
+    try { const j = await error.context.json(); if (j.error) m = j.error; } catch (_) {}
+    throw new Error(m);
+  }
+  if (data?.error) throw new Error(data.error);
+  return data;
+}
+async function loadStudents() {
+  $("studentRows").innerHTML = '<tr><td colspan="7" class="muted">جاري التحميل...</td></tr>';
+  try {
+    const [u, r, v, a, vids, b] = await Promise.all([
+      callFn({ action: "list" }),
+      sb.from("exam_results").select("*").order("created_at", { ascending: false }),
+      sb.from("video_views").select("*").order("watched_at", { ascending: false }),
+      sb.from("student_activity").select("*").order("created_at", { ascending: false }).limit(2000),
+      sb.from("videos").select("id, title"),
+      sb.from("student_badges").select("*").order("awarded_at", { ascending: false })
+    ]);
+    badgesAll = b.data || [];
+    students = u.users; resultsAll = r.data || []; viewsAll = v.data || []; activityAll = a.data || [];
+    videoTitles = Object.fromEntries((vids.data || []).map((x) => [x.id, x.title]));
+    renderStudents();
+  } catch (e) {
+    $("studentRows").innerHTML = `<tr><td colspan="7" class="error">تعذر تحميل الطلاب: ${esc(e.message)}. تأكد من نشر دالة hyper-api.</td></tr>`;
+  }
+}
+const pct = (x) => x.total ? Math.round(100 * x.score / x.total) : 0;
+function renderStudents() {
+  const q = $("studentSearch").value.trim().toLowerCase();
+  const rows = students.filter((s) => !q || (s.email || "").toLowerCase().includes(q) || (s.name || "").toLowerCase().includes(q));
+  $("studentRows").innerHTML = rows.length ? "" : '<tr><td colspan="7" class="muted">لا يوجد طلاب</td></tr>';
+  rows.forEach((s) => {
+    const res = resultsAll.filter((x) => x.user_id === s.id);
+    const vw = new Set(viewsAll.filter((x) => x.user_id === s.id).map((x) => x.video_id));
+    const avg = res.length ? Math.round(res.reduce((n, x) => n + pct(x), 0) / res.length) + "%" : "-";
+    const tr = document.createElement("tr");
+    const nb = badgesAll.filter((x) => x.user_id === s.id).length;
+    tr.innerHTML = `<td>${esc(s.name || "-")}${nb ? ` <span class="badge">🏅 ${nb}</span>` : ""}</td><td>${esc(s.email)}</td><td>${fmtDate(s.last_sign_in_at)}</td><td>${res.length}</td><td>${avg}</td><td>${vw.size}</td>
+      <td><div class="card-actions"><button class="button button-small" data-a="info">التفاصيل</button><button class="button button-small" style="background:linear-gradient(135deg,#a855f7,#6366f1)" data-a="badge">شارة</button><button class="button button-small button-secondary" data-a="pw">كلمة السر</button><button class="button button-small button-danger" data-a="del">حذف</button></div></td>`;
+    tr.querySelector("[data-a=info]").onclick = () => showStudent(s);
+    tr.querySelector("[data-a=badge]").onclick = () => { showStudent(s); document.getElementById("badgeLabel")?.focus(); };
+    tr.querySelector("[data-a=pw]").onclick = async () => {
+      const p = prompt("كلمة السر الجديدة للطالب (6 أحرف على الأقل):"); if (!p) return;
+      try { await callFn({ action: "set_password", user_id: s.id, password: p }); gmsg("تم تغيير كلمة السر.", "success"); } catch (e) { gmsg(e.message, "error"); }
+    };
+    tr.querySelector("[data-a=del]").onclick = async () => {
+      if (!confirm(`حذف الطالب ${s.email} نهائيًا مع كل درجاته؟`)) return;
+      try { await callFn({ action: "delete", user_id: s.id }); gmsg("تم حذف الطالب.", "success"); $("studentDetail").classList.add("hidden"); loadStudents(); } catch (e) { gmsg(e.message, "error"); }
+    };
+    $("studentRows").append(tr);
+  });
+}
+function showStatsTable(head, rows) {
+  return `<div class="table-wrap"><table><thead><tr>${head.map((h) => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.length ? rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("") : `<tr><td colspan="${head.length}" class="muted">لا يوجد</td></tr>`}</tbody></table></div>`;
+}
+function showStudent(s) {
+  const names = { login: "تسجيل دخول", start_exam: "بدء امتحان", finish_exam: "إنهاء امتحان", watch_video: "مشاهدة فيديو" };
+  const box = $("studentDetail");
+  box.classList.remove("hidden");
+  box.innerHTML = `<h3>${esc(s.name || s.email)}</h3><p class="muted">${esc(s.email)} | تاريخ التسجيل: ${fmtDate(s.created_at)} | آخر دخول: ${fmtDate(s.last_sign_in_at)}</p>
+    <h4>الشارات</h4>
+    <div id="badgeList" class="form-actions"></div>
+    <form id="badgeForm" class="form-actions" style="margin:10px 0">
+      <select id="badgePreset" style="max-width:220px">
+        <option value="🌟|متفوق">🌟 متفوق</option><option value="🏆|الأول على الدفعة">🏆 الأول على الدفعة</option>
+        <option value="🔥|مجتهد">🔥 مجتهد</option><option value="📈|تحسّن ملحوظ">📈 تحسّن ملحوظ</option>
+        <option value="🎯|درجة كاملة">🎯 درجة كاملة</option><option value="⏰|منتظم">⏰ منتظم</option>
+        <option value="custom">✏️ شارة مخصصة...</option>
+      </select>
+      <input id="badgeLabel" placeholder="اسم الشارة المخصصة" class="hidden" style="max-width:220px">
+      <button class="button button-small" type="submit">منح الشارة</button>
+    </form>
+    <h4>الدرجات</h4>${showStatsTable(["الامتحان", "الدرجة", "النسبة", "التاريخ"], resultsAll.filter((x) => x.user_id === s.id).map((x) => [x.exam_title, `${x.score}/${x.total}`, pct(x) + "%", fmtDate(x.created_at)]))}
+    <h4>الفيديوهات التي شاهدها</h4>${showStatsTable(["الفيديو", "التاريخ"], viewsAll.filter((x) => x.user_id === s.id).map((x) => [videoTitles[x.video_id] || "فيديو محذوف", fmtDate(x.watched_at)]))}
+    <h4>سجل النشاط</h4>${showStatsTable(["النشاط", "التفاصيل", "التاريخ"], activityAll.filter((x) => x.user_id === s.id).slice(0, 100).map((x) => [names[x.action] || x.action, x.details, fmtDate(x.created_at)]))}`;
+  const renderBadges = () => {
+    const list = document.getElementById("badgeList");
+    const mine = badgesAll.filter((x) => x.user_id === s.id);
+    list.innerHTML = mine.length ? "" : '<span class="muted">لا توجد شارات بعد</span>';
+    mine.forEach((b) => {
+      const el = document.createElement("span");
+      el.className = "badge";
+      el.textContent = `${b.icon || "🏅"} ${b.label} `;
+      const x = document.createElement("button");
+      x.type = "button"; x.textContent = "✕"; x.title = "سحب الشارة";
+      x.style.cssText = "border:0;background:transparent;cursor:pointer;color:#92400e";
+      x.onclick = async () => {
+        if (!confirm("سحب هذه الشارة من الطالب؟")) return;
+        const { error } = await sb.from("student_badges").delete().eq("id", b.id);
+        if (error) return gmsg(error.message, "error");
+        badgesAll = badgesAll.filter((y) => y.id !== b.id); renderBadges(); renderStudents();
+      };
+      el.append(x); list.append(el);
+    });
+  };
+  renderBadges();
+  const preset = document.getElementById("badgePreset"), custom = document.getElementById("badgeLabel");
+  preset.onchange = () => custom.classList.toggle("hidden", preset.value !== "custom");
+  document.getElementById("badgeForm").onsubmit = async (e) => {
+    e.preventDefault();
+    let icon = "🏅", label;
+    if (preset.value === "custom") { label = custom.value.trim(); } else { [icon, label] = preset.value.split("|"); }
+    if (!label) return gmsg("اكتب اسم الشارة.", "error");
+    const { data, error } = await sb.from("student_badges").insert({ user_id: s.id, label, icon }).select().single();
+    if (error) return gmsg("تعذر منح الشارة: " + error.message + " (تأكد من تشغيل migration.sql)", "error");
+    badgesAll.unshift(data); custom.value = ""; renderBadges(); renderStudents(); gmsg("تم منح الشارة.", "success");
+  };
+  box.scrollIntoView({ behavior: "smooth" });
+}
+$("studentSearch").addEventListener("input", renderStudents);
+$("refreshStudents").addEventListener("click", loadStudents);
+</script>
+</body>
+</html>
