@@ -4,13 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>دخول الطالب - nwzaker-exam</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <main class="quiz-wrap">
     <div class="row-between quiz-top">
       <a class="brand" href="index.html">nwzaker-exam <span>- دخول الطالب</span></a>
       <span id="timer" class="timer"></span>
+      <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="profile.html">حسابي</a>
+      <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="videos.html">الفيديوهات</a>
     </div>
     <section class="quiz-box">
       <p id="statusMessage" class="notice" role="status"></p>
@@ -59,6 +63,7 @@
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
   <script src="questions.js"></script>
 </body>
 </html>

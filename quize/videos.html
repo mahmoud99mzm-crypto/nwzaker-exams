@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>الفيديوهات - nwzaker-exam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">nwzaker-exam <span>- الفيديوهات</span></a>
+    <nav class="form-actions">
+      <a class="button button-small button-outline" href="index.html">الامتحانات</a>
+      <a class="button button-small button-outline" href="profile.html">حسابي</a>
+    </nav>
+  </header>
+  <main class="page-shell">
+    <div class="section-heading"><h1>فيديوهات الشرح</h1><span id="count" class="muted"></span></div>
+    <p id="msg" class="notice" role="status">جاري التحميل...</p>
+    <div id="grid" class="video-grid"></div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+  <script>
+  (async () => {
+    const msg = document.getElementById("msg"), grid = document.getElementById("grid");
+    const sb = window.supabaseClient;
+    const { data: sess } = await sb.auth.getSession();
+    const uid = sess?.session?.user?.id;
+    const { data, error } = await sb.from("videos").select("*").order("created_at", { ascending: false });
+    if (error) { msg.textContent = "تعذر تحميل الفيديوهات: " + error.message; msg.className = "notice error"; return; }
+    if (!data.length) { msg.textContent = "لسه مفيش فيديوهات."; return; }
+    msg.textContent = uid ? "" : "سجّل دخولك من صفحة دخول الطالب عشان يتسجل لك الفيديوهات اللي شفتها.";
+    document.getElementById("count").textContent = data.length + " فيديو";
+    data.forEach((v) => {
+      const id = youtubeId(v.youtube_url);
+      const card = document.createElement("article");
+      card.className = "card video-card";
+      card.innerHTML = `<h3>${esc(v.title)}</h3>` +
+        (id ? `<div class="thumb"><button class="button play" type="button">▶ تشغيل الفيديو</button></div>` : `<p class="error">رابط غير صالح</p>`) +
+        (v.description ? `<p class="muted">${esc(v.description)}</p>` : "");
+      const btn = card.querySelector(".play");
+      if (btn) btn.addEventListener("click", async () => {
+        card.querySelector(".thumb").innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+        if (uid) {
+          await sb.from("video_views").insert({ user_id: uid, video_id: v.id });
+          logActivity("watch_video", v.title);
+        }
+      });
+      grid.append(card);
+    });
+  })();
+  </script>
+</body>
+</html>

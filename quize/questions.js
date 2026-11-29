@@ -25,7 +25,8 @@ let questions = [];
 let currentIndex = 0;
 let score = 0;
 let selectedOption = null;
-let answer =[];
+let answers = [];
+let finished = false;
 let timerInterval = null;
 let secondsRemaining = 0;
 let authMode = "login";
@@ -66,7 +67,7 @@ function updateTimer() {
 }
 
 function renderQuestion() {
-  selectedOption = null;
+  selectedOption = answers[currentIndex] || null;
   resultBoxEl.textContent = "";
   const question = questions[currentIndex];
   progressEl.textContent = `السؤال ${currentIndex + 1} من ${questions.length}`;
@@ -78,6 +79,7 @@ function renderQuestion() {
     option.type = "button";
     option.className = "option-button";
     option.textContent = `${key.toUpperCase()}) ${question[`option_${key}`] || ""}`;
+    if (selectedOption === key) option.classList.add("selected");
     option.addEventListener("click", () => {
       selectedOption = key;
       optionsBoxEl.querySelectorAll(".option-button").forEach((button) => button.classList.remove("selected"));
@@ -86,6 +88,7 @@ function renderQuestion() {
     optionsBoxEl.append(option);
   });
   nextBtnEl.textContent = currentIndex === questions.length - 1 ? "إنهاء الامتحان" : "السؤال التالي";
+  if (prevBtnEl) prevBtnEl.disabled = currentIndex === 0;
 }
 
 async function loadAvailableExams() {
@@ -132,8 +135,24 @@ async function loadAvailableExams() {
   showStatus("");
 }
 
+async function saveResult() {
+  try {
+    const { data } = await window.supabaseClient.auth.getSession();
+    const uid = data?.session?.user?.id;
+    if (!uid) return;
+    await window.supabaseClient.from("exam_results").insert({
+      user_id: uid, exam_id: String(examId), exam_title: titleEl.textContent, score, total: questions.length
+    });
+    await window.logActivity("finish_exam", `${titleEl.textContent}: ${score}/${questions.length}`);
+  } catch (e) { console.warn("could not save result", e); }
+}
+
 function finishExam() {
-  if (!questions.length || nextBtnEl.disabled) return;
+  if (!questions.length || finished) return;
+  finished = true;
+  score = questions.reduce((n, q, i) => n + (answers[i] && answers[i] === String(q.correct_option).toLowerCase() ? 1 : 0), 0);
+  saveResult();
+  if (prevBtnEl) prevBtnEl.classList.add("hidden");
   clearInterval(timerInterval);
   nextBtnEl.disabled = true;
   progressEl.textContent = "";
@@ -157,10 +176,17 @@ nextBtnEl.addEventListener("click", () => {
     resultBoxEl.className = "notice error";
     return;
   }
-  if (selectedOption === String(questions[currentIndex].correct_option).toLowerCase()) score += 1;
+  answers[currentIndex] = selectedOption;
   currentIndex += 1;
   if (currentIndex < questions.length) renderQuestion();
   else finishExam();
+});
+
+if (prevBtnEl) prevBtnEl.addEventListener("click", () => {
+  if (currentIndex === 0 || finished) return;
+  if (selectedOption) answers[currentIndex] = selectedOption;
+  currentIndex -= 1;
+  renderQuestion();
 });
 
 async function loadExam() {
@@ -202,7 +228,9 @@ async function loadExam() {
   studentAuthForm.classList.add("hidden");
   quizContentEl.classList.remove("hidden");
   showStatus("");
+  answers = []; currentIndex = 0; score = 0; finished = false;
   renderQuestion();
+  window.logActivity("start_exam", exam.title || "");
   if (secondsRemaining > 0) {
     updateTimer();
     timerInterval = window.setInterval(updateTimer, 1000);
@@ -262,6 +290,8 @@ studentAuthForm.addEventListener("submit", async (event) => {
     }
 
     console.log(`[student-auth] ${authMode} succeeded`);
+    sessionStorage.setItem("loginLogged", "1");
+    window.logActivity("login", "email");
     logoutBtn.classList.remove("hidden");
     showStatus("تم تسجيل الدخول.", "success");
     if (examId) await loadExam();
@@ -316,6 +346,7 @@ async function signOutStudent() {
     return;
   }
   clearInterval(timerInterval);
+  sessionStorage.removeItem("loginLogged");
   logoutBtn.classList.add("hidden");
   studentAuthForm.reset();
   setAuthMode("login");
@@ -340,6 +371,7 @@ if (!window.supabaseClient) {
       return;
     }
     if (!data.session) return;
+    if (!sessionStorage.getItem("loginLogged")) { sessionStorage.setItem("loginLogged", "1"); window.logActivity("login", "session"); }
     logoutBtn.classList.remove("hidden");
     if (examId) loadExam();
     else loadAvailableExams();

@@ -5,12 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#123c35">
   <title>nwzaker-exam</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <header class="site-header">
     <a class="brand" href="index.html">nwzaker-exam <span>- امتحانات</span></a>
     <nav class="form-actions">
+      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
+      <a class="button button-small button-outline" href="profile.html">حسابي</a>
       <a class="button button-small button-outline" href="login.html">دخول الطالب</a>
       <a class="button button-small button-outline" href="admin.html">دخول المشرف</a>
     </nav>
@@ -20,7 +24,7 @@
     <section class="hero">
       <p class="eyebrow">اختبر معلوماتك</p>
       <h1>جاهز تبدأ امتحانك؟</h1>
-      <p>اختار امتحانك وابدأ في أي وقت.</p>
+      <p>اختار امتحانك وابدأ في أي وقت، وشوف فيديوهات الشرح ومتابعة درجاتك.</p>
     </section>
     <section aria-labelledby="examsTitle">
       <div class="section-heading">
@@ -35,6 +39,7 @@
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
   <script src="Script.js"></script>
 </body>
 </html>
