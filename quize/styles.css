@@ -112,3 +112,16 @@ tbody tr:hover{background:#f3fbf9}
 .video-card iframe,.video-card .thumb{border-radius:12px}
 .video-card .thumb{background:linear-gradient(135deg,#123c35,#0f766e);aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* مراجعة الإجابات بعد الامتحان */
+#reviewBox{margin-top:22px}
+#reviewBox>h2{text-align:center;color:var(--dark)}
+.review-item{border-radius:14px;padding:14px 16px;margin:12px 0;border:2px solid var(--line);background:#fff;animation:rise .4s ease both}
+.review-item.ok{border-color:#86efac;background:#f0fdf4}
+.review-item.bad{border-color:#fca5a5;background:#fef2f2}
+.review-item.skip{border-color:#fcd34d;background:#fffbeb}
+.review-item h3{margin:0 0 8px;font-size:1.05rem}
+.review-option{padding:6px 10px;border-radius:8px;margin:4px 0}
+.review-option.is-correct{background:#bbf7d0;font-weight:700;color:#14532d}
+.review-option.is-wrong{background:#fecaca;font-weight:700;color:#7f1d1d}
+.review-verdict{margin:8px 0 0;font-weight:700}

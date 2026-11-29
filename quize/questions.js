@@ -135,6 +135,41 @@ async function loadAvailableExams() {
   showStatus("");
 }
 
+function renderReview() {
+  const old = document.getElementById("reviewBox");
+  if (old) old.remove();
+  const box = document.createElement("section");
+  box.id = "reviewBox";
+  const right = questions.filter((q, i) => answers[i] && answers[i] === String(q.correct_option).toLowerCase()).length;
+  const head = document.createElement("h2");
+  head.textContent = `مراجعة الإجابات: ${right} صح و ${questions.length - right} غلط`;
+  box.append(head);
+  const names = { a: "أ", b: "ب", c: "ج", d: "د" };
+  questions.forEach((q, i) => {
+    const correct = String(q.correct_option).toLowerCase();
+    const mine = answers[i] || null;
+    const ok = mine === correct;
+    const item = document.createElement("article");
+    item.className = `review-item ${ok ? "ok" : mine ? "bad" : "skip"}`;
+    const title = document.createElement("h3");
+    title.textContent = `${i + 1}. ${q.question_text}`;
+    item.append(title);
+    ["a", "b", "c", "d"].forEach((k) => {
+      const row = document.createElement("div");
+      row.className = "review-option" + (k === correct ? " is-correct" : "") + (k === mine && !ok ? " is-wrong" : "");
+      const mark = k === correct ? "✔ " : (k === mine ? "✘ " : "");
+      row.textContent = `${mark}${names[k]}) ${q[`option_${k}`] || ""}${k === mine ? "  (إجابتك)" : ""}`;
+      item.append(row);
+    });
+    const verdict = document.createElement("p");
+    verdict.className = "review-verdict";
+    verdict.textContent = ok ? "إجابتك صحيحة ✔" : mine ? `إجابتك غلط ✘، الإجابة الصحيحة: ${names[correct] || correct}` : `لم تجب. الإجابة الصحيحة: ${names[correct] || correct}`;
+    item.append(verdict);
+    box.append(item);
+  });
+  resultBoxEl.after(box);
+}
+
 async function saveResult() {
   try {
     const { data } = await window.supabaseClient.auth.getSession();
@@ -161,6 +196,7 @@ function finishExam() {
   timerEl.textContent = "";
   resultBoxEl.className = "result-score";
   resultBoxEl.textContent = `نتيجتك: ${score} من ${questions.length}`;
+  renderReview();
   nextBtnEl.textContent = "العودة للامتحانات";
   nextBtnEl.disabled = false;
   nextBtnEl.addEventListener("click", () => { window.location.href = "index.html"; }, { once: true });
