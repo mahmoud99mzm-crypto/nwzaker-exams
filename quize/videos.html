@@ -30,10 +30,13 @@
     const sb = window.supabaseClient;
     const { data: sess } = await sb.auth.getSession();
     const uid = sess?.session?.user?.id;
+    if (!uid) { msg.innerHTML = 'سجّل دخولك بالاسم والصف عشان تشوف فيديوهات صفك. <a href="login.html">دخول الطالب</a>'; return; }
+    const me = await window.myGrade();
+    if (me && me.grade) document.querySelector("h1").textContent = "فيديوهات " + gradeLabel(me.grade);
     const { data, error } = await sb.from("videos").select("*").order("created_at", { ascending: false });
     if (error) { msg.textContent = "تعذر تحميل الفيديوهات: " + error.message; msg.className = "notice error"; return; }
-    if (!data.length) { msg.textContent = "لسه مفيش فيديوهات."; return; }
-    msg.textContent = uid ? "" : "سجّل دخولك من صفحة دخول الطالب عشان يتسجل لك الفيديوهات اللي شفتها.";
+    if (!data.length) { msg.textContent = "لسه مفيش فيديوهات لصفك."; return; }
+    msg.textContent = "";
     document.getElementById("count").textContent = data.length + " فيديو";
     data.forEach((v) => {
       const id = youtubeId(v.youtube_url);

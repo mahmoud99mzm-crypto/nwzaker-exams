@@ -20,26 +20,24 @@
       <p id="statusMessage" class="notice" role="status"></p>
       <form id="studentAuthForm" novalidate>
         <h1 id="authHeading">دخول الطالب</h1>
-        <p id="authDescription" class="muted">سجّل الدخول أو أنشئ حسابًا للمتابعة وحل الامتحان.</p>
+        <p id="authDescription" class="muted">اكتب اسمك واختار صفك الدراسي وادخل.</p>
         <div class="field">
-          <label for="studentEmail">البريد الإلكتروني</label>
-          <input id="studentEmail" type="email" autocomplete="email" required>
+          <label for="studentName">الاسم</label>
+          <input id="studentName" type="text" autocomplete="name" maxlength="60" required>
         </div>
         <div class="field">
-          <label for="studentPassword">كلمة المرور</label>
-          <input id="studentPassword" type="password" minlength="6" autocomplete="current-password" required>
+          <label for="studentGrade">الصف الدراسي</label>
+          <select id="studentGrade" required></select>
         </div>
         <div class="form-actions">
           <button id="authSubmit" type="submit" class="button">دخول</button>
-          <button id="authModeToggle" type="button" class="button button-secondary">إنشاء حساب جديد</button>
         </div>
-        <button id="googleAuthBtn" class="button button-outline" type="button" style="width: 100%; margin-top: 12px">المتابعة باستخدام Google</button>
       </form>
       <section id="examPicker" class="hidden">
         <div class="row-between">
           <div>
             <h1>اختار امتحانك</h1>
-            <p class="muted">تم تسجيل دخولك. اختار امتحانًا للبدء.</p>
+            <p id="welcomeLine" class="muted">تم تسجيل دخولك.</p>
           </div>
           <button id="pickerLogoutBtn" class="button button-small button-outline" type="button">خروج الطالب</button>
         </div>

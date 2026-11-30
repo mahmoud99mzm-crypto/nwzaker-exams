@@ -16,8 +16,6 @@ const studentAuthForm = document.getElementById("studentAuthForm");
 const authHeadingEl = document.getElementById("authHeading");
 const authDescriptionEl = document.getElementById("authDescription");
 const authSubmitBtn = document.getElementById("authSubmit");
-const authModeToggleBtn = document.getElementById("authModeToggle");
-const googleAuthBtn = document.getElementById("googleAuthBtn");
 const logoutBtn = document.getElementById("logoutBtn");
 const pickerLogoutBtn = document.getElementById("pickerLogoutBtn");
 
@@ -42,18 +40,9 @@ function showAuthForm() {
   examPickerEl.classList.add("hidden");
 }
 
-function setAuthMode(mode) {
-  authMode = mode;
-  const isSignup = mode === "signup";
-  authHeadingEl.textContent = isSignup ? "إنشاء حساب طالب" : "دخول الطالب";
-  authDescriptionEl.textContent = isSignup
-    ? "أنشئ حسابًا بالبريد الإلكتروني وكلمة المرور للمتابعة."
-    : "سجّل الدخول بحسابك للمتابعة وحل الامتحان.";
-  authSubmitBtn.textContent = isSignup ? "إنشاء الحساب" : "دخول";
-  authModeToggleBtn.textContent = isSignup ? "لديك حساب؟ سجّل الدخول" : "إنشاء حساب جديد";
-  document.getElementById("studentPassword").autocomplete = isSignup ? "new-password" : "current-password";
-  showStatus("");
-}
+function setAuthMode() { showStatus(""); }
+const gradeSelect = document.getElementById("studentGrade");
+gradeSelect.innerHTML = '<option value="">اختار الصف</option>' + window.gradeOptions(false);
 
 function updateTimer() {
   if (secondsRemaining <= 0) {
@@ -275,9 +264,17 @@ async function loadExam() {
   }
 }
 
+async function afterLogin() {
+  logoutBtn.classList.remove("hidden");
+  const me = await window.myGrade();
+  const w = document.getElementById("welcomeLine");
+  if (w && me) w.textContent = `أهلًا ${me.name || ""} - ${window.gradeLabel(me.grade)}. دي امتحانات صفك بس.`;
+  if (examId) await loadExam();
+  else await loadAvailableExams();
+}
+
 studentAuthForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  console.log(`[student-auth] ${authMode} button clicked`);
   if (window.location.protocol === "file:") {
     showStatus("افتح الموقع عبر localhost أو HTTPS قبل الاتصال بـ Supabase، وليس file://.", "error");
     return;
@@ -286,91 +283,23 @@ studentAuthForm.addEventListener("submit", async (event) => {
     showStatus("راجع إعدادات Supabase في ملف supabase.js.", "error");
     return;
   }
-
-  const emailInput = document.getElementById("studentEmail");
-  const passwordInput = document.getElementById("studentPassword");
-  const email = emailInput.value.trim();
-  const password = passwordInput.value;
-  if (!email || !password) {
-    showStatus("اكتب الايميل وكلمة المرور الاول", "error");
-    return;
-  }
-  if (!emailInput.validity.valid) {
-    showStatus("اكتب بريدًا إلكترونيًا صحيحًا.", "error");
-    return;
-  }
-  if (password.length < 6) {
-    showStatus("كلمة المرور لازم تكون 6 أحرف على الأقل.", "error");
-    return;
-  }
-
+  const name = document.getElementById("studentName").value.replace(/\s+/g, " ").trim();
+  const grade = gradeSelect.value;
+  if (name.length < 2) { showStatus("اكتب اسمك الأول.", "error"); return; }
+  if (!grade) { showStatus("اختار صفك الدراسي.", "error"); return; }
   authSubmitBtn.disabled = true;
-  showStatus(authMode === "signup" ? "جاري إنشاء الحساب..." : "جاري تسجيل الدخول...");
-
+  showStatus("جاري الدخول...");
   try {
-    const result = authMode === "signup"
-      ? await window.supabaseClient.auth.signUp({ email, password })
-      : await window.supabaseClient.auth.signInWithPassword({ email, password });
-
-    if (result.error) {
-      console.error("Student authentication failed:", result.error);
-      showStatus(`تعذر ${authMode === "signup" ? "إنشاء الحساب" : "تسجيل الدخول"}: ${result.error.message}`, "error");
-      return;
-    }
-
-    if (authMode === "signup" && !result.data.session) {
-      setAuthMode("login");
-      emailInput.value = email;
-      showStatus("تم إنشاء الحساب. أكّد بريدك الإلكتروني ثم سجّل الدخول.", "success");
-      return;
-    }
-
-    console.log(`[student-auth] ${authMode} succeeded`);
+    await window.studentLogin(name, grade);
     sessionStorage.setItem("loginLogged", "1");
-    window.logActivity("login", "email");
-    logoutBtn.classList.remove("hidden");
+    window.logActivity("login", "name+grade");
     showStatus("تم تسجيل الدخول.", "success");
-    if (examId) await loadExam();
-    else await loadAvailableExams();
+    await afterLogin();
   } catch (error) {
-    console.error("Supabase authentication request failed:", error);
-    showStatus(`تعذر الاتصال بـ Supabase: ${error.message}`, "error");
+    console.error("Student login failed:", error);
+    showStatus(`تعذر الدخول: ${error.message}`, "error");
   } finally {
     authSubmitBtn.disabled = false;
-  }
-});
-
-authModeToggleBtn.addEventListener("click", () => {
-  console.log("[student-auth] toggle login/signup clicked");
-  setAuthMode(authMode === "login" ? "signup" : "login");
-});
-
-googleAuthBtn.addEventListener("click", async () => {
-  console.log("[student-auth] Google button clicked");
-  if (!window.supabaseClient) {
-    showStatus("راجع إعدادات Supabase في ملف supabase.js.", "error");
-    return;
-  }
-  if (window.location.protocol === "file:") {
-    showStatus("دخول Google يحتاج فتح الموقع عبر localhost أو HTTPS، وليس file://.", "error");
-    return;
-  }
-  googleAuthBtn.disabled = true;
-  showStatus("جاري فتح تسجيل الدخول باستخدام Google...");
-  try {
-    const { error } = await window.supabaseClient.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.href }
-    });
-    if (error) {
-      console.error("Google authentication failed:", error);
-      showStatus(`تعذر تسجيل الدخول باستخدام Google: ${error.message}`, "error");
-    }
-  } catch (error) {
-    console.error("Google OAuth request failed:", error);
-    showStatus(`تعذر بدء تسجيل الدخول باستخدام Google: ${error.message}`, "error");
-  } finally {
-    googleAuthBtn.disabled = false;
   }
 });
 
@@ -385,7 +314,6 @@ async function signOutStudent() {
   sessionStorage.removeItem("loginLogged");
   logoutBtn.classList.add("hidden");
   studentAuthForm.reset();
-  setAuthMode("login");
   showAuthForm();
   showStatus("تم تسجيل الخروج.");
 }
@@ -394,11 +322,9 @@ logoutBtn.addEventListener("click", signOutStudent);
 pickerLogoutBtn.addEventListener("click", signOutStudent);
 
 if (!window.supabaseClient) {
-  setAuthMode("login");
   showAuthForm();
   showStatus("راجع إعدادات Supabase في ملف supabase.js.", "error");
 } else {
-  setAuthMode("login");
   showAuthForm();
   window.supabaseClient.auth.getSession().then(({ data, error }) => {
     if (error) {
@@ -408,9 +334,7 @@ if (!window.supabaseClient) {
     }
     if (!data.session) return;
     if (!sessionStorage.getItem("loginLogged")) { sessionStorage.setItem("loginLogged", "1"); window.logActivity("login", "session"); }
-    logoutBtn.classList.remove("hidden");
-    if (examId) loadExam();
-    else loadAvailableExams();
+    afterLogin();
   });
 }
 });

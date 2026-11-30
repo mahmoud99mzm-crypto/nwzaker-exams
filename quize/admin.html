@@ -42,6 +42,7 @@
       <h3>➕ إضافة امتحان</h3>
       <div class="field"><label for="newExamTitle">اسم الامتحان</label><input id="newExamTitle" required></div>
       <div class="field"><label for="examDesc">وصف (اختياري)</label><input id="examDesc"></div>
+      <div class="field"><label for="newExamGrade">الصف الدراسي</label><select id="newExamGrade" required></select></div>
       <div class="field"><label for="examDuration">مدة الامتحان بالدقائق</label><input id="examDuration" type="number" min="1" value="7" required></div>
 
       <div class="card" style="background:#f0faf8">
@@ -69,6 +70,7 @@
       <div class="field"><label>عنوان الفيديو</label><input id="vTitle" required></div>
       <div class="field"><label>رابط يوتيوب</label><input id="vUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." required></div>
       <div class="field"><label>وصف (اختياري)</label><input id="vDesc"></div>
+      <div class="field"><label>الصف الدراسي</label><select id="vGrade" required></select></div>
       <button class="button" type="submit">حفظ الفيديو</button>
     </form>
     <h3>الفيديوهات الحالية</h3>
@@ -78,10 +80,10 @@
   <!-- الطلاب -->
   <section id="studentsTab" class="tabpane hidden">
     <div class="section-heading"><h3>معلومات الطلاب</h3><button id="refreshStudents" class="button button-small button-outline" type="button">تحديث</button></div>
-    <div class="form-actions"><input id="studentSearch" placeholder="بحث بالاسم أو الإيميل" style="max-width:320px"></div>
+    <div class="form-actions"><input id="studentSearch" placeholder="بحث بالاسم أو الصف" style="max-width:320px"></div>
     <div class="table-wrap" style="margin-top:12px">
       <table>
-        <thead><tr><th>الاسم</th><th>الإيميل</th><th>آخر دخول</th><th>الامتحانات</th><th>متوسط الدرجات</th><th>الفيديوهات</th><th>إجراءات</th></tr></thead>
+        <thead><tr><th>الاسم</th><th>الصف</th><th>آخر دخول</th><th>الامتحانات</th><th>متوسط الدرجات</th><th>الفيديوهات</th><th>إجراءات</th></tr></thead>
         <tbody id="studentRows"><tr><td colspan="7" class="muted">جاري التحميل...</td></tr></tbody>
       </table>
     </div>
@@ -95,6 +97,8 @@
 <script>
 const sb = window.supabaseClient;
 const $ = (id) => document.getElementById(id);
+$("newExamGrade").innerHTML = '<option value="">اختار الصف</option>' + gradeOptions(true);
+$("vGrade").innerHTML = '<option value="">اختار الصف</option>' + gradeOptions(true);
 const say = (el, text, type) => { el.textContent = text; el.className = "notice" + (type ? " " + type : ""); };
 const gmsg = (t, ty) => say($("globalMsg"), t, ty);
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
@@ -301,7 +305,7 @@ $("examForm").addEventListener("submit", async (event) => {
   $("saveExamBtn").disabled = true; say(msg, "جاري الحفظ...");
   let examId;
   try {
-    const { data: exam, error } = await sb.from("exams").insert({ title: $("newExamTitle").value.trim(), description: $("examDesc").value.trim(), duration_minutes: Number($("examDuration").value) }).select("id").single();
+    const { data: exam, error } = await sb.from("exams").insert({ title: $("newExamTitle").value.trim(), description: $("examDesc").value.trim(), duration_minutes: Number($("examDuration").value), grade: $("newExamGrade").value }).select("id").single();
     if (error) throw error;
     examId = exam.id;
     const { error: qe } = await sb.from("questions").insert(questions.map((q) => ({ ...q, exam_id: examId })));
@@ -326,7 +330,12 @@ async function loadExams() {
     const c = document.createElement("article");
     c.className = "exam-card";
     c.innerHTML = `<h3>${esc(e.title)}</h3><span class="pill">${e.duration_minutes || 0} دقيقة</span>
+      <div class="field"><label>الصف</label><select data-a="grade">${gradeOptions(true, e.grade || "all")}</select></div>
       <div class="card-actions"><button class="button button-small button-secondary" data-a="edit">تعديل</button><button class="button button-small button-danger" data-a="del">حذف</button></div>`;
+    c.querySelector('[data-a=grade]').onchange = async (ev) => {
+      const { error } = await sb.from("exams").update({ grade: ev.target.value }).eq("id", e.id);
+      error ? gmsg(error.message, "error") : gmsg("تم تغيير صف الامتحان.", "success");
+    };
     c.querySelector('[data-a=edit]').onclick = async () => {
       const t = prompt("اسم الامتحان:", e.title); if (!t) return;
       const d = prompt("المدة بالدقائق:", e.duration_minutes); if (!d || isNaN(Number(d))) return;
@@ -347,7 +356,7 @@ async function loadExams() {
 $("videoForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!youtubeId($("vUrl").value)) return gmsg("رابط يوتيوب غير صالح.", "error");
-  const { error } = await sb.from("videos").insert({ title: $("vTitle").value.trim(), youtube_url: $("vUrl").value.trim(), description: $("vDesc").value.trim() });
+  const { error } = await sb.from("videos").insert({ title: $("vTitle").value.trim(), youtube_url: $("vUrl").value.trim(), description: $("vDesc").value.trim(), grade: $("vGrade").value });
   if (error) return gmsg("تعذر الحفظ: " + error.message, "error");
   e.target.reset(); gmsg("تم حفظ الفيديو.", "success"); loadVideos();
 });
@@ -358,7 +367,11 @@ async function loadVideos() {
   data.forEach((v) => {
     const c = document.createElement("article");
     c.className = "exam-card";
-    c.innerHTML = `<h3>${esc(v.title)}</h3><p>${esc(v.youtube_url)}</p><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
+    c.innerHTML = `<h3>${esc(v.title)}</h3><p>${esc(v.youtube_url)}</p><div class="field"><label>الصف</label><select data-a="vgrade">${gradeOptions(true, v.grade || "all")}</select></div><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
+    c.querySelector("[data-a=vgrade]").onchange = async (ev) => {
+      const { error } = await sb.from("videos").update({ grade: ev.target.value }).eq("id", v.id);
+      error ? gmsg(error.message, "error") : gmsg("تم تغيير صف الفيديو.", "success");
+    };
     c.querySelector("button").onclick = async () => {
       if (!confirm("حذف الفيديو؟")) return;
       const { error } = await sb.from("videos").delete().eq("id", v.id);
@@ -383,16 +396,18 @@ async function callFn(body) {
 async function loadStudents() {
   $("studentRows").innerHTML = '<tr><td colspan="7" class="muted">جاري التحميل...</td></tr>';
   try {
-    const [u, r, v, a, vids, b] = await Promise.all([
+    const [u, r, v, a, vids, b, st] = await Promise.all([
       callFn({ action: "list" }),
       sb.from("exam_results").select("*").order("created_at", { ascending: false }),
       sb.from("video_views").select("*").order("watched_at", { ascending: false }),
       sb.from("student_activity").select("*").order("created_at", { ascending: false }).limit(2000),
       sb.from("videos").select("id, title"),
-      sb.from("student_badges").select("*").order("awarded_at", { ascending: false })
+      sb.from("student_badges").select("*").order("awarded_at", { ascending: false }),
+      sb.from("students").select("user_id, name, grade")
     ]);
     badgesAll = b.data || [];
-    students = u.users; resultsAll = r.data || []; viewsAll = v.data || []; activityAll = a.data || [];
+    const stMap = Object.fromEntries((st.data || []).map((x) => [x.user_id, x]));
+    students = u.users.map((x) => ({ ...x, name: stMap[x.id]?.name || x.name, grade: stMap[x.id]?.grade || null })); resultsAll = r.data || []; viewsAll = v.data || []; activityAll = a.data || [];
     videoTitles = Object.fromEntries((vids.data || []).map((x) => [x.id, x.title]));
     renderStudents();
   } catch (e) {
@@ -402,7 +417,7 @@ async function loadStudents() {
 const pct = (x) => x.total ? Math.round(100 * x.score / x.total) : 0;
 function renderStudents() {
   const q = $("studentSearch").value.trim().toLowerCase();
-  const rows = students.filter((s) => !q || (s.email || "").toLowerCase().includes(q) || (s.name || "").toLowerCase().includes(q));
+  const rows = students.filter((s) => !q || gradeLabel(s.grade).includes(q) || (s.email || "").toLowerCase().includes(q) || (s.name || "").toLowerCase().includes(q));
   $("studentRows").innerHTML = rows.length ? "" : '<tr><td colspan="7" class="muted">لا يوجد طلاب</td></tr>';
   rows.forEach((s) => {
     const res = resultsAll.filter((x) => x.user_id === s.id);
@@ -410,16 +425,12 @@ function renderStudents() {
     const avg = res.length ? Math.round(res.reduce((n, x) => n + pct(x), 0) / res.length) + "%" : "-";
     const tr = document.createElement("tr");
     const nb = badgesAll.filter((x) => x.user_id === s.id).length;
-    tr.innerHTML = `<td>${esc(s.name || "-")}${nb ? ` <span class="badge">🏅 ${nb}</span>` : ""}</td><td>${esc(s.email)}</td><td>${fmtDate(s.last_sign_in_at)}</td><td>${res.length}</td><td>${avg}</td><td>${vw.size}</td>
-      <td><div class="card-actions"><button class="button button-small" data-a="info">التفاصيل</button><button class="button button-small" style="background:linear-gradient(135deg,#a855f7,#6366f1)" data-a="badge">شارة</button><button class="button button-small button-secondary" data-a="pw">كلمة السر</button><button class="button button-small button-danger" data-a="del">حذف</button></div></td>`;
+    tr.innerHTML = `<td>${esc(s.name || "-")}${nb ? ` <span class="badge">🏅 ${nb}</span>` : ""}</td><td>${esc(s.grade ? gradeLabel(s.grade) : "-")}</td><td>${fmtDate(s.last_sign_in_at)}</td><td>${res.length}</td><td>${avg}</td><td>${vw.size}</td>
+      <td><div class="card-actions"><button class="button button-small" data-a="info">التفاصيل</button><button class="button button-small" style="background:linear-gradient(135deg,#a855f7,#6366f1)" data-a="badge">شارة</button><button class="button button-small button-danger" data-a="del">حذف</button></div></td>`;
     tr.querySelector("[data-a=info]").onclick = () => showStudent(s);
     tr.querySelector("[data-a=badge]").onclick = () => { showStudent(s); document.getElementById("badgeLabel")?.focus(); };
-    tr.querySelector("[data-a=pw]").onclick = async () => {
-      const p = prompt("كلمة السر الجديدة للطالب (6 أحرف على الأقل):"); if (!p) return;
-      try { await callFn({ action: "set_password", user_id: s.id, password: p }); gmsg("تم تغيير كلمة السر.", "success"); } catch (e) { gmsg(e.message, "error"); }
-    };
     tr.querySelector("[data-a=del]").onclick = async () => {
-      if (!confirm(`حذف الطالب ${s.email} نهائيًا مع كل درجاته؟`)) return;
+      if (!confirm(`حذف الطالب ${s.name || s.email} نهائيًا مع كل درجاته؟`)) return;
       try { await callFn({ action: "delete", user_id: s.id }); gmsg("تم حذف الطالب.", "success"); $("studentDetail").classList.add("hidden"); loadStudents(); } catch (e) { gmsg(e.message, "error"); }
     };
     $("studentRows").append(tr);
@@ -432,7 +443,7 @@ function showStudent(s) {
   const names = { login: "تسجيل دخول", start_exam: "بدء امتحان", finish_exam: "إنهاء امتحان", watch_video: "مشاهدة فيديو" };
   const box = $("studentDetail");
   box.classList.remove("hidden");
-  box.innerHTML = `<h3>${esc(s.name || s.email)}</h3><p class="muted">${esc(s.email)} | تاريخ التسجيل: ${fmtDate(s.created_at)} | آخر دخول: ${fmtDate(s.last_sign_in_at)}</p>
+  box.innerHTML = `<h3>${esc(s.name || s.email)}</h3><p class="muted">${esc(s.grade ? gradeLabel(s.grade) : "-")} | تاريخ التسجيل: ${fmtDate(s.created_at)} | آخر دخول: ${fmtDate(s.last_sign_in_at)}</p>
     <h4>الشارات</h4>
     <div id="badgeList" class="form-actions"></div>
     <form id="badgeForm" class="form-actions" style="margin:10px 0">

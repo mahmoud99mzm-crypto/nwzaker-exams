@@ -45,7 +45,7 @@
     const sb = window.supabaseClient, msg = document.getElementById("msg");
     const { data: sess } = await sb.auth.getSession();
     const user = sess?.session?.user;
-    if (!user) { msg.innerHTML = 'لازم تسجل دخولك الأول. <a href="login.html">دخول الطالب</a>'; return; }
+    if (!user) { msg.innerHTML = 'لازم تسجل دخولك الأول بالاسم والصف. <a href="login.html">دخول الطالب</a>'; return; }
     document.getElementById("logout").classList.remove("hidden");
     document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.href = "index.html"; };
     const [r, v, a, vids, bd] = await Promise.all([
@@ -58,8 +58,9 @@
     const err = r.error || v.error || a.error;
     if (err) { msg.textContent = "تعذر تحميل البيانات: " + err.message + " (تأكد من تشغيل migration.sql)"; msg.className = "notice error"; return; }
     msg.textContent = ""; document.getElementById("content").classList.remove("hidden");
-    document.getElementById("who").textContent = user.user_metadata?.full_name || user.user_metadata?.name || user.email;
-    document.getElementById("email").textContent = user.email;
+    document.getElementById("who").textContent = user.user_metadata?.full_name || user.user_metadata?.name || "طالب";
+    const me = await window.myGrade();
+    document.getElementById("email").textContent = me && me.grade ? window.gradeLabel(me.grade) : "";
     const bx = document.getElementById("badges");
     bx.innerHTML = (bd.data && bd.data.length) ? bd.data.map((b) => `<span class="badge" title="${esc(fmtDate(b.awarded_at))}">${esc(b.icon || "🏅")} ${esc(b.label)}</span>`).join("") : '<span class="muted">لسه ما حصلتش على شارات. ذاكر واجتهد!</span>';
     const titles = Object.fromEntries((vids.data || []).map((x) => [x.id, x.title]));
