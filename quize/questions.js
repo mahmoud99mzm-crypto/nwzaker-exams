@@ -251,8 +251,10 @@ async function loadExam() {
   titleEl.textContent = exam.title || "امتحان بدون عنوان";
   secondsRemaining = Math.max(0, Number(exam.duration_minutes) || 0) * 60;
   studentAuthForm.classList.add("hidden");
+  examPickerEl.classList.add("hidden");
   quizContentEl.classList.remove("hidden");
   showStatus("");
+  window.scrollTo({ top: 0, behavior: "smooth" });
   answers = []; currentIndex = 0; score = 0; finished = false;
   renderQuestion();
   window.logActivity("start_exam", exam.title || "");
