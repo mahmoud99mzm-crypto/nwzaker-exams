@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>دخول الطالب - nwzaker-exam</title>
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxMjNjMzUiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiMwZjc2NmUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNGI4YTYiLz48L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjMwIiBmaWxsPSJ1cmwoI2cpIi8+CiAgPHBhdGggZD0iTTY0IDQwIEM1NCAzMyAzOCAzMiAyNCAzNSBMMjQgODggQzM4IDg1IDU0IDg2IDY0IDkzIFoiIGZpbGw9IiNmZmYiLz4KICA8cGF0aCBkPSJNNjQgNDAgQzc0IDMzIDkwIDMyIDEwNCAzNSBMMTA0IDg4IEM5MCA4NSA3NCA4NiA2NCA5MyBaIiBmaWxsPSIjZDlmM2VmIi8+CiAgPHBhdGggZD0iTTY0IDQwIEw2NCA5MyIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz4KICA8Y2lyY2xlIGN4PSI5MiIgY3k9IjM4IiByPSIxOSIgZmlsbD0iI2Y1OWUwYiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiLz4KICA8cGF0aCBkPSJNODIuNSAzOC41IEw4OS41IDQ1LjUgTDEwMiAzMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0zNCA1MCBINTQgTTM0IDYwIEg1NCBNMzQgNzAgSDUwIiBzdHJva2U9IiMwZjc2NmUiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii41NSIvPgo8L3N2Zz4K" type="image/svg+xml">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="quiz-wrap">
+    <div class="row-between quiz-top">
+      <a class="brand" href="index.html">nwzaker-exam <span>- دخول الطالب</span></a>
+      <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="profile.html">حسابي</a>
+      <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="videos.html">الفيديوهات</a>
+    </div>
+    <section class="quiz-box">
+      <p id="statusMessage" class="notice" role="status"></p>
+      <form id="studentAuthForm" novalidate>
+        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxMjNjMzUiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiMwZjc2NmUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNGI4YTYiLz48L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjMwIiBmaWxsPSJ1cmwoI2cpIi8+CiAgPHBhdGggZD0iTTY0IDQwIEM1NCAzMyAzOCAzMiAyNCAzNSBMMjQgODggQzM4IDg1IDU0IDg2IDY0IDkzIFoiIGZpbGw9IiNmZmYiLz4KICA8cGF0aCBkPSJNNjQgNDAgQzc0IDMzIDkwIDMyIDEwNCAzNSBMMTA0IDg4IEM5MCA4NSA3NCA4NiA2NCA5MyBaIiBmaWxsPSIjZDlmM2VmIi8+CiAgPHBhdGggZD0iTTY0IDQwIEw2NCA5MyIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz4KICA8Y2lyY2xlIGN4PSI5MiIgY3k9IjM4IiByPSIxOSIgZmlsbD0iI2Y1OWUwYiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiLz4KICA8cGF0aCBkPSJNODIuNSAzOC41IEw4OS41IDQ1LjUgTDEwMiAzMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0zNCA1MCBINTQgTTM0IDYwIEg1NCBNMzQgNzAgSDUwIiBzdHJva2U9IiMwZjc2NmUiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii41NSIvPgo8L3N2Zz4K" alt="nwzaker-exam" style="display:block;width:96px;height:96px;margin:0 auto 12px">
+        <h1 id="authHeading">دخول الطالب</h1>
+        <p id="authDescription" class="muted">اكتب اسمك واختار صفك الدراسي وادخل.</p>
+        <div class="field">
+          <label for="studentName">الاسم</label>
+          <input id="studentName" type="text" autocomplete="name" maxlength="60" required>
+        </div>
+        <div class="field">
+          <label for="studentGrade">الصف الدراسي</label>
+          <select id="studentGrade" required></select>
+        </div>
+        <div class="form-actions">
+          <button id="authSubmit" type="submit" class="button">دخول</button>
+        </div>
+      </form>
+      <section id="examPicker" class="hidden">
+        <div class="row-between">
+          <div>
+            <h1>اختار امتحانك</h1>
+            <p id="welcomeLine" class="muted">تم تسجيل دخولك.</p>
+          </div>
+          <button id="pickerLogoutBtn" class="button button-small button-outline" type="button">خروج الطالب</button>
+        </div>
+        <div id="availableExams" class="exam-grid"></div>
+      </section>
+      <div id="quizContent" class="hidden">
+        <div class="row-between" style="margin-bottom:10px"><span></span><button id="logoutBtn" class="button button-small button-outline" type="button">خروج الطالب</button></div>
+        <div class="exam-panel">
+        <div class="exam-panel-head"><span id="progress"></span><span id="timer" class="timer"></span></div>
+        <div class="exam-panel-body">
+        <h1 id="examTitle"></h1>
+        <h2 id="questionText" class="quiz-question"></h2>
+        <div id="optionsBox"></div>
+        <div class="quiz-controls">
+          <a class="button button-outline" href="index.html">العودة للامتحانات</a>
+          <button type="button" class="button button-outline" id="prevBtn">السابق</button>
+          <button type="button" class="button" id="nextBtn">السؤال التالي</button>
+        </div>
+        <p id="resultBox" role="status"></p>
+        </div></div>
+      </div>
+    </section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+  <script src="questions.js"></script>
+</body>
+</html>
