@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>حل الامتحان - nwzaker-exam</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -13,8 +17,7 @@
     <div class="row-between quiz-top">
       <a class="brand" href="index.html">nwzaker-exam <span>- امتحانات</span></a>
       <div class="form-actions">
-        <span id="timer" class="timer"></span>
-      <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="profile.html">حسابي</a>
+              <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="profile.html">حسابي</a>
       <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="videos.html">الفيديوهات</a>
         <button id="logoutBtn" class="button button-small button-outline hidden" type="button">خروج الطالب</button>
       </div>
@@ -22,6 +25,7 @@
     <section class="quiz-box">
       <p id="statusMessage" class="notice" role="status">جاري تحميل الامتحان...</p>
       <form id="studentAuthForm" class="hidden" novalidate>
+        <img src="logo.svg" alt="nwzaker-exam" class="login-logo">
         <h1 id="authHeading">دخول الطالب</h1>
         <p id="authDescription" class="muted">اكتب اسمك واختار صفك الدراسي وادخل.</p>
         <div class="field">
@@ -47,16 +51,19 @@
         <div id="availableExams" class="exam-grid"></div>
       </section>
       <div id="quizContent" class="hidden">
-        <p id="progress" class="muted"></p>
+        <div class="exam-panel">
+        <div class="exam-panel-head"><span id="progress"></span><span id="timer" class="timer"></span></div>
+        <div class="exam-panel-body">
         <h1 id="examTitle"></h1>
         <h2 id="questionText" class="quiz-question"></h2>
         <div id="optionsBox"></div>
         <div class="quiz-controls">
           <a class="button button-outline" href="index.html">العودة للامتحانات</a>
-          <button type="button" class="button button-outline" id="prevBtn">السؤال السابق</button>
+          <button type="button" class="button button-outline" id="prevBtn">السابق</button>
           <button type="button" class="button" id="nextBtn">السؤال التالي</button>
         </div>
         <p id="resultBox" role="status"></p>
+        </div></div>
       </div>
     </section>
   </main>
