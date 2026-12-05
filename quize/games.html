@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <title>ألعاب - nwzaker-exam</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">nwzaker-exam <span>- ألعاب</span></a>
+    <nav class="form-actions">
+      <a class="button button-small button-outline" href="index.html">الامتحانات</a>
+      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
+      <a class="button button-small button-outline" href="games.html">ألعاب</a>
+      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
+      <a class="button button-small button-outline" href="profile.html">حسابي</a>
+    </nav>
+  </header>
+  <main class="page-shell">
+    <div class="page-title"><span class="qi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg></span><div><h1>ألعاب تعليمية</h1><p>العب من أسئلة امتحانات صفك</p></div></div>
+    <p id="msg" class="notice" role="status">جاري التحميل...</p>
+    <div id="app" class="hidden">
+      <div class="nz-bar2"><select id="examSel" aria-label="اختار الامتحان"></select></div>
+      <div class="game-pick"><button type="button" id="gSpeed"><h3>⚡ تحدي السرعة</h3><p>60 ثانية، جاوب أكبر عدد صح. الغلط بيخصم وقت. أحسن نتيجة: <b id="bestS">0</b></p></button><button type="button" id="gMem"><h3>🧩 لعبة الذاكرة</h3><p>طابق كل سؤال مع إجابته بأقل محاولات. أحسن نتيجة: <b id="bestM">-</b></p></button></div>
+      <div id="stage"></div>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+  <script src="extras.js"></script>
+  <script>
+(async () => {
+  const D = window.nzData, msg = document.getElementById("msg"), $ = (i) => document.getElementById(i), stage = $("stage");
+  const user = await D.requireLogin(msg); if (!user) return;
+  let exams = [];
+  try { exams = await D.exams(); } catch (e) { msg.textContent = "تعذر التحميل: " + e.message; msg.className = "notice error"; return; }
+  if (!exams.length) { msg.textContent = "لسه مفيش امتحانات لصفك."; return; }
+  msg.textContent = ""; $("app").classList.remove("hidden");
+  $("examSel").innerHTML = '<option value="__all">كل امتحانات صفي</option>' + exams.map((e) => `<option value="${esc(e.id)}">${esc(e.title || "امتحان")}</option>`).join("");
+  const bk = (g) => "best:" + user.id + ":" + g;
+  const refresh = () => { $("bestS").textContent = D.load(bk("s"), 0); const m = D.load(bk("m"), null); $("bestM").textContent = m == null ? "-" : m + " محاولة"; };
+  refresh();
+  let timer = null, raf = 0;
+  const stop = () => { clearInterval(timer); timer = null; };
+  async function pool() {
+    const id = $("examSel").value; let list = [];
+    if (id === "__all") { for (const e of exams.slice(0, 8)) { try { list = list.concat(await D.questions(e.id)); } catch (x) {} } }
+    else list = await D.questions(id);
+    return list;
+  }
+  async function speed() {
+    stop(); stage.innerHTML = "<p class='notice'>جاري التحضير...</p>"; $("gSpeed").classList.add("on"); $("gMem").classList.remove("on");
+    let list; try { list = D.shuffle(await pool()); } catch (e) { stage.innerHTML = "<p class='notice error'>تعذر تحميل الأسئلة.</p>"; return; }
+    if (list.length < 1) { stage.innerHTML = "<p class='notice'>مفيش أسئلة كفاية.</p>"; return; }
+    let i = 0, score = 0, streak = 0, best = 0, left = 60, locked = false;
+    stage.innerHTML = '<div class="hud"><span class="nz-chip">⏱ <b id="sT">60</b></span><span class="nz-chip good">نقاط <b id="sS">0</b></span><span class="nz-chip warn">🔥 <b id="sK">0</b></span></div><div class="timebar"><i id="sB"></i></div><div class="speed-q" id="sQ"></div><div class="speed-opts" id="sO"></div>';
+    const upd = () => { $("sT").textContent = Math.max(0, Math.ceil(left)); $("sS").textContent = score; $("sK").textContent = streak; $("sB").style.width = Math.max(0, left / 60 * 100) + "%"; };
+    function next() {
+      if (i >= list.length) { list = D.shuffle(list); i = 0; }
+      const q = list[i++]; locked = false; const right = D.answerText(q);
+      const opts = D.shuffle(D.optionTexts(q));
+      $("sQ").textContent = q.question_text; $("sO").innerHTML = "";
+      opts.forEach((o) => { const b = document.createElement("button"); b.type = "button"; b.textContent = o; b.addEventListener("click", () => {
+        if (locked) return; locked = true; const ok = o === right;
+        if (ok) { streak++; best = Math.max(best, streak); score += 10 + Math.min(streak - 1, 5) * 2; b.classList.add("right"); } else { streak = 0; left -= 5; b.classList.add("wrong"); [...$("sO").children].forEach((x) => { if (x.textContent === right) x.classList.add("right"); }); }
+        upd(); setTimeout(() => { if (left > 0) next(); }, ok ? 350 : 900); }); $("sO").appendChild(b); });
+    }
+    next(); upd();
+    timer = setInterval(() => { left -= .25; upd(); if (left <= 0) { stop(); end(); } }, 250);
+    function end() {
+      const prev = D.load(bk("s"), 0), nb = score > prev; if (nb) D.save(bk("s"), score); refresh();
+      stage.innerHTML = `<div class="endcard"><div>انتهى الوقت</div><div class="big">${score}</div><p>أطول سلسلة صح: ${best}${nb ? " <b>رقم قياسي جديد! 🎉</b>" : ""}</p><button class="button" id="again" type="button">العب تاني</button></div>`;
+      $("again").addEventListener("click", speed);
+    }
+  }
+  async function memory() {
+    stop(); stage.innerHTML = "<p class='notice'>جاري التحضير...</p>"; $("gMem").classList.add("on"); $("gSpeed").classList.remove("on");
+    let list; try { list = await pool(); } catch (e) { stage.innerHTML = "<p class='notice error'>تعذر تحميل الأسئلة.</p>"; return; }
+    const cut = (t, n) => { t = String(t); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+    let short = list.filter((q) => q.question_text.length <= 48 && D.answerText(q).length <= 28);
+    if (short.length < 4) short = list;
+    const picks = D.shuffle(short).slice(0, 6);
+    if (picks.length < 3) { stage.innerHTML = "<p class='notice'>محتاج 3 أسئلة على الأقل في الامتحان.</p>"; return; }
+    let cards = []; picks.forEach((q, n) => { cards.push({ n, t: cut(q.question_text, 40) }); cards.push({ n, t: cut(D.answerText(q), 26) }); });
+    cards = D.shuffle(cards); let first = null, tries = 0, found = 0, lock = false;
+    stage.innerHTML = '<div class="hud"><span class="nz-chip">محاولات <b id="mT">0</b></span><span class="nz-chip good">اتطابق <b id="mF">0</b> / ' + picks.length + '</span></div><div class="mem-grid" id="mg"></div>';
+    cards.forEach((c) => { const b = document.createElement("button"); b.type = "button"; b.className = "mem"; b.textContent = c.t; b.dataset.n = c.n; b.addEventListener("click", () => {
+      if (lock || b.classList.contains("up") || b.classList.contains("done")) return; b.classList.add("up");
+      if (!first) { first = b; return; }
+      tries++; $("mT").textContent = tries;
+      if (first.dataset.n === b.dataset.n) { first.classList.replace("up", "done"); b.classList.replace("up", "done"); first = null; found++; $("mF").textContent = found;
+        if (found === picks.length) { const prev = D.load(bk("m"), null), nb = prev == null || tries < prev; if (nb) D.save(bk("m"), tries); refresh();
+          stage.insertAdjacentHTML("beforeend", `<div class="endcard" style="margin-top:14px"><div class="big">برافو! 🎉</div><p>خلصت في ${tries} محاولة${nb ? " <b>رقم قياسي جديد!</b>" : ""}</p><button class="button" id="again" type="button">العب تاني</button></div>`); $("again").addEventListener("click", memory); } }
+      else { lock = true; const a = first, c2 = b; a.classList.add("bad"); c2.classList.add("bad"); setTimeout(() => { [a, c2].forEach((x) => x.classList.remove("up", "bad")); first = null; lock = false; }, 800); }
+    }); $("mg").appendChild(b); });
+  }
+  $("gSpeed").addEventListener("click", speed); $("gMem").addEventListener("click", memory);
+  $("examSel").addEventListener("change", () => { stop(); stage.innerHTML = ""; $("gSpeed").classList.remove("on"); $("gMem").classList.remove("on"); });
+})();
+  </script>
+</body>
+</html>

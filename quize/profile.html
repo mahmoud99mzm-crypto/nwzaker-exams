@@ -12,6 +12,8 @@
   <header class="site-header">
     <a class="brand" href="index.html">nwzaker-exam <span>- حسابي</span></a>
     <nav class="form-actions">
+      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
+      <a class="button button-small button-outline" href="games.html">ألعاب</a>
       <a class="button button-small button-outline" href="index.html">الامتحانات</a>
       <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
       <button id="logout" class="button button-small button-outline hidden" type="button">خروج</button>
@@ -76,5 +78,6 @@
     rows("activity", a.data, (x) => [names[x.action] || x.action, x.details, fmtDate(x.created_at)]);
   })();
   </script>
+  <script src="extras.js" defer></script>
 </body>
 </html>

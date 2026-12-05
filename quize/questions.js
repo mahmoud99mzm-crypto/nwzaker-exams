@@ -124,6 +124,14 @@ async function loadAvailableExams() {
   showStatus("");
 }
 
+// يجيب الأسئلة مع الشرح (explanation). لو العمود لسه مش موجود في قاعدة البيانات يعيد الطلب من غيره.
+async function fetchQuestions(id) {
+  const base = "question_text, option_a, option_b, option_c, option_d, correct_option";
+  let r = await window.supabaseClient.from("questions").select(base + ", explanation").eq("exam_id", id).order("created_at", { ascending: true });
+  if (r.error) r = await window.supabaseClient.from("questions").select(base).eq("exam_id", id).order("created_at", { ascending: true });
+  return r;
+}
+
 function renderReview() {
   const old = document.getElementById("reviewBox");
   if (old) old.remove();
@@ -154,6 +162,16 @@ function renderReview() {
     verdict.className = "review-verdict";
     verdict.textContent = ok ? "إجابتك صحيحة ✔" : mine ? `إجابتك غلط ✘، الإجابة الصحيحة: ${names[correct] || correct}` : `لم تجب. الإجابة الصحيحة: ${names[correct] || correct}`;
     item.append(verdict);
+    if (!ok && q.explanation && String(q.explanation).trim()) {
+      const why = document.createElement("div");
+      why.className = "review-why";
+      const wt = document.createElement("strong");
+      wt.textContent = "الشرح: ";
+      const wb = document.createElement("span");
+      wb.textContent = String(q.explanation).trim();
+      why.append(wt, wb);
+      item.append(why);
+    }
     box.append(item);
   });
   resultBoxEl.after(box);
@@ -226,10 +244,7 @@ async function loadExam() {
 
   const [{ data: exam, error: examError }, { data: examQuestions, error: questionsError }] = await Promise.all([
     window.supabaseClient.from("exams").select("id, title, duration_minutes").eq("id", examId).maybeSingle(),
-    window.supabaseClient.from("questions")
-      .select("question_text, option_a, option_b, option_c, option_d, correct_option")
-      .eq("exam_id", examId)
-      .order("created_at", { ascending: true })
+    fetchQuestions(examId)
   ]);
 
   if (examError || questionsError) {

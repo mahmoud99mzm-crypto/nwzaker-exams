@@ -143,11 +143,13 @@ function addQuestion(q) {
     <div class="question-heading"><h4>سؤال</h4><button type="button" class="button button-small button-danger" data-remove>حذف السؤال</button></div>
     <label class="block">نص السؤال<textarea data-f="question_text" required></textarea></label>
     ${["a","b","c","d"].map((k, i) => `<label class="block">الاختيار ${"أبجد"[i]}<input data-f="option_${k}" required></label>`).join("")}
+    <label class="block">شرح الإجابة (اختياري: ليه الإجابة الغلط غلط)<textarea data-f="explanation" placeholder="مثال: الإجابة الصح ب لأن ... والاختيار أ غلط لأن ..."></textarea></label>
     <div class="answer-options"><strong>الإجابة الصحيحة:</strong>
       ${["a","b","c","d"].map((k, i) => `<label><input type="radio" name="c${qn}" value="${k}" required> ${"أبجد"[i]}</label>`).join("")}
     </div>`;
   ed.querySelector('[data-f="question_text"]').value = q.question_text || "";
   ["a","b","c","d"].forEach((k) => ed.querySelector(`[data-f="option_${k}"]`).value = q["option_" + k] || "");
+  ed.querySelector('[data-f="explanation"]').value = q.explanation || "";
   if (q.correct_option) { const r = ed.querySelector(`input[type=radio][value="${q.correct_option}"]`); if (r) r.checked = true; }
   $("questionEditors").append(ed);
   renumber();
@@ -217,6 +219,8 @@ function parseQuestions(raw) {
   const marker = new RegExp("(?:^|\\s)[\\(\\[]?([" + LET + "])\\s*[\\)\\.\\-:\\]،]\\s+", "g");
 
   const feed = (line) => {
+    const em = cur && line.match(/^\s*(?:الشرح|التفسير|التوضيح|Explanation)\s*[:：\-]\s*(.*)$/i);
+    if (em) { cur.explanation = em[1].trim(); last = "explanation"; return; }
     const am = line.match(aRe);
     if (am && cur) { cur.correct_option = L2K[am[1]] || ""; last = null; return; }
     const om = cur && line.match(oRe);
@@ -234,7 +238,7 @@ function parseQuestions(raw) {
       cur["option_" + L2K[om[1]]] = om[2].trim(); last = "option_" + L2K[om[1]]; return;
     }
     const qm = line.match(qRe);
-    if (qm) { cur = { question_text: qm[2].trim(), option_a: "", option_b: "", option_c: "", option_d: "", correct_option: "" }; qs.push(cur); last = "question_text"; return; }
+    if (qm) { cur = { question_text: qm[2].trim(), option_a: "", option_b: "", option_c: "", option_d: "", correct_option: "", explanation: "" }; qs.push(cur); last = "question_text"; return; }
     if (cur && last) cur[last] += " " + line;
   };
   lines.forEach(feed);
@@ -299,6 +303,7 @@ $("examForm").addEventListener("submit", async (event) => {
     const o = {};
     ed.querySelectorAll("[data-f]").forEach((i) => o[i.dataset.f] = i.value.trim());
     o.correct_option = ed.querySelector("input[type=radio]:checked")?.value;
+    if (!o.explanation) delete o.explanation; // فاضي = ما نبعتوش، فيشتغل حتى قبل إضافة العمود
     return o;
   });
   if (!questions.length || questions.some((q) => !q.correct_option)) return say(msg, "أضف سؤالًا واحدًا على الأقل وحدد إجابته الصحيحة.", "error");
@@ -309,7 +314,7 @@ $("examForm").addEventListener("submit", async (event) => {
     if (error) throw error;
     examId = exam.id;
     const { error: qe } = await sb.from("questions").insert(questions.map((q) => ({ ...q, exam_id: examId })));
-    if (qe) throw qe;
+    if (qe) throw (/explanation/.test(qe.message || "") ? new Error("عمود الشرح (explanation) لسه مش موجود. شغّل أمر SQL الأول، أو امسح الشرح واحفظ.") : qe);
   } catch (error) {
     if (examId) await sb.from("exams").delete().eq("id", examId);
     say(msg, "تعذر الحفظ: " + error.message, "error");

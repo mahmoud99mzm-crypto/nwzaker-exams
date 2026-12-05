@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <title>مذاكرة - nwzaker-exam</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">nwzaker-exam <span>- مذاكرة</span></a>
+    <nav class="form-actions">
+      <a class="button button-small button-outline" href="index.html">الامتحانات</a>
+      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
+      <a class="button button-small button-outline" href="games.html">ألعاب</a>
+      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
+      <a class="button button-small button-outline" href="profile.html">حسابي</a>
+    </nav>
+  </header>
+  <main class="page-shell">
+    <div class="page-title"><span class="qi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg></span><div><h1>مذاكرة</h1><p>بطاقات مراجعة وملخص من أسئلة امتحانات صفك</p></div></div>
+    <p id="msg" class="notice" role="status">جاري التحميل...</p>
+    <div id="app" class="hidden">
+      <div class="nz-bar2">
+        <select id="examSel" aria-label="اختار الامتحان"></select>
+        <div class="nz-tabs"><button type="button" id="tCards" class="on">بطاقات</button><button type="button" id="tSheet">ملخص</button></div>
+      </div>
+      <div id="cardsView">
+        <div class="nz-stats"><span class="nz-chip" id="cPos"></span><span class="nz-chip good" id="cKnown"></span><span class="nz-chip warn" id="cAgain"></span></div>
+        <div class="flash"><div class="flash-card" id="fc" tabindex="0" role="button" aria-label="اقلب البطاقة"><div class="flash-face flash-front"><div id="fq"></div><small>دوس عشان تشوف الإجابة</small></div><div class="flash-face flash-back"><div id="fa"></div><small>الإجابة الصحيحة</small></div></div></div>
+        <div class="flash-actions"><button class="button button-outline" id="bPrev" type="button">السابقة</button><button class="button button-secondary" id="bAgain" type="button">ارجع لها تاني</button><button class="button" id="bKnow" type="button">عرفتها ✓</button></div>
+        <p class="muted" style="text-align:center"><button class="button button-small button-outline" id="bReset" type="button">ابدأ من جديد</button></p>
+      </div>
+      <div id="sheetView" class="hidden"><div class="sheet" id="sheet"></div></div>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+  <script src="extras.js"></script>
+  <script>
+(async () => {
+  const D = window.nzData, msg = document.getElementById("msg"), $ = (i) => document.getElementById(i);
+  const user = await D.requireLogin(msg); if (!user) return;
+  let exams = [], qs = [], idx = 0, known = {}, curId = "";
+  try { exams = await D.exams(); } catch (e) { msg.textContent = "تعذر التحميل: " + e.message; msg.className = "notice error"; return; }
+  if (!exams.length) { msg.textContent = "لسه مفيش امتحانات لصفك."; return; }
+  msg.textContent = ""; $("app").classList.remove("hidden");
+  $("examSel").innerHTML = exams.map((e) => `<option value="${esc(e.id)}">${esc(e.title || "امتحان")}</option>`).join("");
+  const key = () => "study:" + user.id + ":" + curId;
+  function render() {
+    const q = qs[idx]; $("fc").classList.remove("flip");
+    if (!q) { $("fq").textContent = "مفيش أسئلة في الامتحان ده."; $("fa").textContent = ""; $("cPos").textContent = "0 / 0"; return; }
+    $("fq").textContent = q.question_text; $("fa").textContent = D.answerText(q);
+    const k = Object.values(known).filter((v) => v === 1).length, a = Object.values(known).filter((v) => v === 2).length;
+    $("cPos").textContent = (idx + 1) + " / " + qs.length; $("cKnown").textContent = "عرفتها: " + k; $("cAgain").textContent = "للمراجعة: " + a;
+  }
+  async function load() {
+    curId = $("examSel").value; msg.textContent = "جاري تحميل الأسئلة..."; msg.className = "notice";
+    try { qs = await D.questions(curId); } catch (e) { msg.textContent = "تعذر تحميل الأسئلة: " + e.message; msg.className = "notice error"; return; }
+    msg.textContent = ""; known = D.load(key(), {}); idx = 0; render();
+    $("sheet").innerHTML = qs.map((q, i) => `<div class="sheet-item"><b>${i + 1}. ${esc(q.question_text)}</b><span>${esc(D.answerText(q))}</span></div>`).join("") || "<p class='muted'>مفيش أسئلة.</p>";
+  }
+  const mark = (v) => { known[idx] = v; D.save(key(), known); if (idx < qs.length - 1) idx++; render(); };
+  $("examSel").addEventListener("change", load);
+  $("fc").addEventListener("click", () => $("fc").classList.toggle("flip"));
+  $("fc").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("fc").classList.toggle("flip"); } });
+  $("bKnow").addEventListener("click", () => mark(1)); $("bAgain").addEventListener("click", () => mark(2));
+  $("bPrev").addEventListener("click", () => { if (idx > 0) { idx--; render(); } });
+  $("bReset").addEventListener("click", () => { known = {}; D.save(key(), known); idx = 0; render(); });
+  $("tCards").addEventListener("click", () => { $("cardsView").classList.remove("hidden"); $("sheetView").classList.add("hidden"); $("tCards").classList.add("on"); $("tSheet").classList.remove("on"); });
+  $("tSheet").addEventListener("click", () => { $("sheetView").classList.remove("hidden"); $("cardsView").classList.add("hidden"); $("tSheet").classList.add("on"); $("tCards").classList.remove("on"); });
+  await load();
+})();
+  </script>
+</body>
+</html>

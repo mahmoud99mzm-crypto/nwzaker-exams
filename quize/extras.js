@@ -1,0 +1,220 @@
+/* nwzaker extras: آلة حاسبة + وضع داكن اختياري + تنقل سفلي + إحصائيات وتقسيم المواد + حلقة النتيجة + شريط تقدم + مؤقت أحمر + كونفيتي + دوال مشتركة للمذاكرة والألعاب.
+   ملف إضافي بس، مبيغيّرش منطق الدخول ولا الصفوف ولا الامتحانات. */
+(function () {
+  // ===== إعدادات (غيّرها هنا من غير SQL) =====
+  var CALC_ENABLED = true;                 // false = تقفل الآلة الحاسبة في كل الموقع
+  var CALC_IN_EXAMS = true;                // false = تقفلها في صفحة الامتحان
+  var NO_CALC_TITLE_WORDS = [];            // كلمات في عنوان الامتحان تقفل الحاسبة فيه، مثال: ["إملاء","قراءة"]
+  // =========================================
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var isExamPage = /questions\.html|login\.html/.test(location.pathname);
+  // ---- وضع داكن (اختياري، الافتراضي فاتح) ----
+  var root = document.documentElement, MOON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>', SUN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
+  function setTheme(d) { root.classList.toggle("nz-dark", d); try { localStorage.setItem("nz-theme", d ? "dark" : "light"); } catch (e) {} var b = $(".nz-theme"); if (b) b.innerHTML = d ? SUN : MOON; }
+  try { if (localStorage.getItem("nz-theme") === "dark") root.classList.add("nz-dark"); } catch (e) {}
+  function addThemeBtn() {
+    var host = $(".site-header") || $(".quiz-top .form-actions") || $(".quiz-top");
+    var b = document.createElement("button"); b.type = "button"; b.className = "nz-theme"; b.setAttribute("aria-label", "الوضع الداكن");
+    b.innerHTML = root.classList.contains("nz-dark") ? SUN : MOON;
+    b.addEventListener("click", function () { setTheme(!root.classList.contains("nz-dark")); });
+    if (host) host.appendChild(b); else { b.className += " nz-theme-fixed"; document.body.appendChild(b); }
+  }
+  // ---- تنقل سفلي للموبايل ----
+  function addBottomNav() {
+    if (isExamPage) return;
+    var items = [["index.html", "الرئيسية", '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'], ["study.html", "مذاكرة", '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/>'], ["games.html", "ألعاب", '<rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/>'], ["videos.html", "فيديوهات", '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/>'], ["profile.html", "حسابي", '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>']];
+    var cur = (location.pathname.split("/").pop() || "index.html"); if (cur === "") cur = "index.html";
+    var n = document.createElement("nav"); n.className = "nz-bottom";
+    n.innerHTML = items.map(function (i) { return '<a href="' + i[0] + '"' + (i[0] === cur ? ' class="on"' : "") + '><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + i[2] + "</svg><span>" + i[1] + "</span></a>"; }).join("");
+    document.body.appendChild(n); document.body.classList.add("nz-hasbottom");
+    document.querySelectorAll(".site-header nav a").forEach(function (a) { if ((a.getAttribute("href") || "") === cur) a.classList.add("nz-here"); });
+  }
+  // ---- الرئيسية: إحصائيات + تقسيم الامتحانات حسب المادة ----
+  var SUBJECTS = [["رياضيات", ["رياضيات", "حساب", "جبر", "هندسة"]], ["دراسات اجتماعية", ["دراسات", "اجتماع", "تاريخ", "جغرافيا"]], ["علوم", ["علوم"]], ["لغة عربية", ["عربي", "عربية", "نحو", "قراءة", "إملاء"]], ["لغة إنجليزية", ["انجليزي", "إنجليزي", "english"]]];
+  function subjectOf(t) { t = (t || "").toLowerCase(); for (var i = 0; i < SUBJECTS.length; i++) for (var j = 0; j < SUBJECTS[i][1].length; j++) if (t.indexOf(SUBJECTS[i][1][j]) > -1) return SUBJECTS[i][0]; return "امتحانات أخرى"; }
+  function homeEnhance() {
+    var list = $("#examList"); if (!list) return;
+    var hero = $(".hero");
+    var stats = document.createElement("div"); stats.className = "hero-stats";
+    stats.innerHTML = '<div><b id="nzS1">-</b><span>امتحان متاح</span></div><div><b id="nzS2">-</b><span>امتحان حليته</span></div><div><b id="nzS3">-</b><span>متوسط درجاتي</span></div>';
+    if (hero) hero.appendChild(stats);
+    var grouped = false;
+    function group() {
+      var cards = [].slice.call(list.querySelectorAll(":scope > .exam-card")); if (!cards.length || grouped) return; grouped = true;
+      $("#nzS1").textContent = cards.length;
+      var map = {}; cards.forEach(function (c) { var k = subjectOf((c.querySelector("h3") || {}).textContent); (map[k] = map[k] || []).push(c); });
+      var keys = Object.keys(map); list.classList.add("grouped");
+      keys.forEach(function (k) { var sec = document.createElement("section"); sec.className = "subject-sec"; sec.innerHTML = '<h3 class="subject-h"><span>' + k + '</span><em>' + map[k].length + " امتحان</em></h3>"; var g = document.createElement("div"); g.className = "exam-grid"; map[k].forEach(function (c) { g.appendChild(c); }); sec.appendChild(g); list.appendChild(sec); });
+    }
+    new MutationObserver(group).observe(list, { childList: true }); group();
+    (async function () { try { var sb = window.supabaseClient; if (!sb) return; var s = await sb.auth.getSession(); var u = s.data && s.data.session && s.data.session.user; if (!u) return;
+      var r = await sb.from("exam_results").select("score,total").eq("user_id", u.id); if (r.error || !r.data) return;
+      $("#nzS2").textContent = r.data.length; var tot = 0, sc = 0; r.data.forEach(function (x) { tot += +x.total || 0; sc += +x.score || 0; }); $("#nzS3").textContent = tot ? Math.round(sc / tot * 100) + "%" : "-"; } catch (e) {} })();
+  }
+  // ---- سؤال اليوم (للصف، نفس السؤال لكل طلاب الصف في اليوم) ----
+  function cairoDate() { try { return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
+  function hash(str) { var h = 5381; for (var i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h; }
+  function dailyQuestion() {
+    if (!/(^|\/)(index\.html)?$/.test(location.pathname)) return;
+    (async function () {
+      try {
+        var sb = window.supabaseClient; if (!sb) return;
+        var s = await sb.auth.getSession(); var u = s.data && s.data.session && s.data.session.user; if (!u) return;
+        var today = cairoDate(), key = "daily:" + u.id, st = window.nzData.load(key, {});
+        if (st.date === today && st.done) { addDailyPill(null, st); return; }
+        var me = window.myGrade ? await window.myGrade() : null, grade = (me && me.grade) || "x";
+        var r = await sb.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option, explanation").order("created_at", { ascending: true });
+        if (r.error && /explanation/.test(r.error.message || "")) r = await sb.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option").order("created_at", { ascending: true });
+        if (r.error || !r.data) return;
+        var pool = r.data.filter(function (q) { return q.question_text && ["a", "b", "c", "d"].indexOf(String(q.correct_option).toLowerCase()) > -1 && window.nzData.optionTexts(q).length >= 2; });
+        if (!pool.length) return;
+        pool.sort(function (a, b) { return a.question_text < b.question_text ? -1 : a.question_text > b.question_text ? 1 : 0; });
+        var q = pool[hash(today + "|" + grade) % pool.length];
+        var skipped = false; try { skipped = sessionStorage.getItem("nz:dskip") === today; } catch (e) {}
+        if (skipped) addDailyPill(q, st); else openDaily(q, st, key, today);
+      } catch (e) { /* مفيش مشكلة لو فشل، الموقع يكمل عادي */ }
+    })();
+  }
+  function addDailyPill(q, st) {
+    var host = $(".hero-stats") ? $(".hero") : null; if (!host || $(".daily-pill")) return;
+    var b = document.createElement("button"); b.type = "button"; b.className = "daily-pill";
+    b.innerHTML = q ? "🎯 سؤال اليوم: جاوب" : "✅ جاوبت سؤال اليوم" + (st && st.streak > 1 ? " · " + st.streak + " أيام متتالية" : "");
+    if (q) b.addEventListener("click", function () { var key = "daily:" + st.uid; openDaily(q, window.nzData.load(key, {}), key, cairoDate()); }); else b.disabled = true;
+    host.appendChild(b);
+  }
+  function openDaily(q, st, key, today) {
+    if ($(".daily-ov")) return; var D = window.nzData, right = String(q.correct_option).toLowerCase(), letters = ["a", "b", "c", "d"];
+    var ov = document.createElement("div"); ov.className = "daily-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
+    var card = document.createElement("div"); card.className = "daily-card";
+    card.innerHTML = '<div class="daily-top"><span class="daily-badge">🎯 سؤال اليوم</span><button type="button" class="daily-skip" aria-label="تخطي">تخطي ×</button></div><h2 class="daily-q"></h2><div class="daily-opts"></div><div class="daily-res"></div>';
+    $(".daily-q", card).textContent = q.question_text;
+    var box = $(".daily-opts", card), res = $(".daily-res", card), locked = false;
+    function close() { ov.remove(); document.body.style.overflow = ""; }
+    function skip() { try { sessionStorage.setItem("nz:dskip", today); } catch (e) {} close(); addDailyPill(q, { uid: key.split(":")[1] }); }
+    letters.forEach(function (k) { var t = q["option_" + k]; if (!t) return; var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.k = k;
+      b.addEventListener("click", function () { if (locked) return; locked = true; var ok = k === right; b.classList.add(ok ? "right" : "wrong");
+        if (!ok) [].forEach.call(box.children, function (x) { if (x.dataset.k === right) x.classList.add("right"); });
+        var prev = new Date(today + "T00:00:00Z"); prev.setUTCDate(prev.getUTCDate() - 1); var y = prev.toISOString().slice(0, 10);
+        var streak = (st.date === y ? (st.streak || 0) : 0) + 1; D.save(key, { date: today, done: true, ok: ok, streak: streak, uid: key.split(":")[1] });
+        res.innerHTML = '<div class="daily-msg ' + (ok ? "ok" : "no") + '">' + (ok ? "إجابتك صح! 🎉" : "إجابتك غلط، الصح متعلم عليه بالأخضر") + '</div>' + (!ok && q.explanation && String(q.explanation).trim() ? '<div class="review-why"><strong>ليه؟ </strong><span class="daily-why"></span></div>' : '') + '<div class="daily-streak">' + streak + ' يوم متتالي 🔥 رجّع بكرة لسؤال جديد</div><button type="button" class="button daily-done">تمام</button>';
+        $(".daily-skip", card).style.display = "none"; var dw = $(".daily-why", card); if (dw) dw.textContent = String(q.explanation).trim();
+        $(".daily-done", card).addEventListener("click", function () { close(); var p = $(".daily-pill"); if (p) p.remove(); addDailyPill(null, { streak: streak }); });
+        if (ok) confetti(); }); box.appendChild(b); });
+    $(".daily-skip", card).addEventListener("click", skip);
+    ov.addEventListener("click", function (e) { if (e.target === ov && !locked) skip(); });
+    document.addEventListener("keydown", function esc(e) { if (e.key === "Escape" && document.body.contains(ov) && !locked) { skip(); document.removeEventListener("keydown", esc); } });
+    ov.appendChild(card); document.body.appendChild(ov); document.body.style.overflow = "hidden";
+  }
+  // ---- حلقة النتيجة ----
+  function ringFor(res) {
+    var m = res.textContent.match(/(\d+)\D+(\d+)/); if (!m || res.className.indexOf("result-score") < 0 || +m[2] <= 0) return;
+    var old = $(".nz-ring"); if (old) old.remove(); var pct = Math.round(+m[1] / +m[2] * 100), C = 2 * Math.PI * 52;
+    var w = document.createElement("div"); w.className = "nz-ring";
+    w.innerHTML = '<svg viewBox="0 0 120 120" width="150" height="150"><circle cx="60" cy="60" r="52" fill="none" stroke="#d3efe9" stroke-width="12"/><circle class="nz-ring-fg" cx="60" cy="60" r="52" fill="none" stroke="' + (pct >= 70 ? "#14b8a6" : pct >= 50 ? "#f59e0b" : "#ef4444") + '" stroke-width="12" stroke-linecap="round" stroke-dasharray="' + C + '" stroke-dashoffset="' + (C * (1 - pct / 100)) + '" style="--c:' + C + '" transform="rotate(-90 60 60)"/></svg><div class="nz-ring-t"><b>' + pct + '%</b><span>' + (pct >= 85 ? "ممتاز 🌟" : pct >= 70 ? "شاطر" : pct >= 50 ? "كويس" : "حاول تاني") + "</span></div>";
+    res.parentNode.insertBefore(w, res);
+    var ctl = $(".quiz-controls"); if (ctl) ctl.classList.add("nz-done"); var hd = $(".exam-panel-head"); if (hd) hd.classList.add("nz-gone"); var br = $(".nz-bar"); if (br) br.classList.add("nz-gone");
+  }
+  // ---- بيانات مشتركة ----
+  window.nzData = {
+    shuffle: function (a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; } return a; },
+    requireLogin: async function (msgEl) {
+      var sb = window.supabaseClient;
+      if (!sb) { msgEl.textContent = "راجع إعدادات Supabase في supabase.js."; msgEl.className = "notice error"; return null; }
+      var s = await sb.auth.getSession();
+      if (!s.data || !s.data.session) { msgEl.innerHTML = 'سجّل دخولك بالاسم والصف الأول. <a href="login.html">دخول الطالب</a>'; return null; }
+      return s.data.session.user;
+    },
+    exams: async function () { var r = await window.supabaseClient.from("exams").select("id, title").order("created_at", { ascending: false }); if (r.error) throw r.error; return r.data || []; },
+    questions: async function (examId) {
+      var r = await window.supabaseClient.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option").eq("exam_id", examId).order("created_at", { ascending: true });
+      if (r.error) throw r.error; return (r.data || []).filter(function (q) { return q.question_text && ["a", "b", "c", "d"].indexOf(String(q.correct_option).toLowerCase()) > -1; });
+    },
+    answerText: function (q) { return q["option_" + String(q.correct_option).toLowerCase()] || ""; },
+    optionTexts: function (q) { return ["a", "b", "c", "d"].map(function (k) { return q["option_" + k]; }).filter(Boolean); },
+    save: function (k, v) { try { localStorage.setItem("nz:" + k, JSON.stringify(v)); } catch (e) {} },
+    load: function (k, d) { try { var v = localStorage.getItem("nz:" + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }
+  };
+  // ---- شريط التقدم + المؤقت + كونفيتي (صفحة الامتحان) ----
+  function examEnhance() {
+    var prog = $("#progress"), timer = $("#timer"), res = $("#resultBox"), head = $(".exam-panel-head");
+    if (head && prog) {
+      var bar = document.createElement("div"); bar.className = "nz-bar"; bar.innerHTML = "<i></i>"; head.parentNode.insertBefore(bar, head.nextSibling);
+      var fill = bar.firstChild;
+      new MutationObserver(function () { var m = prog.textContent.match(/(\d+)\D+(\d+)/); if (m) fill.style.width = Math.round(m[1] / m[2] * 100) + "%"; else if (!prog.textContent) fill.style.width = "100%"; }).observe(prog, { childList: true, characterData: true, subtree: true });
+    }
+    if (timer) new MutationObserver(function () { var m = timer.textContent.match(/(\d+):(\d+)/); timer.classList.toggle("nz-low", !!m && (+m[1] * 60 + +m[2]) <= 60); }).observe(timer, { childList: true, characterData: true, subtree: true });
+    if (res) new MutationObserver(function () { ringFor(res); var m = res.textContent.match(/(\d+)\D+(\d+)/); if (res.className.indexOf("result-score") > -1 && m && +m[2] > 0 && +m[1] / +m[2] >= 0.7) confetti(); }).observe(res, { childList: true, characterData: true, subtree: true, attributes: true });
+  }
+  var confettiDone = false;
+  function confetti() {
+    if (confettiDone || (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) return; confettiDone = true;
+    var c = document.createElement("canvas"); c.className = "nz-confetti"; document.body.appendChild(c);
+    var x = c.getContext("2d"), W = c.width = innerWidth, H = c.height = innerHeight, cols = ["#14b8a6", "#fbbf24", "#6366f1", "#f43f5e", "#22c55e"];
+    var p = []; for (var i = 0; i < 140; i++) p.push({ x: Math.random() * W, y: -20 - Math.random() * H * .5, r: 4 + Math.random() * 6, c: cols[i % 5], vy: 2 + Math.random() * 4, vx: -2 + Math.random() * 4, a: Math.random() * 6 });
+    var t0 = Date.now();
+    (function f() { x.clearRect(0, 0, W, H); p.forEach(function (q) { q.x += q.vx; q.y += q.vy; q.a += .15; x.fillStyle = q.c; x.save(); x.translate(q.x, q.y); x.rotate(q.a); x.fillRect(-q.r / 2, -q.r / 2, q.r, q.r * 1.6); x.restore(); });
+      if (Date.now() - t0 < 3800) requestAnimationFrame(f); else { c.remove(); setTimeout(function () { confettiDone = false; }, 500); } })();
+  }
+  // ---- آلة حاسبة ----
+  function calcAllowed() {
+    if (!CALC_ENABLED) return false;
+    if (isExamPage && !CALC_IN_EXAMS) return false;
+    var t = ($("#examTitle") || {}).textContent || "";
+    return !NO_CALC_TITLE_WORDS.some(function (w) { return w && t.indexOf(w) > -1; });
+  }
+  function evalExpr(src, deg) {
+    var s = src.replace(/×/g, "*").replace(/÷/g, "/").replace(/−/g, "-").replace(/π/g, "(" + Math.PI + ")").replace(/√/g, "sqrt").replace(/٪|%/g, "%");
+    var i = 0;
+    function peek() { return s[i]; }
+    function num() { var m = s.slice(i).match(/^\d*\.?\d+(e[+-]?\d+)?/i); if (!m) throw 0; i += m[0].length; return parseFloat(m[0]); }
+    function fact(n) { if (n < 0 || n !== Math.floor(n) || n > 170) throw 0; var r = 1; for (var k = 2; k <= n; k++) r *= k; return r; }
+    function prim() {
+      var v, ch = peek();
+      if (ch === "(") { i++; v = add(); if (peek() !== ")") throw 0; i++; }
+      else if (ch === "-") { i++; return -pw(); }
+      else if (ch === "+") { i++; return pw(); }
+      else if (/[a-z]/.test(ch || "")) { var m = s.slice(i).match(/^[a-z]+/)[0]; i += m.length;
+        if (m === "e") v = Math.E; else { if (peek() !== "(") throw 0; i++; var a = add(); if (peek() !== ")") throw 0; i++;
+          var r = deg ? a * Math.PI / 180 : a;
+          var f = { sin: Math.sin(r), cos: Math.cos(r), tan: Math.tan(r), log: Math.log10(a), ln: Math.log(a), sqrt: Math.sqrt(a) }[m]; if (f === undefined) throw 0; v = f; } }
+      else v = num();
+      while (peek() === "!") { i++; v = fact(v); }
+      while (peek() === "%") { i++; v = v / 100; }
+      return v;
+    }
+    function pw() { var b = prim(); if (peek() === "^") { i++; var e = pw(); return Math.pow(b, e); } return b; }
+    function mul() { var v = pw(); for (;;) { var c = peek(); if (c === "*") { i++; v *= pw(); } else if (c === "/") { i++; v /= pw(); } else if (c === "(" || /[a-z]/.test(c || "")) { v *= pw(); } else return v; } }
+    function add() { var v = mul(); for (;;) { var c = peek(); if (c === "+") { i++; v += mul(); } else if (c === "-") { i++; v -= mul(); } else return v; } }
+    var out = add(); if (i < s.length) throw 0; if (!isFinite(out)) throw 0; return out;
+  }
+  function addCalc() {
+    var btn = document.createElement("button"); btn.type = "button"; btn.className = "nz-calc-btn"; btn.setAttribute("aria-label", "آلة حاسبة");
+    btn.innerHTML = '<span class="nz-calc-c"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="3.5" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg></span><span class="nz-calc-l">حاسبة</span>';
+    var p = document.createElement("div"); p.className = "nz-calc"; p.setAttribute("role", "dialog"); p.dir = "ltr";
+    var basic = [["C", "c"], ["⌫", "b"], ["%", "%"], ["÷", "o"], ["7"], ["8"], ["9"], ["×", "o"], ["4"], ["5"], ["6"], ["−", "o"], ["1"], ["2"], ["3"], ["+", "o"], ["0"], ["."], ["(", "p"], [")", "p"]];
+    var sci = [["sin(", "f"], ["cos(", "f"], ["tan(", "f"], ["log(", "f"], ["ln(", "f"], ["√(", "f"], ["^", "f"], ["!", "f"], ["π", "f"], ["e", "f"]];
+    p.innerHTML = '<div class="nz-calc-top"><button type="button" class="nz-mode">علمية</button><button type="button" class="nz-deg">DEG</button><button type="button" class="nz-calc-x" aria-label="إغلاق">×</button></div><div class="nz-hist"></div><input class="nz-disp" inputmode="none" readonly value=""><div class="nz-sci"></div><div class="nz-keys"></div><div class="nz-eq"><button type="button" class="nz-equals">=</button></div>';
+    document.body.appendChild(btn); document.body.appendChild(p);
+    var disp = $(".nz-disp", p), hist = $(".nz-hist", p), deg = true, expr = "", justEq = false;
+    function show() { disp.value = expr || "0"; }
+    function press(v) {
+      if (justEq && /[\d.(πe]|^(sin|cos|tan|log|ln|√)/.test(v)) expr = ""; justEq = false;
+      expr += v; show();
+    }
+    function mk(host, list) { list.forEach(function (k) { var b = document.createElement("button"); b.type = "button"; b.textContent = k[0]; b.className = "k-" + (k[1] || "n"); b.addEventListener("click", function () {
+      if (k[1] === "c") { expr = ""; hist.textContent = ""; show(); } else if (k[1] === "b") { expr = expr.slice(0, -1); show(); } else press(k[0]); }); host.appendChild(b); }); }
+    mk($(".nz-keys", p), basic); mk($(".nz-sci", p), sci);
+    $(".nz-equals", p).addEventListener("click", function () { if (!expr) return; try { var r = evalExpr(expr, deg); r = Math.round(r * 1e10) / 1e10; hist.textContent = expr + " ="; expr = String(r); justEq = true; show(); } catch (e) { hist.textContent = expr; disp.value = "خطأ"; expr = ""; } });
+    $(".nz-mode", p).addEventListener("click", function () { p.classList.toggle("sci"); this.textContent = p.classList.contains("sci") ? "عادية" : "علمية"; });
+    $(".nz-deg", p).addEventListener("click", function () { deg = !deg; this.textContent = deg ? "DEG" : "RAD"; });
+    $(".nz-calc-x", p).addEventListener("click", function () { p.classList.remove("open"); });
+    btn.addEventListener("click", function () { p.classList.toggle("open"); });
+    show();
+    // يختفي لو العنوان فيه كلمة ممنوعة (امتحان بدون حاسبة)
+    function sync() { var ok = calcAllowed(); btn.style.display = ok ? "" : "none"; if (!ok) p.classList.remove("open"); }
+    var et = $("#examTitle"); if (et) new MutationObserver(sync).observe(et, { childList: true, characterData: true, subtree: true });
+    sync();
+  }
+  function init() { addThemeBtn(); addBottomNav(); homeEnhance(); dailyQuestion(); if (isExamPage) examEnhance(); if (CALC_ENABLED) addCalc(); }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
