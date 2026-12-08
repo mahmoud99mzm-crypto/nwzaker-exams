@@ -1,0 +1,360 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <title>اسأل بصورة - nwzaker-exam</title>
+  <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxMjNjMzUiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiMwZjc2NmUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNGI4YTYiLz48L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjMwIiBmaWxsPSJ1cmwoI2cpIi8+CiAgPHBhdGggZD0iTTY0IDQwIEM1NCAzMyAzOCAzMiAyNCAzNSBMMjQgODggQzM4IDg1IDU0IDg2IDY0IDkzIFoiIGZpbGw9IiNmZmYiLz4KICA8cGF0aCBkPSJNNjQgNDAgQzc0IDMzIDkwIDMyIDEwNCAzNSBMMTA0IDg4IEM5MCA4NSA3NCA4NiA2NCA5MyBaIiBmaWxsPSIjZDlmM2VmIi8+CiAgPHBhdGggZD0iTTY0IDQwIEw2NCA5MyIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz4KICA8Y2lyY2xlIGN4PSI5MiIgY3k9IjM4IiByPSIxOSIgZmlsbD0iI2Y1OWUwYiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiLz4KICA8cGF0aCBkPSJNODIuNSAzOC41IEw4OS41IDQ1LjUgTDEwMiAzMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0zNCA1MCBINTQgTTM0IDYwIEg1NCBNMzQgNzAgSDUwIiBzdHJva2U9IiMwZjc2NmUiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii41NSIvPgo8L3N2Zz4K" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .ask-wrap{max-width:820px;margin:0 auto;padding:24px 16px}
+    .ask-card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:var(--shadow-lg)}
+    .ask-card h1{margin:.1em 0 .3em;font-size:1.7rem;color:var(--dark)}
+    .ask-sub{margin:0 0 6px;color:var(--muted)}
+    .ask-tag{display:inline-block;background:#fff3c4;color:#6b4300;border:1px solid #fcd34d;border-radius:999px;padding:3px 14px;font-size:.85rem;font-weight:700}
+    .shot-row{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 6px}
+    .shot-row .button{display:inline-flex;align-items:center;gap:8px;justify-content:center}
+    .shot-row .button svg{flex:none}
+    .preview-box{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin:12px 0 4px;padding:12px;border:1.5px dashed #a7d8d0;border-radius:16px;background:#f7fcfb}
+    .preview-box img{width:100%;max-width:300px;border-radius:12px;border:1px solid var(--line);display:block;background:#fff}
+    .preview-actions{display:flex;flex-direction:column;gap:8px;min-width:140px}
+    .privacy{font-size:.85rem;color:var(--muted);margin:10px 0 0;display:flex;align-items:center;gap:6px}
+    .ask-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px}
+    .ask-actions .button{min-width:180px}
+    #gradeChip{background:#fff3c4;color:#6b4300;border:1px solid #fcd34d;font-weight:700}
+    .spin{display:inline-block;width:16px;height:16px;border:2.5px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px;margin-inline-end:8px}
+    @keyframes sp{to{transform:rotate(360deg)}}
+    #answerCard{margin-top:20px;background:var(--card);border:1px solid var(--line);border-radius:22px;padding:22px;box-shadow:var(--shadow-lg)}
+    #answerCard h2{margin:0;font-size:1.3rem;color:var(--dark)}
+    .ans-block{border-radius:14px;padding:12px 14px;margin:12px 0;line-height:1.95;white-space:pre-wrap;word-break:break-word;text-align:right}
+    .ans-block h3{margin:0 0 6px;font-size:1rem}
+    .ans-sol{background:#ecfdf5;border:1px solid #86efac;border-right:6px solid #10b981}
+    .ans-sol h3{color:#065f46}
+    .ans-exp{background:#fff7e0;border:1px solid #fcd34d;border-right:6px solid #f59e0b;color:#5a3b00}
+    .ans-exp h3{color:#92400e}
+    .ans-tip{background:#eef2ff;border:1px solid #c7d2fe;border-right:6px solid #6366f1;color:#312e81}
+    .ans-tip h3{color:#3730a3}
+    .ans-gen{background:#fff;border:1px solid var(--line)}
+    .gate{background:#fff7e0;border:1px solid #fcd34d;border-right:6px solid #f59e0b;border-radius:14px;padding:14px 16px;color:#5a3b00}
+    .gate a{font-weight:800}
+    html.nz-dark .preview-box{background:#0f1f1d;border-color:#24413d}
+    html.nz-dark .ans-sol{background:#0f2e1b;color:#dcfce7;border-color:#14532d;border-right-color:#10b981}
+    html.nz-dark .ans-sol h3{color:#a7f3d0}
+    html.nz-dark .ans-exp{background:#33290a;color:#fde68a;border-color:#7a5d10}
+    html.nz-dark .ans-exp h3{color:#fcd34d}
+    html.nz-dark .ans-tip{background:#1e1b4b;color:#c7d2fe;border-color:#3730a3}
+    html.nz-dark .gate{background:#33290a;color:#fde68a;border-color:#7a5d10}
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">nwzaker-exam <span>- اسأل بصورة</span></a>
+    <nav class="form-actions">
+      <a class="button button-small button-secondary" href="fhmha.html">فهمها</a>
+      <a class="button button-small button-secondary" href="ask.html">اسأل بصورة</a>
+      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
+      <a class="button button-small button-outline" href="games.html">ألعاب</a>
+      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
+      <a class="button button-small button-outline" href="profile.html">حسابي</a>
+      <a class="button button-small button-outline" href="login.html">دخول الطالب</a>
+    </nav>
+  </header>
+
+  <main class="ask-wrap">
+    <section class="ask-card">
+      <span class="ask-tag">فهمها</span>
+      <h1>اسأل بصورة</h1>
+      <p class="ask-sub">صوّر السؤال من الكتاب أو الشيت، وهاتاخد الحل والشرح خطوة بخطوة.</p>
+      <p id="askStatus" class="notice" role="status"></p>
+
+      <div id="askGate" class="gate hidden">
+        لازم تسجّل دخولك الأول بالاسم والصف عشان تستخدم اسأل بصورة.
+        <a href="login.html">دخول الطالب</a>
+      </div>
+
+      <div id="askMain" class="hidden">
+        <div class="shot-row">
+          <button id="btnCamera" class="button" type="button">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.3-1.8h6.2L15.9 6h2.6A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg>
+            صوّر السؤال
+          </button>
+          <button id="btnPick" class="button button-outline" type="button">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0f766e" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M21 16l-5-5-6 6-3-3-4 4"/></svg>
+            اختار من الصور
+          </button>
+        </div>
+        <input id="fileCamera" class="hidden" type="file" accept="image/*" capture="environment">
+        <input id="filePick" class="hidden" type="file" accept="image/*">
+
+        <div id="previewBox" class="preview-box hidden">
+          <img id="preview" alt="صورة السؤال اللي اخترتها">
+          <div class="preview-actions">
+            <button id="btnClear" class="button button-small button-outline" type="button">امسح الصورة</button>
+            <button id="btnOther" class="button button-small button-secondary" type="button">صورة تانية</button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="note">ملاحظة (اختياري)</label>
+          <textarea id="note" maxlength="300" placeholder="مثال: مسألة من درس النهايات، أو اسم الدرس"></textarea>
+        </div>
+
+        <div class="ask-actions">
+          <button id="btnAsk" class="button" type="button" disabled>اشرح لي السؤال</button>
+          <span id="gradeChip" class="ask-tag hidden"></span>
+        </div>
+        <p class="privacy">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5f7a74" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+          الصورة بتتبعت للسؤال بس، ومش بتتخزن عندنا.
+        </p>
+      </div>
+    </section>
+
+    <section id="answerCard" class="hidden" aria-live="polite">
+      <div class="row-between" style="margin-bottom:6px">
+        <h2>الإجابة والشرح</h2>
+        <button id="btnReset" class="button button-small button-outline" type="button">صورة تانية</button>
+      </div>
+      <div id="answerBody"></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">nwzaker-exam تطوير واعداد:eng.mahmoud donkol</footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+  <script>
+  (function () {
+    var statusEl = document.getElementById("askStatus");
+    var gateEl = document.getElementById("askGate");
+    var mainEl = document.getElementById("askMain");
+    var fileCamera = document.getElementById("fileCamera");
+    var filePick = document.getElementById("filePick");
+    var previewBox = document.getElementById("previewBox");
+    var preview = document.getElementById("preview");
+    var noteEl = document.getElementById("note");
+    var askBtn = document.getElementById("btnAsk");
+    var gradeChip = document.getElementById("gradeChip");
+    var answerCard = document.getElementById("answerCard");
+    var answerBody = document.getElementById("answerBody");
+    var current = null; // { dataUrl, mime }
+    var busy = false;
+
+    function say(msg, type) {
+      statusEl.textContent = msg || "";
+      statusEl.className = "notice" + (type ? " " + type : "");
+    }
+    function showGate(msg) {
+      mainEl.classList.add("hidden");
+      gateEl.classList.remove("hidden");
+      if (msg) say(msg, "error");
+    }
+    function showMain() {
+      gateEl.classList.add("hidden");
+      mainEl.classList.remove("hidden");
+    }
+
+    // ==== تجهيز الصورة: تصغيرها قبل الإرسال عشان تتبعت بسرعة ====
+    function loadBitmap(file) {
+      return new Promise(function (resolve, reject) {
+        if (window.createImageBitmap) {
+          createImageBitmap(file, { imageOrientation: "from-image" })
+            .then(resolve)
+            .catch(function () { viaImg(); });
+        } else viaImg();
+        function viaImg() {
+          var url = URL.createObjectURL(file);
+          var img = new Image();
+          img.onload = function () { URL.revokeObjectURL(url); resolve(img); };
+          img.onerror = function () { URL.revokeObjectURL(url); reject(new Error("img")); };
+          img.src = url;
+        }
+      });
+    }
+    function fileToDataUrl(file) {
+      return new Promise(function (resolve, reject) {
+        var r = new FileReader();
+        r.onload = function () { resolve(String(r.result)); };
+        r.onerror = function () { reject(new Error("read")); };
+        r.readAsDataURL(file);
+      });
+    }
+    async function prep(file) {
+      var MAXD = 1400;
+      try {
+        var bmp = await loadBitmap(file);
+        var w = bmp.width || bmp.naturalWidth;
+        var h = bmp.height || bmp.naturalHeight;
+        if (!w || !h) throw new Error("dim");
+        var k = Math.min(1, MAXD / Math.max(w, h));
+        var c = document.createElement("canvas");
+        c.width = Math.round(w * k);
+        c.height = Math.round(h * k);
+        c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+        return c.toDataURL("image/jpeg", 0.85);
+      } catch (e) {
+        if (file.size <= 2500000) return await fileToDataUrl(file);
+        throw new Error("الصورة كبيرة ومش قادر أصغّرها. جرّب صورة تانية.");
+      }
+    }
+
+    async function onFile(file) {
+      if (!file) return;
+      if (!/^image\//.test(file.type || "")) {
+        say("الملف ده مش صورة. اختار صورة JPG أو PNG.", "error");
+        return;
+      }
+      say("بجهّز الصورة...");
+      try {
+        var dataUrl = await prep(file);
+        current = { dataUrl: dataUrl };
+        preview.src = dataUrl;
+        previewBox.classList.remove("hidden");
+        askBtn.disabled = false;
+        answerCard.classList.add("hidden");
+        say("");
+      } catch (e) {
+        current = null;
+        askBtn.disabled = true;
+        say(e.message || "مش قادر أقرأ الصورة. جرّب صورة تانية.", "error");
+      }
+    }
+
+    function clearImage() {
+      current = null;
+      preview.removeAttribute("src");
+      previewBox.classList.add("hidden");
+      askBtn.disabled = true;
+      fileCamera.value = "";
+      filePick.value = "";
+    }
+
+    // ==== عرض الإجابة: تقسيمها لأقسام (الحل / الشرح / ملاحظة) ====
+    function renderAnswer(text) {
+      answerBody.replaceChildren();
+      var lines = String(text || "").replace(/\r/g, "").split("\n");
+      var head = /^(?:[*#\s]*)(الحل|الإجابة النهائية|الإجابة|الشرح|خطوات الحل|ملاحظة|تنبيه)\s*[:：]?\s*(.*)$/;
+      var blocks = [];
+      var cur = { key: "gen", title: "", lines: [] };
+      lines.forEach(function (line) {
+        var m = line.match(head);
+        if (m) {
+          if (cur.title || cur.lines.join("").trim()) blocks.push(cur);
+          var label = m[1];
+          var key = /ملاحظة|تنبيه/.test(label) ? "tip" : (/شرح|خطوات/.test(label) ? "exp" : "sol");
+          cur = { key: key, title: label + ":", lines: m[2] ? [m[2]] : [] };
+        } else {
+          cur.lines.push(line);
+        }
+      });
+      blocks.push(cur);
+      var shown = 0;
+      blocks.forEach(function (b) {
+        var body = b.lines.join("\n").trim();
+        if (!b.title && !body) return;
+        var d = document.createElement("div");
+        d.className = "ans-block ans-" + b.key;
+        if (b.title) {
+          var h = document.createElement("h3");
+          h.textContent = b.title;
+          d.append(h);
+        }
+        if (body) {
+          var t = document.createElement("div");
+          t.dir = "auto";
+          t.textContent = body;
+          d.append(t);
+        }
+        answerBody.append(d);
+        shown++;
+      });
+      if (!shown) {
+        var p = document.createElement("div");
+        p.className = "ans-block ans-gen";
+        p.dir = "auto";
+        p.textContent = String(text || "").trim();
+        answerBody.append(p);
+      }
+    }
+
+    async function send() {
+      if (busy) return;
+      if (!current) { say("اختار صورة السؤال الأول.", "error"); return; }
+      var sb = window.supabaseClient;
+      if (!sb) { showGate("راجع إعدادات Supabase في ملف supabase.js."); return; }
+      var sess = await sb.auth.getSession();
+      var token = sess && sess.data && sess.data.session ? sess.data.session.access_token : "";
+      if (!token) { showGate("جلستك انتهت. اعمل دخول تاني وارجع."); return; }
+
+      busy = true;
+      askBtn.disabled = true;
+      askBtn.innerHTML = '<span class="spin"></span>بقرأ السؤال...';
+      answerCard.classList.add("hidden");
+      say("");
+
+      try {
+        var res = await fetch("/api/ask-photo", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+          body: JSON.stringify({
+            image: current.dataUrl,
+            note: noteEl.value.trim(),
+            grade: gradeChip.dataset.grade || ""
+          })
+        });
+        var j = await res.json().catch(function () { return {}; });
+        if (res.status === 401) {
+          showGate(j.error || "سجّل دخولك الأول.");
+          return;
+        }
+        if (!res.ok || !j.ok) throw new Error(j.error || ("خطأ من السيرفر: " + res.status));
+        renderAnswer(j.answer);
+        answerCard.classList.remove("hidden");
+        answerCard.scrollIntoView({ behavior: "smooth", block: "start" });
+      } catch (e) {
+        say(e.message || "حصلت مشكلة. جرّب تاني.", "error");
+      } finally {
+        busy = false;
+        askBtn.disabled = !current;
+        askBtn.textContent = "اشرح لي السؤال";
+      }
+    }
+
+    document.getElementById("btnCamera").addEventListener("click", function () { fileCamera.click(); });
+    document.getElementById("btnPick").addEventListener("click", function () { filePick.click(); });
+    document.getElementById("btnOther").addEventListener("click", function () { filePick.click(); });
+    fileCamera.addEventListener("change", function (e) { onFile(e.target.files && e.target.files[0]); });
+    filePick.addEventListener("change", function (e) { onFile(e.target.files && e.target.files[0]); });
+    document.getElementById("btnClear").addEventListener("click", function () { clearImage(); say(""); });
+    document.getElementById("btnReset").addEventListener("click", function () {
+      clearImage();
+      noteEl.value = "";
+      answerCard.classList.add("hidden");
+      answerBody.replaceChildren();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+    askBtn.addEventListener("click", send);
+
+    // ==== لازم طالب مسجّل دخول ====
+    (async function init() {
+      if (!window.supabaseClient) { showGate("راجع إعدادات Supabase في ملف supabase.js."); return; }
+      var sess = await window.supabaseClient.auth.getSession();
+      if (!sess || !sess.data || !sess.data.session) { showGate(""); return; }
+      showMain();
+      try {
+        var me = await window.myGrade();
+        if (me && me.grade) {
+          gradeChip.textContent = window.gradeLabel(me.grade);
+          gradeChip.dataset.grade = window.gradeLabel(me.grade);
+          gradeChip.classList.remove("hidden");
+        }
+      } catch (e) { /* اختياري */ }
+    })();
+  })();
+  </script>
+</body>
+</html>
