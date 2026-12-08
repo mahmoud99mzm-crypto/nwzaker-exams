@@ -4,13 +4,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const status = document.getElementById("statusMessage");
   const count = document.getElementById("examCount");
   if (!window.supabaseClient) { status.textContent = "راجع إعدادات Supabase في ملف supabase.js."; status.className = "notice error"; return; }
-  const { data: sess } = await window.supabaseClient.auth.getSession();
-  if (!sess?.session) { status.innerHTML = 'سجّل دخولك الأول بالاسم والصف عشان تشوف امتحانات صفك. <a href="login.html">دخول الطالب</a>'; return; }
-  const me = await window.myGrade();
-  if (me && me.grade) document.getElementById("examsTitle").textContent = "امتحانات " + window.gradeLabel(me.grade);
   const { data, error } = await window.supabaseClient.from("exams").select("id, title, description, duration_minutes").order("created_at", { ascending: false });
   if (error) { status.textContent = `تعذر تحميل الامتحانات: ${error.message}`; status.className = "notice error"; return; }
-  if (!data.length) { status.textContent = "لسه مفيش امتحانات لصفك."; return; }
+  if (!data.length) { status.textContent = "لسه مفيش امتحانات."; return; }
   status.textContent = "";
   count.textContent = `${data.length} امتحان`;
   data.forEach((e) => {
