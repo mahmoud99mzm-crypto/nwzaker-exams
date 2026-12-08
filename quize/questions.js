@@ -132,7 +132,20 @@ async function fetchQuestions(id) {
   return r;
 }
 
+function ensureReviewStyles() {
+  if (document.getElementById("reviewExtraStyles")) return;
+  const st = document.createElement("style");
+  st.id = "reviewExtraStyles";
+  st.textContent =
+    ".review-model{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #86efac;border-right:6px solid #10b981;color:#14532d;line-height:1.85}" +
+    ".review-model strong{color:#065f46}" +
+    "html.nz-dark .review-model{background:#0f2e1b;color:#dcfce7;border-color:#14532d;border-right-color:#10b981}" +
+    "html.nz-dark .review-model strong{color:#a7f3d0}";
+  document.head.append(st);
+}
+
 function renderReview() {
+  ensureReviewStyles();
   const old = document.getElementById("reviewBox");
   if (old) old.remove();
   const box = document.createElement("section");
@@ -141,6 +154,10 @@ function renderReview() {
   const head = document.createElement("h2");
   head.textContent = `مراجعة الإجابات: ${right} صح و ${questions.length - right} غلط`;
   box.append(head);
+  const sub = document.createElement("p");
+  sub.className = "muted";
+  sub.textContent = "تحت كل سؤال نموذج الإجابة، ولو فيه شرح مكتوب بيظهر معاه.";
+  box.append(sub);
   const names = { a: "أ", b: "ب", c: "ج", d: "د" };
   questions.forEach((q, i) => {
     const correct = String(q.correct_option).toLowerCase();
@@ -160,15 +177,30 @@ function renderReview() {
     });
     const verdict = document.createElement("p");
     verdict.className = "review-verdict";
-    verdict.textContent = ok ? "إجابتك صحيحة ✔" : mine ? `إجابتك غلط ✘، الإجابة الصحيحة: ${names[correct] || correct}` : `لم تجب. الإجابة الصحيحة: ${names[correct] || correct}`;
+    verdict.textContent = ok ? "إجابتك صحيحة ✔" : mine ? "إجابتك غلط ✘" : "لم تجب على السؤال";
     item.append(verdict);
-    if (!ok && q.explanation && String(q.explanation).trim()) {
+
+    // نموذج الإجابة: بيتعرض تحت كل سؤال، سواء إجابته صح أو غلط
+    const model = document.createElement("p");
+    model.className = "review-model";
+    const modelLabel = document.createElement("strong");
+    modelLabel.textContent = "نموذج الإجابة: ";
+    const modelValue = document.createElement("span");
+    modelValue.dir = "auto";
+    modelValue.textContent = `${names[correct] || correct}) ${q[`option_${correct}`] || ""}`;
+    model.append(modelLabel, modelValue);
+    item.append(model);
+
+    // الشرح: لو العمود موجود وفيه كلام، بيظهر لكل سؤال. لو فاضي، نموذج الإجابة لوحده كفاية.
+    const whyText = q.explanation == null ? "" : String(q.explanation).trim();
+    if (whyText) {
       const why = document.createElement("div");
       why.className = "review-why";
       const wt = document.createElement("strong");
       wt.textContent = "الشرح: ";
       const wb = document.createElement("span");
-      wb.textContent = String(q.explanation).trim();
+      wb.dir = "auto";
+      wb.textContent = whyText;
       why.append(wt, wb);
       item.append(why);
     }
