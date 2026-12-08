@@ -1,56 +1,172 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#123c35">
-  <title>nwzaker-exam</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>فهمها | fhmha-ai</title>
+  <link rel="manifest" href="/manifest.json" />
+  <meta name="theme-color" content="#6366f1" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/style.css" />
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <header class="site-header">
-    <a class="brand" href="index.html">nwzaker-exam <span>- امتحانات</span></a>
-    <nav class="form-actions">
-      <a class="button button-small button-secondary" href="ask.html">اسأل بصورة</a>
-      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
-      <a class="button button-small button-outline" href="games.html">ألعاب</a>
-      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
-      <a class="button button-small button-outline" href="profile.html">حسابي</a>
-      <a class="button button-small button-outline" href="login.html">دخول الطالب</a>
-    </nav>
-  </header>
-
-  <main class="page-shell">
-    <section class="hero">
-      <p class="eyebrow">اختبر معلوماتك</p>
-      <h1>جاهز تبدأ امتحانك؟</h1>
-      <p>اختار امتحانك وابدأ في أي وقت، وشوف فيديوهات الشرح ومتابعة درجاتك.</p>
-    </section>
-    <section class="quick" aria-label="اختصارات">
-      <a href="#examsTitle"><span class="qi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 12l2 2 4-4"/></svg></span><span>الامتحانات<small>ابدأ امتحان</small></span></a>
-      <a href="study.html"><span class="qi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg></span><span>مذاكرة<small>بطاقات وملخص</small></span></a>
-      <a href="games.html"><span class="qi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg></span><span>ألعاب<small>تعلم وانت بتلعب</small></span></a>
-      <a href="videos.html"><span class="qi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg></span><span>فيديوهات<small>شرح الدروس</small></span></a>
-      <a href="ask.html"><span class="qi" style="background:linear-gradient(135deg,#123c35,#0f766e)"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5A2.5 2.5 0 0 1 5.5 6h1.6l1.3-1.8h6.2L15.9 6h2.6A2.5 2.5 0 0 1 21 8.5v9A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/><circle cx="12" cy="13" r="3.6"/></svg></span><span>اسأل بصورة<small>حل سؤال بالصورة</small></span></a>
-    </section>
-    <section aria-labelledby="examsTitle">
-      <div class="section-heading">
-        <h2 id="examsTitle">الامتحانات المتاحة</h2>
-        <span id="examCount" class="muted"></span>
+  <div class="layout">
+  <aside id="sidebar" class="sidebar">
+    <button id="new-chat-btn" class="new-chat-btn" type="button">+ محادثة جديدة</button>
+    <div class="side-title">محادثاتك المحفوظة</div>
+    <div id="history-list" class="history-list"></div>
+    <button id="clear-all-btn" class="clear-all-btn" type="button">🗑 مسح كل السجل</button>
+  </aside>
+  <div id="side-overlay" class="side-overlay hidden"></div>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <button id="menu-btn" class="menu-btn" type="button" aria-label="المحادثات">☰</button>
+        <img class="brand-logo" src="/fhmha-logo.png" alt="فهمها" />
+        <h1>فهمها <small>fhmha-ai</small></h1>
       </div>
-      <p id="statusMessage" class="notice" role="status">جاري تحميل الامتحانات...</p>
-      <div id="examList" class="exam-grid"></div>
-    </section>
-  </main>
-  <footer class="site-footer">nwzaker-exam تطوير واعداد:eng.mahmoud donkol </footer>
+      <div class="user-bar">
+        <button id="install-btn" class="primary-small-btn hidden" type="button">⬇ تنزيل التطبيق</button>
+        <button id="clear-chat-btn" class="ghost-btn" type="button" title="محادثة جديدة">محادثة جديدة</button>
+        <span id="user-badge" class="user-badge hidden"></span>
+        <button id="login-header-btn" class="primary-small-btn" type="button">تسجيل الدخول</button>
+        <button id="logout-btn" class="ghost-btn hidden" type="button">خروج</button>
+      </div>
+    </header>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="supabase.js"></script>
-  <script src="helpers.js"></script>
-  <script src="Script.js"></script>
-  <script src="admin-gate.js" defer></script>
-  <script src="extras.js" defer></script>
+    <main id="chat-area" class="chat-area">
+      <!-- يتم إنشاء رسالة الترحيب من script.js -->
+    </main>
+
+    <!-- اللوجو الدائري على شاشة السؤال -->
+    <button id="ask-brand" class="ask-brand" type="button" aria-label="اسأل فهمها" title="ابدأ سؤال جديد">
+      <span class="ask-logo" aria-hidden="true"><img src="/fhmha-logo.png" alt="" decoding="async" /></span>
+      <span class="ask-label">اسأل فهمها</span>
+    </button>
+
+    <!-- معاينة الصورة المحددة قبل الإرسال -->
+    <div id="image-preview-bar" class="image-preview-bar hidden">
+      <div class="preview-info">
+        <img id="image-preview-thumb" src="" alt="معاينة الصورة" />
+        <span id="image-preview-name">صورة جاهزة للحل</span>
+      </div>
+      <button id="remove-image-btn" type="button" class="remove-img-btn" title="إزالة الصورة">✕</button>
+    </div>
+
+    <form id="chat-form" class="composer">
+      <!-- قائمة زر الإضافة (+) -->
+      <div class="attach-wrapper">
+        <button
+          id="plus-btn"
+          type="button"
+          class="plus-btn"
+          aria-label="إضافة صورة أو تصوير بالكاميرا"
+          aria-expanded="false"
+          title="تصوير بالكاميرا أو اختيار صورة"
+        >+</button>
+
+        <div id="attach-menu" class="attach-menu hidden" role="menu">
+          <button id="camera-option-btn" type="button" class="attach-item" role="menuitem">
+            <span class="attach-icon">📷</span>
+            <span>تصوير بالكاميرا</span>
+          </button>
+          <button id="gallery-option-btn" type="button" class="attach-item" role="menuitem">
+            <span class="attach-icon">🖼️</span>
+            <span>اختيار صورة من الجهاز</span>
+          </button>
+        </div>
+
+        <!-- مدخلات الملفات المخفية -->
+        <input id="camera-input" type="file" accept="image/*" capture="environment" class="hidden" />
+        <input id="gallery-input" type="file" accept="image/*" class="hidden" />
+      </div>
+
+      <textarea
+        id="question-input"
+        rows="1"
+        placeholder="اكتب سؤالك أو ارفع صورة..."
+      ></textarea>
+      <button id="send-btn" type="submit" class="send-btn">إرسال</button>
+    </form>
+  </div>
+  </div>
+
+  <!-- نافذة كاميرا الويب للكمبيوتر إذا لم يفتح تطبيق الكاميرا -->
+  <div id="webcam-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card webcam-card">
+      <h3>تصوير المسألة بالكاميرا 📷</h3>
+      <video id="webcam-video" autoplay playsinline class="webcam-video"></video>
+      <canvas id="webcam-canvas" class="hidden"></canvas>
+      <p id="webcam-status" class="auth-status"></p>
+      <div class="webcam-actions">
+        <button id="capture-photo-btn" type="button" class="primary-small-btn">التقاط الصورة</button>
+        <button id="close-webcam-btn" type="button" class="ghost-btn">إلغاء</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- نافذة تسجيل الدخول -->
+  <div id="auth-modal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <h3>تسجيل الدخول إلى «فهمها»</h3>
+      <p>سجّل دخولك بحساب Google للمتابعة وإرسال سؤالك أو صورتك.</p>
+
+      <div id="gsi-button-container" class="gsi-box"></div>
+      <p id="auth-status" class="auth-status"></p>
+
+      <div class="divider"><span>أو</span></div>
+
+      <button id="guest-login-btn" class="secondary-btn" type="button">
+        متابعة سريعة بدون انتظار (وضع التجربة)
+      </button>
+      <button id="close-modal-btn" class="ghost-btn full-btn" type="button">إغلاق</button>
+    </div>
+  </div>
+
+  <script src="/script.js"></script>
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js"));
+    }
+  </script>
+  <script>
+    (function () {
+      var brand = document.getElementById("ask-brand");
+      if (!brand) return;
+      brand.addEventListener("click", function () {
+        if (typeof startNewChat === "function") startNewChat();
+        var box = document.getElementById("question-input");
+        if (box) box.focus();
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      var btn = document.getElementById("install-btn");
+      var deferred = null;
+      var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone;
+      if (!btn || standalone) return;
+      btn.classList.remove("hidden");
+      window.addEventListener("beforeinstallprompt", function (e) {
+        e.preventDefault();
+        deferred = e;
+      });
+      window.addEventListener("appinstalled", function () { btn.classList.add("hidden"); });
+      btn.addEventListener("click", function () {
+        if (deferred) {
+          deferred.prompt();
+          deferred.userChoice.finally(function () { deferred = null; });
+          return;
+        }
+        var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+        alert(ios
+          ? "لتنزيل التطبيق: اضغط زر المشاركة في سفاري ثم «إضافة إلى الشاشة الرئيسية»."
+          : "لتنزيل التطبيق: افتح قائمة المتصفح (⋮) ثم اختر «تثبيت التطبيق» أو «إضافة إلى الشاشة الرئيسية».");
+      });
+    })();
+  </script>
 </body>
 </html>
