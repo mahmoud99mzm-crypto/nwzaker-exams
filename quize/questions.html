@@ -27,7 +27,7 @@
       <form id="studentAuthForm" class="hidden" novalidate>
         <img src="logo.svg" alt="nwzaker-exam" class="login-logo">
         <h1 id="authHeading">دخول الطالب</h1>
-        <p id="authDescription" class="muted">اكتب اسمك واختار صفك الدراسي وادخل.</p>
+        <p id="authDescription" class="muted">اكتب اسمك، واختار صفك، واكتب رقم سري تختاره انت. أول مرة الرقم ده بيعمل حسابك، وبعد كده هو اللي بيدخلك على طول.</p>
         <div class="field">
           <label for="studentName">الاسم</label>
           <input id="studentName" type="text" autocomplete="name" maxlength="60" required>
@@ -36,10 +36,34 @@
           <label for="studentGrade">الصف الدراسي</label>
           <select id="studentGrade" required></select>
         </div>
+        <div class="field">
+          <div class="row-between">
+            <label for="studentPin">الرقم السري</label>
+            <button type="button" id="pinToggle" class="button button-small button-outline" style="padding:2px 10px;font-size:.8rem">إظهار</button>
+          </div>
+          <input id="studentPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" required>
+          <p class="muted" style="margin:6px 0 0;font-size:.9rem">من 6 لـ 12 رقم. هتحتاجه لو دخلت من جهاز جديد أو عملت خروج.</p>
+        </div>
         <div class="form-actions">
           <button id="authSubmit" type="submit" class="button">دخول</button>
         </div>
       </form>
+      <section id="pinSetup" class="hidden">
+        <h1>حدد رقمك السري</h1>
+        <p class="muted">حسابك مفتوح على الجهاز ده، بس لسه مفيش عليه رقم سري. اختار رقم دلوقتي، وده اللي هيدخلك بعد كده من أي جهاز تاني.</p>
+        <div class="field">
+          <div class="row-between">
+            <label for="setupPin">الرقم السري</label>
+            <button type="button" id="setupPinToggle" class="button button-small button-outline" style="padding:2px 10px;font-size:.8rem">إظهار</button>
+          </div>
+          <input id="setupPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off">
+          <p class="muted" style="margin:6px 0 0;font-size:.9rem">من 6 لـ 12 رقم. تكتبه هنا مرة واحدة، ومش هيتطلب منك تاني على الجهاز ده.</p>
+        </div>
+        <p id="setupMsg" class="notice" role="status"></p>
+        <div class="form-actions">
+          <button id="setupPinSave" type="button" class="button">حفظ الرقم السري</button>
+        </div>
+      </section>
       <section id="examPicker" class="hidden">
         <div class="row-between">
           <div>

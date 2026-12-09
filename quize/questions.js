@@ -132,20 +132,7 @@ async function fetchQuestions(id) {
   return r;
 }
 
-function ensureReviewStyles() {
-  if (document.getElementById("reviewExtraStyles")) return;
-  const st = document.createElement("style");
-  st.id = "reviewExtraStyles";
-  st.textContent =
-    ".review-model{margin:8px 0 0;padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #86efac;border-right:6px solid #10b981;color:#14532d;line-height:1.85}" +
-    ".review-model strong{color:#065f46}" +
-    "html.nz-dark .review-model{background:#0f2e1b;color:#dcfce7;border-color:#14532d;border-right-color:#10b981}" +
-    "html.nz-dark .review-model strong{color:#a7f3d0}";
-  document.head.append(st);
-}
-
 function renderReview() {
-  ensureReviewStyles();
   const old = document.getElementById("reviewBox");
   if (old) old.remove();
   const box = document.createElement("section");
@@ -154,10 +141,6 @@ function renderReview() {
   const head = document.createElement("h2");
   head.textContent = `مراجعة الإجابات: ${right} صح و ${questions.length - right} غلط`;
   box.append(head);
-  const sub = document.createElement("p");
-  sub.className = "muted";
-  sub.textContent = "تحت كل سؤال نموذج الإجابة، ولو فيه شرح مكتوب بيظهر معاه.";
-  box.append(sub);
   const names = { a: "أ", b: "ب", c: "ج", d: "د" };
   questions.forEach((q, i) => {
     const correct = String(q.correct_option).toLowerCase();
@@ -177,30 +160,15 @@ function renderReview() {
     });
     const verdict = document.createElement("p");
     verdict.className = "review-verdict";
-    verdict.textContent = ok ? "إجابتك صحيحة ✔" : mine ? "إجابتك غلط ✘" : "لم تجب على السؤال";
+    verdict.textContent = ok ? "إجابتك صحيحة ✔" : mine ? `إجابتك غلط ✘، الإجابة الصحيحة: ${names[correct] || correct}` : `لم تجب. الإجابة الصحيحة: ${names[correct] || correct}`;
     item.append(verdict);
-
-    // نموذج الإجابة: بيتعرض تحت كل سؤال، سواء إجابته صح أو غلط
-    const model = document.createElement("p");
-    model.className = "review-model";
-    const modelLabel = document.createElement("strong");
-    modelLabel.textContent = "نموذج الإجابة: ";
-    const modelValue = document.createElement("span");
-    modelValue.dir = "auto";
-    modelValue.textContent = `${names[correct] || correct}) ${q[`option_${correct}`] || ""}`;
-    model.append(modelLabel, modelValue);
-    item.append(model);
-
-    // الشرح: لو العمود موجود وفيه كلام، بيظهر لكل سؤال. لو فاضي، نموذج الإجابة لوحده كفاية.
-    const whyText = q.explanation == null ? "" : String(q.explanation).trim();
-    if (whyText) {
+    if (!ok && q.explanation && String(q.explanation).trim()) {
       const why = document.createElement("div");
       why.className = "review-why";
       const wt = document.createElement("strong");
       wt.textContent = "الشرح: ";
       const wb = document.createElement("span");
-      wb.dir = "auto";
-      wb.textContent = whyText;
+      wb.textContent = String(q.explanation).trim();
       why.append(wt, wb);
       item.append(why);
     }
@@ -322,6 +290,63 @@ async function afterLogin() {
   else await loadAvailableExams();
 }
 
+// زرار إظهار/إخفاء الرقم السري
+function wirePinToggle(input, button) {
+  if (!input || !button) return;
+  button.addEventListener("click", () => {
+    const show = input.type === "password";
+    input.type = show ? "text" : "password";
+    button.textContent = show ? "إخفاء" : "إظهار";
+  });
+}
+
+const pinInput = document.getElementById("studentPin");
+wirePinToggle(pinInput, document.getElementById("pinToggle"));
+
+// شاشة "حدد رقمك السري" للحسابات القديمة اللي جلساتها مفتوحة على الجهاز ده
+const pinSetupEl = document.getElementById("pinSetup");
+const setupPinInput = document.getElementById("setupPin");
+const setupSaveBtn = document.getElementById("setupPinSave");
+const setupMsgEl = document.getElementById("setupMsg");
+wirePinToggle(setupPinInput, document.getElementById("setupPinToggle"));
+
+function showPinSetup() {
+  studentAuthForm.classList.add("hidden");
+  examPickerEl.classList.add("hidden");
+  quizContentEl.classList.add("hidden");
+  if (pinSetupEl) pinSetupEl.classList.remove("hidden");
+  showStatus("");
+}
+
+if (setupSaveBtn && setupPinInput) {
+  setupSaveBtn.addEventListener("click", async () => {
+    const problem = window.pinProblem(setupPinInput.value);
+    if (problem) { setupMsgEl.className = "notice error"; setupMsgEl.textContent = problem; setupPinInput.focus(); return; }
+    setupSaveBtn.disabled = true;
+    setupMsgEl.className = "notice";
+    setupMsgEl.textContent = "جاري الحفظ...";
+    try {
+      const { error } = await window.supabaseClient.auth.updateUser({
+        password: window.normPin(setupPinInput.value),
+        data: { pin_set: true }
+      });
+      if (error) throw error;
+      setupPinInput.value = "";
+      if (pinSetupEl) pinSetupEl.classList.add("hidden");
+      const doneMessage = "تم حفظ الرقم السري. هتحتاجه لو دخلت من جهاز جديد أو عملت خروج.";
+      showStatus(doneMessage, "success");
+      await afterLogin();
+      showStatus(doneMessage, "success");
+    } catch (e) {
+      console.error("PIN setup failed:", e);
+      setupMsgEl.className = "notice error";
+      setupMsgEl.textContent = (e && e.message) ? ("تعذر حفظ الرقم السري: " + e.message) : "تعذر حفظ الرقم السري.";
+    } finally {
+      setupSaveBtn.disabled = false;
+    }
+  });
+}
+
 studentAuthForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   if (window.location.protocol === "file:") {
@@ -332,27 +357,53 @@ studentAuthForm.addEventListener("submit", async (event) => {
     showStatus("راجع إعدادات Supabase في ملف supabase.js.", "error");
     return;
   }
-  const name = document.getElementById("studentName").value.replace(/\s+/g, " ").trim();
+  const nameInput = document.getElementById("studentName");
+  const name = nameInput.value.replace(/\s+/g, " ").trim();
   const grade = gradeSelect.value;
-  if (name.length < 2) { showStatus("اكتب اسمك الأول.", "error"); return; }
+  const pin = pinInput ? pinInput.value : "";
+  if (name.length < 2) { showStatus("اكتب اسمك الأول.", "error"); nameInput.focus(); return; }
   if (!grade) { showStatus("اختار صفك الدراسي.", "error"); return; }
+  const pinProblem = window.pinProblem(pin);
+  if (pinProblem) { showStatus(pinProblem, "error"); if (pinInput) pinInput.focus(); return; }
   authSubmitBtn.disabled = true;
   showStatus("جاري الدخول...");
   try {
-    await window.studentLogin(name, grade);
+    const result = await window.studentLogin(name, grade, pin);
+    const mode = (result && result.mode) || "returning";
     sessionStorage.setItem("loginLogged", "1");
-    window.logActivity("login", "name+grade");
-    showStatus("تم تسجيل الدخول.", "success");
+    window.logActivity("login", mode);
+    const okMessage = mode === "new"
+      ? "تم عمل حسابك. احفظ الرقم السري اللي كتبته، هتحتاجه لو دخلت من جهاز جديد أو عملت خروج."
+      : "تم تسجيل الدخول.";
+    showStatus(okMessage, "success");
+    if (pinInput) pinInput.value = "";
     await afterLogin();
+    // رسالة أول مرة مهمة، بنعرضها تاني بعد ما قايمة الامتحانات تتحمل
+    if (mode !== "returning") showStatus(okMessage, "success");
   } catch (error) {
     console.error("Student login failed:", error);
-    showStatus(`تعذر الدخول: ${error.message}`, "error");
+    const code = (error && error.code) || "";
+    if (code === "name_taken") {
+      // مفيش أي محاولة دخول بالطريقة القديمة. اللي عنده حساب قديم من غير رقم سري
+      // مش بنعرفه من غير ما نجرب كلمة سر، فالسطر التاني بيقوله يعمل إيه.
+      showStatus(
+        window.knownAccount(name, grade)
+          ? "الرقم السري غلط. جرب تاني. ولو حسابك قديم من غير رقم سري: حسابك قديم ومحتاج تفعيل. كلم المطور."
+          : "الاسم مستخدم من قبل. لو ده حسابك، اكتب نفس الرقم السري اللي اخترته أول مرة. ولو حسابك قديم من غير رقم سري: حسابك قديم ومحتاج تفعيل. كلم المطور.",
+        "error"
+      );
+    } else {
+      showStatus((error && error.message) || "تعذر الدخول.", "error");
+    }
   } finally {
     authSubmitBtn.disabled = false;
   }
 });
 
 async function signOutStudent() {
+  // الجلسة بتفضل مفتوحة، فالخروج محتاج تأكيد عشان ميتعملش بالغلط
+  const sure = window.confirm("متأكد إنك عايز تخرج؟ هتحتاج تكتب اسمك ورقمك السري تاني.");
+  if (!sure) return;
   const { error } = await window.supabaseClient.auth.signOut();
   if (error) {
     console.error("Student sign-out failed:", error);
@@ -382,6 +433,8 @@ if (!window.supabaseClient) {
       return;
     }
     if (!data.session) return;
+    // حساب قديم مفتوح على الجهاز ده: بنطلب منه رقم سري مرة واحدة بس
+    if (window.needsPinSetup(data.session)) { showPinSetup(); return; }
     if (!sessionStorage.getItem("loginLogged")) { sessionStorage.setItem("loginLogged", "1"); window.logActivity("login", "session"); }
     afterLogin();
   });

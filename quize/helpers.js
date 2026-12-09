@@ -17,3 +17,165 @@ window.youtubeId = (url) => {
   const m = String(url || "").match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
   return m ? m[1] : null;
 };
+
+// ===== الصفوف الدراسية + دخول الطالب بالاسم والصف والرقم السري =====
+window.GRADES = [
+  ["p1", "الصف الأول الابتدائي"], ["p2", "الصف الثاني الابتدائي"], ["p3", "الصف الثالث الابتدائي"],
+  ["p4", "الصف الرابع الابتدائي"], ["p5", "الصف الخامس الابتدائي"], ["p6", "الصف السادس الابتدائي"],
+  ["m1", "الصف الأول الإعدادي"], ["m2", "الصف الثاني الإعدادي"], ["m3", "الصف الثالث الإعدادي"]
+];
+window.gradeLabel = (k) => (k === "all" || !k) ? "كل الصفوف" : ((window.GRADES.find((g) => g[0] === k) || [])[1] || k);
+window.gradeOptions = (withAll, selected) =>
+  (withAll ? [["all", "كل الصفوف"]] : []).concat(window.GRADES)
+    .map((g) => `<option value="${g[0]}"${g[0] === selected ? " selected" : ""}>${g[1]}</option>`).join("");
+
+window.normName = (n) => String(n || "").normalize("NFKC")
+  .replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/\s+/g, " ").trim().toLowerCase();
+
+async function sha256hex(s) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+// ===== دخول الطالب: الاسم + الصف + رقم سري من اختياره =====
+// الاسم والصف بيعملوا اسم الحساب، والرقم السري هو اللي بيدخله.
+// الرقم السري بيتخزن مشفر عند Supabase، ومش بيتحفظ عندنا في أي مكان.
+//
+// مفيش أي طريق دخول قديم: مش بنجرب كلمة السر اللي كانت بتتولد من الاسم والصف،
+// لأنها مش دليل إن اللي بيكتبها صاحب الحساب. الحساب القديم بيتفعل بطريقتين بس:
+// إما من جهاز داخل عليه بالفعل (شوف needsPinSetup تحت)، أو المطور بيفعله.
+
+window.PIN_MIN = 6;
+window.PIN_MAX = 12;
+
+// الأرقام العربي والإنجليزي يتقالوا في صيغة واحدة
+window.normPin = (pin) => String(pin == null ? "" : pin)
+  .replace(/[\u0660-\u0669]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d)))
+  .replace(/[\u06F0-\u06F9]/g, (d) => String("۰۱۲۳۴۵۶۷۸۹".indexOf(d)))
+  .replace(/\s+/g, "");
+
+window.pinProblem = (pin) => {
+  const p = window.normPin(pin);
+  if (!p) return "اكتب الرقم السري.";
+  if (!/^[0-9]+$/.test(p)) return "الرقم السري أرقام إنجليزي بس (0-9).";
+  if (p.length < window.PIN_MIN) return "الرقم السري لازم " + window.PIN_MIN + " أرقام على الأقل.";
+  if (p.length > window.PIN_MAX) return "الرقم السري " + window.PIN_MAX + " رقم بالكتير.";
+  return "";
+};
+
+function nzAuthError(code, message) {
+  const e = new Error(message);
+  e.code = code;
+  return e;
+}
+
+function nzKnownKey(cleanName, grade) {
+  return "nz_acct|" + window.normName(cleanName) + "|" + grade;
+}
+
+// علامة على الجهاز إن الحساب ده اتفتح هنا قبل كده. مش بتتحقق من أي حاجة،
+// وظيفتها بس تفرق بين "الرقم السري غلط" و"الاسم ده مش بتاعك".
+window.knownAccount = (name, grade) => {
+  try { return localStorage.getItem(nzKnownKey(name, grade)) === "1"; } catch (e) { return false; }
+};
+
+// الحساب القديم = اتفتح قبل ما الرقم السري يبقى موجود، فمعندوش علامة pin_set.
+// ده بيتشيك بس على جهاز فيه جلسة مفتوحة بالفعل، يعني صاحب الحساب نفسه.
+window.needsPinSetup = (session) => {
+  const meta = (session && session.user && session.user.user_metadata) || {};
+  return meta.pin_set !== true;
+};
+
+// Supabase بيرجع خطأ "مستخدم بالفعل" لما الإيميل يكون موجود، أو بيرجع مستخدم وهمي
+// من غير identities لما يكون تأكيد الإيميل شغال. الحالتين معناهم إن الاسم محجوز.
+function nzNameTaken(r) {
+  if (r && r.error) {
+    const t = String(r.error.code || "") + " " + String(r.error.message || "");
+    return /already|exists|registered/i.test(t);
+  }
+  const u = r && r.data && r.data.user;
+  if (u && (!u.identities || u.identities.length === 0)) return true;
+  return false;
+}
+
+function nzTranslateAuthError(e) {
+  const msg = String((e && e.message) || "");
+  const code = String((e && e.code) || "");
+  if (/rate|limit|too many/i.test(msg) || (e && e.status === 429)) {
+    return nzAuthError("rate_limit", "الموقع مستخدم كتير دلوقتي. استنى دقيقة وجرب تاني.");
+  }
+  if (/fetch|network|timeout|offline/i.test(msg)) {
+    return nzAuthError("network", "مفيش اتصال بالسيرفر. اتأكد من النت وجرب تاني.");
+  }
+  if (/signups? not allowed|signup.*(disabled|not allowed)/i.test(msg)) {
+    return nzAuthError("signup_off", "التسجيل مقفول في إعدادات Supabase. لازم يفضل مفتوح عشان الطالب الجديد يعمل حسابه.");
+  }
+  if (/password/i.test(msg) || /weak_password/i.test(code)) {
+    return nzAuthError("weak_pin", "الرقم السري ده ضعيف أو قصير أوي عند Supabase. جرب أرقام أكتر، وابعد عن 123456.");
+  }
+  if (/already|exists/i.test(msg)) return nzAuthError("name_taken", "الاسم مستخدم من قبل");
+  return nzAuthError("unknown", "تعذر الدخول: " + (msg || "خطأ غير معروف"));
+}
+
+async function nzFinishLogin(sb, session, clean, grade, mode) {
+  try {
+    await sb.from("students").upsert(
+      { user_id: session.user.id, name: clean, grade },
+      { onConflict: "user_id", ignoreDuplicates: true }
+    );
+  } catch (e) { console.warn("students row upsert failed", e); }
+  try { localStorage.setItem(nzKnownKey(clean, grade), "1"); } catch (e) {}
+  return { user: session.user, name: clean, grade, mode };
+}
+
+// mode: new = أول مرة، returning = داخل برقمه
+window.studentLogin = async (name, grade, pin) => {
+  const sb = window.supabaseClient;
+  const clean = String(name || "").replace(/\s+/g, " ").trim();
+  const pinText = window.normPin(pin);
+  const pinError = window.pinProblem(pinText);
+  if (pinError) throw nzAuthError("bad_pin", pinError);
+  if (clean.length < 2) throw nzAuthError("bad_name", "اكتب اسمك.");
+  if (!grade) throw nzAuthError("bad_grade", "اختار صفك الدراسي.");
+
+  const hex = await sha256hex("nwzaker|" + window.normName(clean) + "|" + grade);
+  const email = "s" + hex.slice(0, 40) + "@students.nwzaker.app";
+
+  // 1) طالب راجع: رقمه السري بيفتح حسابه
+  const signIn = await sb.auth.signInWithPassword({ email, password: pinText });
+  if (!signIn.error && signIn.data && signIn.data.session) {
+    return await nzFinishLogin(sb, signIn.data.session, clean, grade, "returning");
+  }
+  // "الرقم غلط" عادي ونكمل. إنما ضغط على السيرفر أو الشبكة واقعة، بنوقف ونقول السبب.
+  const signInText = String((signIn.error && signIn.error.message) || "") + " " + String((signIn.error && signIn.error.code) || "");
+  if (signIn.error && (signIn.error.status === 429 || /rate|limit|too many|fetch|network|timeout|offline/i.test(signInText))) {
+    throw nzTranslateAuthError(signIn.error);
+  }
+
+  // 2) أول مرة: بنعمل حساب جديد بالرقم السري اللي اختاره
+  const signUp = await sb.auth.signUp({
+    email,
+    password: pinText,
+    options: { data: { full_name: clean, grade, pin_set: true } }
+  });
+  if (!signUp.error && signUp.data && signUp.data.session) {
+    return await nzFinishLogin(sb, signUp.data.session, clean, grade, "new");
+  }
+
+  if (!nzNameTaken(signUp)) {
+    if (!signUp.error && !(signUp.data && signUp.data.session)) {
+      throw nzAuthError("confirm_email", "تأكيد الإيميل شغال في Supabase، وده بيمنع الطالب إنه يدخل بعد ما يعمل حسابه. اقفله من Authentication > Sign In / Providers > Email.");
+    }
+    throw nzTranslateAuthError(signUp.error);
+  }
+
+  // 3) الاسم محجوز. مش بنجرب أي كلمة سر تانية، ومفيش طريق دخول قديم.
+  throw nzAuthError("name_taken", "الاسم مستخدم من قبل");
+};
+
+window.myGrade = async () => {
+  const { data: s } = await window.supabaseClient.auth.getSession();
+  const uid = s?.session?.user?.id;
+  if (!uid) return null;
+  const { data } = await window.supabaseClient.from("students").select("name, grade").eq("user_id", uid).maybeSingle();
+  return data || { name: s.session.user.user_metadata?.full_name || "", grade: null };
+};
