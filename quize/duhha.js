@@ -29,13 +29,13 @@
     "</svg>";
 
   var css = `
-#dh-wrap{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:99990;display:flex;flex-direction:column;align-items:center;gap:6px}
-#dh-btn{width:58px;height:58px;padding:0;border:0;border-radius:50%;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#8b5cf6,#6366f1 55%,#22d3ee);box-shadow:0 10px 26px rgba(99,102,241,.45);transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent}
+#dh-wrap{position:fixed;left:8px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:99990;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;will-change:left,top}
+#dh-btn{width:58px;height:58px;padding:0;border:0;border-radius:50%;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#8b5cf6,#6366f1 55%,#22d3ee);box-shadow:0 10px 26px rgba(99,102,241,.45);transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent;touch-action:none}
 #dh-btn:hover{transform:translateY(-2px)}
 #dh-btn:active{transform:scale(.96)}
 #dh-btn svg{width:32px;height:32px;display:block}
 .dh-face{width:100%;height:100%;object-fit:cover;object-position:50% 40%;border-radius:50%;display:block;transform:scale(2.4);transform-origin:50% 12%}
-#dh-label{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;font-size:11px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:#123c35;color:#fff;box-shadow:0 4px 12px rgba(18,60,53,.28);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#dh-label{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;font-size:11px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:#123c35;color:#fff;box-shadow:0 4px 12px rgba(18,60,53,.28);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none}
 #dh-btn[aria-expanded="true"]{box-shadow:0 0 0 3px rgba(139,92,246,.3),0 10px 26px rgba(99,102,241,.45)}
 #dh-panel{position:fixed;left:12px;bottom:calc(108px + env(safe-area-inset-bottom));width:min(370px,calc(100vw - 24px));max-height:min(72vh,560px);z-index:99991;display:none;flex-direction:column;background:#fff;border:1px solid #e1ebe8;border-radius:18px;box-shadow:0 18px 50px rgba(18,60,53,.28);overflow:hidden;direction:rtl;text-align:right;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif}
 #dh-panel.dh-open{display:flex}
@@ -143,12 +143,193 @@
   label.id = "dh-label";
   label.textContent = "اسأل دحيح عن منهجك";
   label.addEventListener("click", function () {
+    if (suppressClick) return;
     btn.click();
   });
 
   wrap.appendChild(btn);
   wrap.appendChild(label);
   document.body.appendChild(wrap);
+
+  // ---------- مكان الزر: يسحبه في أي حتة، ويفضل مكانه بعد كده ----------
+  var POS_KEY = "duhha.pos";
+  var MARGIN = 8;
+  var pos = { x: 0, y: 1 }; // افتراضي: تحت على الشمال
+  var suppressClick = false;
+
+  function loadPos() {
+    try {
+      var raw = localStorage.getItem(POS_KEY);
+      if (!raw) return null;
+      var p = JSON.parse(raw);
+      if (p && typeof p.x === "number" && typeof p.y === "number") return p;
+    } catch (e) {}
+    return null;
+  }
+
+  function savePos() {
+    try {
+      localStorage.setItem(POS_KEY, JSON.stringify(pos));
+    } catch (e) {}
+  }
+
+  function bounds() {
+    var w = wrap.offsetWidth || 58;
+    var h = wrap.offsetHeight || 84;
+    return {
+      minX: MARGIN,
+      minY: MARGIN,
+      maxX: Math.max(MARGIN, window.innerWidth - w - MARGIN),
+      maxY: Math.max(MARGIN, window.innerHeight - h - MARGIN),
+    };
+  }
+
+  function paintPos() {
+    var b = bounds();
+    var x = b.minX + pos.x * (b.maxX - b.minX);
+    var y = b.minY + pos.y * (b.maxY - b.minY);
+    x = Math.min(Math.max(x, b.minX), b.maxX);
+    y = Math.min(Math.max(y, b.minY), b.maxY);
+    wrap.style.left = x + "px";
+    wrap.style.top = y + "px";
+    wrap.style.right = "auto";
+    wrap.style.bottom = "auto";
+  }
+
+  function storePixels(x, y) {
+    var b = bounds();
+    var nx = (x - b.minX) / Math.max(1, b.maxX - b.minX);
+    var ny = (y - b.minY) / Math.max(1, b.maxY - b.minY);
+    pos = { x: Math.min(1, Math.max(0, nx)), y: Math.min(1, Math.max(0, ny)) };
+    paintPos();
+  }
+
+  function placePanel() {
+    if (!panel.classList.contains("dh-open")) return;
+    var r = wrap.getBoundingClientRect();
+    var pw = panel.offsetWidth;
+    var ph = panel.offsetHeight;
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    var left = r.left + r.width / 2 - pw / 2;
+    if (left + pw > vw - MARGIN) left = vw - pw - MARGIN;
+    if (left < MARGIN) left = MARGIN;
+    var top = r.top - ph - 10;
+    if (top < MARGIN) top = r.bottom + 10;
+    if (top + ph > vh - MARGIN) top = Math.max(MARGIN, vh - ph - MARGIN);
+    panel.style.left = left + "px";
+    panel.style.top = top + "px";
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+  }
+
+  var savedPos = loadPos();
+  if (savedPos) pos = savedPos;
+  paintPos();
+
+  // سحب بإصبع أو بماوس. حركة صغيرة = دوسة عادية تفتح الشات.
+  var drag = null;
+  var holdTimer = null;
+
+  function cancelHold() {
+    if (holdTimer) {
+      clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+  }
+
+  function resetPos() {
+    pos = { x: 0, y: 1 };
+    savePos();
+    paintPos();
+    placePanel();
+    label.textContent = "رجعت لمكانها";
+    setTimeout(function () {
+      label.textContent = "اسأل دحيح عن منهجك";
+    }, 1400);
+  }
+
+  wrap.addEventListener("pointerdown", function (e) {
+    if (e.button != null && e.button !== 0) return;
+    var r = wrap.getBoundingClientRect();
+    drag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, moved: false };
+    try {
+      wrap.setPointerCapture(e.pointerId);
+    } catch (err) {}
+    cancelHold();
+    holdTimer = setTimeout(function () {
+      holdTimer = null;
+      if (drag && !drag.moved) {
+        drag = null;
+        suppressClick = true;
+        resetPos();
+        setTimeout(function () {
+          suppressClick = false;
+        }, 400);
+      }
+    }, 700);
+  });
+
+  wrap.addEventListener(
+    "pointermove",
+    function (e) {
+      if (!drag || e.pointerId !== drag.id) return;
+      var dx = e.clientX - drag.sx;
+      var dy = e.clientY - drag.sy;
+      if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return;
+      if (!drag.moved) {
+        drag.moved = true;
+        cancelHold();
+      }
+      if (e.cancelable) e.preventDefault();
+      var b = bounds();
+      var x = Math.min(Math.max(drag.ox + dx, b.minX), b.maxX);
+      var y = Math.min(Math.max(drag.oy + dy, b.minY), b.maxY);
+      wrap.style.left = x + "px";
+      wrap.style.top = y + "px";
+      wrap.style.right = "auto";
+      wrap.style.bottom = "auto";
+    },
+    { passive: false }
+  );
+
+  function endDrag(e) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    var moved = drag.moved;
+    drag = null;
+    cancelHold();
+    if (moved) {
+      suppressClick = true;
+      var r = wrap.getBoundingClientRect();
+      storePixels(r.left, r.top);
+      savePos();
+      placePanel();
+      setTimeout(function () {
+        suppressClick = false;
+      }, 350);
+    }
+  }
+
+  wrap.addEventListener("pointerup", endDrag);
+  wrap.addEventListener("pointercancel", endDrag);
+  wrap.addEventListener("contextmenu", function (e) {
+    e.preventDefault();
+  });
+
+  window.addEventListener("resize", function () {
+    paintPos();
+    placePanel();
+  });
+  window.addEventListener("orientationchange", function () {
+    setTimeout(function () {
+      paintPos();
+      placePanel();
+    }, 250);
+  });
+  window.addEventListener("load", function () {
+    paintPos();
+  });
+
   document.body.appendChild(panel);
   faceSlots.push(panel.querySelector(".dh-av"));
   findFace();
@@ -254,6 +435,9 @@
 
   function openPanel() {
     panel.classList.add("dh-open");
+    placePanel();
+    requestAnimationFrame(placePanel);
+    setTimeout(placePanel, 120);
     btn.setAttribute("aria-expanded", "true");
     if (!started) {
       started = true;
@@ -270,6 +454,7 @@
   }
 
   btn.addEventListener("click", function () {
+    if (suppressClick) return;
     if (panel.classList.contains("dh-open")) closePanel();
     else openPanel();
   });
