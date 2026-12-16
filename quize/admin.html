@@ -431,9 +431,10 @@ function renderStudents() {
     const tr = document.createElement("tr");
     const nb = badgesAll.filter((x) => x.user_id === s.id).length;
     tr.innerHTML = `<td>${esc(s.name || "-")}${nb ? ` <span class="badge">🏅 ${nb}</span>` : ""}</td><td>${esc(s.grade ? gradeLabel(s.grade) : "-")}</td><td>${fmtDate(s.last_sign_in_at)}</td><td>${res.length}</td><td>${avg}</td><td>${vw.size}</td>
-      <td><div class="card-actions"><button class="button button-small" data-a="info">التفاصيل</button><button class="button button-small" style="background:linear-gradient(135deg,#a855f7,#6366f1)" data-a="badge">شارة</button><button class="button button-small button-danger" data-a="del">حذف</button></div></td>`;
+      <td><div class="card-actions"><button class="button button-small" data-a="info">التفاصيل</button><button class="button button-small" style="background:linear-gradient(135deg,#a855f7,#6366f1)" data-a="badge">شارة</button><button class="button button-small button-outline" data-a="pw">تصفير كلمة السر</button><button class="button button-small button-danger" data-a="del">حذف</button></div></td>`;
     tr.querySelector("[data-a=info]").onclick = () => showStudent(s);
     tr.querySelector("[data-a=badge]").onclick = () => { showStudent(s); document.getElementById("badgeLabel")?.focus(); };
+    tr.querySelector("[data-a=pw]").onclick = () => window.nzResetPassword(s);
     tr.querySelector("[data-a=del]").onclick = async () => {
       if (!confirm(`حذف الطالب ${s.name || s.email} نهائيًا مع كل درجاته؟`)) return;
       try { await callFn({ action: "delete", user_id: s.id }); gmsg("تم حذف الطالب.", "success"); $("studentDetail").classList.add("hidden"); loadStudents(); } catch (e) { gmsg(e.message, "error"); }
@@ -504,5 +505,6 @@ $("refreshStudents").addEventListener("click", loadStudents);
 </script>
 <script src="admin-nz-settings.js"></script>
 </script>
+<script src="admin-nz-extras.js"></script>
 </body>
 </html>
