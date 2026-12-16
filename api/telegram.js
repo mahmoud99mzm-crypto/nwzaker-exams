@@ -519,6 +519,7 @@ export default async function handler(req, res) {
   }
 
   // رد فوري لتليجرام، وبعدها الشغل (Vercel بيستنى الـ promise بتاع الـ handler).
-  res.status(200).json({ ok: true });
-  await handleUpdate(update);
+ 
+   await handleUpdate(update)
+   res.status(200).json({ ok: true });
 }
