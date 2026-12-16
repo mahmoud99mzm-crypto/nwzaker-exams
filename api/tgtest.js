@@ -1,4 +1,4 @@
-// api/tgtest.js — اختبار صغير: يرد «وصلت» على أي رسالة، من غير أي موديل
+// api/tgtest.js — اختبار: يرد «وصلت» على أي رسالة
 export const config = { maxDuration: 30 };
 
 const token = () => (process.env.TELEGRAM_BOT_TOKEN || "").trim();
@@ -17,7 +17,7 @@ export default async function handler(req, res) {
 
   if (req.method === "GET") {
     if (!token()) return res.status(200).json({ ok: false, error: "TELEGRAM_BOT_TOKEN مش موجود" });
-    if (req.query && (req.query.setup || req.query.setup === "")) {
+    if (req.query && req.query.setup) {
       const hook = await tg("setWebhook", {
         url: "https://" + host + "/api/tgtest",
         allowed_updates: ["message"],
@@ -29,9 +29,14 @@ export default async function handler(req, res) {
     return res.status(200).json({ ok: true, token: true, note: "افتح ?setup=1" });
   }
 
-  const u = req.body || {};
-  const msg = u.message || u.edited_message;
-  res.status(200).json({ ok: true });
-  if (!msg || !msg.chat) return;
-  await tg("sendMessage", { chat_id: msg.chat.id, text: "وصلت ✅ البوت شغال" });
+  let u = req.body;
+  if (typeof u === "string") { try { u = JSON.parse(u); } catch (e) { u = null; } }
+  const msg = u && (u.message || u.edited_message);
+  let sent = null;
+
+  if (msg && msg.chat) {
+    sent = await tg("sendMessage", { chat_id: msg.chat.id, text: "وصلت ✅ البوت شغال" });
+  }
+
+  return res.status(200).json({ ok: true, got: !!msg, sent: sent });
 }
