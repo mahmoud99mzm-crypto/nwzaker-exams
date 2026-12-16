@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <title>المتصدرين - nwzaker-exam</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="nz-plus.css">
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="index.html">nwzaker-exam <span>- المتصدرين</span></a>
+    <nav class="form-actions">
+      <a class="button button-small button-outline" href="index.html">الامتحانات</a>
+      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
+      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
+      <a class="button button-small button-outline" href="profile.html">حسابي</a>
+      <a class="button button-small button-outline" href="about.html">عن الموقع</a>
+    </nav>
+  </header>
+
+  <main class="page-shell">
+    <section class="hero">
+      <p class="eyebrow">لوحة المتصدرين</p>
+      <h1>أقوى 5 طلاب على نزاكر</h1>
+      <p>اللي بيحل كل يوم بيجمع أيام ورا بعض. 7 أيام ورا بعض = شهادة. أول 5 أسماء بتظهر هنا.</p>
+    </section>
+
+    <p id="msg" class="notice" role="status">جاري التحميل...</p>
+
+    <div id="meCard"></div>
+
+    <div class="section-heading" style="margin-top:22px">
+      <h2>أول 5 طلاب</h2>
+      <span id="count" class="muted"></span>
+    </div>
+    <div id="board" class="nzplus-board"></div>
+
+    <div class="nzplus-card" style="margin-top:22px">
+      <h3>إزاي اليوم بيتحسب؟</h3>
+      <p class="nzplus-sub" style="margin:6px 0 0">
+        اليوم بيتغيّر الساعة 12 بالليل بتوقيت القاهرة. لو حلّيت سؤال اليوم أو خلّصت امتحان في يوم، اليوم ده بيتحسب في سلسلتك.
+        لو فوّت يوم، السلسلة بترجع من أول وجديد، لكن أطول سلسلة وصلتلها بتفضل محفوظة.
+      </p>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+  <script src="nz-plus.js"></script>
+  <script>
+  (async () => {
+    const sb = window.supabaseClient;
+    const msg = document.getElementById("msg");
+    const board = document.getElementById("board");
+    const meCard = document.getElementById("meCard");
+    if (!sb) { msg.textContent = "راجع إعدادات Supabase في ملف supabase.js."; msg.className = "notice error"; return; }
+
+    const TITLES = window.nzPlusTitles;
+    const esc = window.esc || ((s) => String(s ?? ""));
+    const daysAr = (n) => {
+      n = Number(n) || 0;
+      if (n === 1) return "يوم واحد";
+      if (n === 2) return "يومين";
+      if (n >= 3 && n <= 10) return n + " أيام";
+      return n + " يوم";
+    };
+    const titleChip = (best) => {
+      const t = TITLES.for(best);
+      return t
+        ? '<span class="nzplus-title">' + esc(t.icon + " " + t.label) + "</span>"
+        : '<span class="nzplus-title nzplus-t0">لسه بدري</span>';
+    };
+
+    let me = null;
+    try {
+      const s = await sb.auth.getSession();
+      me = s?.data?.session?.user || null;
+    } catch (e) {}
+
+    // 1) اللوحة: أعلى 5 بأطول سلسلة
+    let rows = [], err = null;
+    try {
+      const r = await sb.from("nz_streaks")
+        .select("user_id, display_name, grade, current_streak, best_streak, total_days, last_day")
+        .order("best_streak", { ascending: false })
+        .order("total_days", { ascending: false })
+        .limit(5);
+      err = r.error;
+      rows = r.data || [];
+    } catch (e) { err = e; }
+
+    if (err) {
+      msg.className = "notice error";
+      msg.textContent = "لوحة المتصدرين لسه مش مفعّلة. لازم صاحب الموقع يشغّل كود SQL مرة واحدة في Supabase.";
+      board.innerHTML = "";
+      meCard.innerHTML = "";
+      return;
+    }
+
+    msg.textContent = "";
+    document.getElementById("count").textContent = rows.length ? rows.length + " طالب" : "";
+
+    if (!rows.length) {
+      board.innerHTML = '<div class="nzplus-empty">لسه مفيش حد على اللوحة. كن أول واحد: حلّ سؤال اليوم أو خلّص امتحان النهاردة.</div>';
+    } else {
+      const medals = ["🥇", "🥈", "🥉"];
+      board.innerHTML = rows.map((r, i) => {
+        const isMe = me && r.user_id === me.id;
+        const days = Number(r.best_streak) || 0;
+        return '<div class="nzplus-rank' + (isMe ? " is-me" : "") + '">' +
+          '<div class="nzplus-medal">' + (medals[i] || (i + 1)) + "</div>" +
+          '<div class="nzplus-who"><b>' + esc(String(r.display_name || "طالب").slice(0, 22)) + (isMe ? " (أنت)" : "") + "</b>" +
+          "<small>" + titleChip(days) + "</small></div>" +
+          '<div class="nzplus-days">' + daysAr(days) + "<span>أطول سلسلة</span></div>" +
+          "</div>";
+      }).join("");
+    }
+
+    // 2) كارت الطالب نفسه
+    if (!me) {
+      meCard.innerHTML = '<div class="nzplus-card"><h3>أنت مش داخل</h3><p class="nzplus-sub" style="margin:6px 0 10px">سجّل دخولك بالاسم والصف عشان سلسلتك تتحسب وتظهر هنا.</p><div class="nzplus-row"><a class="button" href="login.html">دخول الطالب</a></div></div>';
+      return;
+    }
+
+    let mine = null;
+    try {
+      const r = await sb.from("nz_streaks").select("*").eq("user_id", me.id).maybeSingle();
+      mine = r.data || null;
+    } catch (e) {}
+
+    if (!mine) {
+      meCard.innerHTML = '<div class="nzplus-card"><h3>سلسلتك لسه ما بدأتش</h3><p class="nzplus-sub" style="margin:6px 0 10px">حلّ سؤال اليوم أو خلّص امتحان النهاردة، وهتلاقي سلسلتك بدأت.</p><div class="nzplus-row"><a class="button" href="index.html">يلا نبدأ</a></div></div>';
+      return;
+    }
+
+    const cur = Number(mine.current_streak) || 0;
+    const best = Number(mine.best_streak) || 0;
+    const total = Number(mine.total_days) || 0;
+    const next = TITLES.next(best);
+    const t = TITLES.for(best);
+    const pct = next ? Math.min(100, Math.round(best / next.min * 100)) : 100;
+
+    meCard.innerHTML = '<div class="nzplus-card">' +
+      "<h3>سلسلتك</h3>" +
+      '<div class="nzplus-big">' + daysAr(cur) + " ورا بعض</div>" +
+      '<p class="nzplus-sub">' + titleChip(best) + " · أطول سلسلة وصلتلها: " + daysAr(best) + " · مجموع أيامك: " + daysAr(total) + "</p>" +
+      '<div class="nzplus-meter"><i style="width:' + pct + '%"></i></div>' +
+      '<p class="nzplus-sub">' + (next
+         ? "فاضل " + daysAr(next.min - best) + " على شهادة «" + esc(next.icon + " " + next.label) + "»."
+        : "وصلت لأعلى شهادة على الموقع 👑 كمّل عشان تفضل فوق.") + "</p>" +
+      "</div>";
+  })();
+  </script>
+</body>
+</html>
