@@ -284,7 +284,7 @@
       ok.textContent = "بيتصفر...";
       err.textContent = "";
       try {
-        await window.callFn({ action: "reset_password", user_id: s.id, password: pin });
+        await window.callFn({ action: "set_password", user_id: s.id, password: pin });
         showDone(card, pin, who);
       } catch (e) {
         err.textContent = "تعذر تصفير كلمة السر: " + ((e && e.message) || e);
