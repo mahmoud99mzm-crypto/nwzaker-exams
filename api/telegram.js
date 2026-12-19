@@ -93,12 +93,26 @@ const FILE_TIMEOUT_MS = 12000;
 const SEND_TIMEOUT_MS = 10000;
 const FALLBACK_BOT_USERNAME = "Dahheh_bot";
 
+// ===== ايديك انت =====
+// حط رقمك مكان الـ 0 اللي تحت. تجيبه من أمر /id في البوت.
+// ولو حطيت BOT_ADMIN_ID في Environment Variables على Vercel، هو اللي يمشي.
+const MY_TELEGRAM_ID = 0;
+const BOT_ADMIN_ID = Number(String(process.env.BOT_ADMIN_ID || MY_TELEGRAM_ID).trim()) || 0;
+
+// ===== مكان الحالة: Supabase =====
+// المفتاح ده public وأصلا موجود في supabase.js بتاع الموقع، ومش قادر يلمس غير جدول bot_chats.
+const SUPABASE_URL = "https://tvehmaaosdptlvgrbwpm.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_kd-G1PnEB0vDog11oKPN0g_MLCXJOqr";
+const STATE_TIMEOUT_MS = 4000;
+
 // اسم البوت بيتجاب من getMe مرة واحدة على كل نسخة من الدالة، ويتمسك في الميموري.
 // ولو حبيت تثبته من غير أي طلب، حط TELEGRAM_BOT_USERNAME في Environment Variables.
 let botUsernameCache = (process.env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "").trim();
 
 // تحديثات شفناها خلاص، عشان لو تليجرام بعت نفس التحديث تاني ما نردش مرتين
 const seenUpdateIds = new Set();
+// شاتات قولنا فيها مرة واحدة إن رقم الادمن مش متظبط، عشان ما نكررش نفس الرسالة
+const adminNoticeSent = new Set();
 
 const MSG = {
   welcome: "أهلاً، أنا فهمها. ابعت سؤالك أو صورة المسألة وأنا أشرحها.",
@@ -109,6 +123,10 @@ const MSG = {
   timeout: "السؤال واخد وقت أطول من المسموح، فمقدرتش أكمله. ابعت تاني أو قصّره شوية.",
   config: "البوت مش مضبوط على السيرفر، كلّم المهندس محمود.",
   generic: "حصلت مشكلة عندي وأنا بجهز الرد. ابعت السؤال تاني بعد لحظة.",
+  adminMissing: "الأمر ده لصاحبه بس، ومحتاج رقمك متظبط في BOT_ADMIN_ID. اكتب /id وحيب رقمك وحطه في Environment Variables على Vercel.",
+  mutedOk: "خلاص، ساكت. قول اتكلم لما تحتاجني.",
+  unmutedOk: "رجعنا.",
+  stateFailed: "مقدرتش أحفظ الحالة دلوقتي، جرّب تاني بعد لحظة.",
 };
 
 // ===== أدوات صغيرة =====
@@ -517,6 +535,94 @@ function cleanText(raw, botUsername) {
   return t.replace(/\s+/g, " ").trim();
 }
 
+// ===== حالة الشات: مكتوم ولا لأ =====
+// Vercel بينسى، فالحالة في Supabase. ولو Supabase وقع، بنعتبر الشات مش مكتوم
+// ونسجّل في اللوج، أحسن ما البوت يسكت للأبد.
+
+async function getMuted(chatId) {
+  const t = timeoutSignal(STATE_TIMEOUT_MS);
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/bot_chats?chat_id=eq.${encodeURIComponent(chatId)}&select=muted&limit=1`,
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          Accept: "application/json",
+        },
+        signal: t.signal,
+      }
+    );
+    if (!res.ok) {
+      console.error("قراءة حالة الشات فشلت، بنكمل كأنه شغال:", res.status);
+      return false;
+    }
+    const rows = await res.json().catch(() => []);
+    const row = Array.isArray(rows) && rows.length ? rows[0] : null;
+    return Boolean(row && row.muted === true);
+  } catch (e) {
+    console.error("Supabase مش راد على قراءة الحالة، بنكمل كأنه شغال:", (e && (e.name || e.message)) || e);
+    return false;
+  } finally {
+    t.done();
+  }
+}
+
+async function setMuted(chatId, muted) {
+  const t = timeoutSignal(STATE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/bot_chats`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify([{ chat_id: chatId, muted: Boolean(muted), updated_at: new Date().toISOString() }]),
+      signal: t.signal,
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      console.error("حفظ الحالة فشل:", res.status, txt.slice(0, 200));
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("Supabase مش راد على حفظ الحالة:", (e && (e.name || e.message)) || e);
+    return false;
+  } finally {
+    t.done();
+  }
+}
+
+// ===== أوامر الكتم =====
+// بنشيل التشكيل والتطويل، ونوحّد الألف والياء والتاء المربوطة، ونضغط الحروف المكررة،
+// عشان "اسكككت" و"إتكلم" و"اسكتوا" كلهم يوصلوا لنفس الحاجة.
+function normalizeArabic(s) {
+  return String(s || "")
+    .replace(/[\u064B-\u0652\u0670\u0640]/g, "")
+    .replace(/[\u0623\u0625\u0622\u0671]/g, "\u0627")
+    .replace(/\u0649/g, "\u064A")
+    .replace(/\u0629/g, "\u0647")
+    .replace(/(.)\1+/g, "$1")
+    .trim();
+}
+
+// "يا فهمها اسكت" بيبقى "اسكت" قبل الفحص
+function stripVocative(t) {
+  return t.replace(/^\u064A\u0627\s+[^\s\u060C,]+[\s\u060C,:\u061B.!\u061F?]*/, "").trim();
+}
+
+// الأمر بيبتدي بالكلمة وبعده أي كلام: "اسكت يا فهمها" و"اسكت من فضلك"
+const MUTE_RE = /^(?:\u0627\u0633\u0643\u062A|\u0627\u062E\u0631\u0633)(?:\u0648\u0627|\u064A)?(?=$|[\s.!\u061F?\u060C,:\u061B])/;
+const UNMUTE_RE = /^(?:\u0627\u062A\u0643\u0644\u0645|\u062A\u0643\u0644\u0645)(?:\u0648\u0627|\u064A)?(?=$|[\s.!\u061F?\u060C,:\u061B])/;
+
+// أمر /id في أول الرسالة، بالشكل /id أو /id@Dahheh_bot
+function isIdCommand(rawText) {
+  return /^\s*\/id(@[A-Za-z0-9_]{1,64})?(\s|$)/i.test(String(rawText || ""));
+}
+
 // ===== تقسيم الرد الطويل =====
 
 function isHighSurrogate(code) {
@@ -681,6 +787,65 @@ module.exports = async function handler(req, res) {
 
   const botUsername = await getBotUsername(token);
   const question = cleanText(rawText, botUsername);
+  const isAdmin = BOT_ADMIN_ID > 0 && Number(from.id) === BOT_ADMIN_ID;
+
+  // /id: بيرد في أي وقت وفي أي شات، حتى لو الشات مكتوم
+  if (isIdCommand(rawText)) {
+    const r = await sendText(token, chatId, `ايديك في تليجرام: ${from.id}`, messageId);
+    if (!r.ok) console.error("إرسال الايدي فشل:", r.description);
+    return respond(res, 200, { ok: true });
+  }
+
+  const cmdText = stripVocative(normalizeArabic(question));
+  const wantsMute = MUTE_RE.test(cmdText);
+  const wantsUnmute = UNMUTE_RE.test(cmdText);
+
+  // الحالة بتتقرا قبل أوامر الكتم، عشان الشات المكتوم ما يردش غير على "اتكلم" و /id
+  const muted = await getMuted(chatId);
+
+  if (wantsMute || wantsUnmute) {
+    // رقمك مش متظبط: بنقول مرة واحدة في الشات ده، ومش بننفذ الأمر من أي حد
+    if (BOT_ADMIN_ID <= 0) {
+      const key = String(chatId);
+      if (!adminNoticeSent.has(key)) {
+        adminNoticeSent.add(key);
+        if (adminNoticeSent.size > 200) adminNoticeSent.delete(adminNoticeSent.values().next().value);
+        const r = await sendText(token, chatId, MSG.adminMissing, messageId);
+        if (!r.ok) console.error("إرسال تنبيه الادمن فشل:", r.description);
+      }
+      console.log("أمر كتم ورقم الادمن مش متظبط، اتجاهل:", chatId);
+      return respond(res, 200, { ok: true });
+    }
+
+    // حد تاني بيقول اسكت أو اتكلم: الأمر بيتجاهل خالص
+    if (!isAdmin) {
+      console.log("أمر كتم من غير الادمن، اتجاهل:", from.id);
+      return respond(res, 200, { ok: true });
+    }
+
+    const saved = await setMuted(chatId, wantsMute);
+    if (!saved) {
+      const r = await sendText(token, chatId, MSG.stateFailed, messageId);
+      if (!r.ok) console.error("إرسال فشل الحفظ فشل:", r.description);
+      return respond(res, 200, { ok: true });
+    }
+
+    // في شات مكتوم بنرد على "اتكلم" بس
+    if (!wantsMute) {
+      const r = await sendText(token, chatId, MSG.unmutedOk, messageId);
+      if (!r.ok) console.error("إرسال رجوع الكلام فشل:", r.description);
+    } else if (!muted) {
+      const r = await sendText(token, chatId, MSG.mutedOk, messageId);
+      if (!r.ok) console.error("إرسال السكوت فشل:", r.description);
+    }
+    return respond(res, 200, { ok: true });
+  }
+
+  // الشات مكتوم: بنسكت على كل حاجة غير اللي فوق
+  if (muted) {
+    console.log("شات مكتوم، اتجاهل:", chatId);
+    return respond(res, 200, { ok: true });
+  }
 
   // /start أو /help: الكلام كله اتشال، فبنرد بترحيب بدل ما نسكت
   if (!question && !photo) {
