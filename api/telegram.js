@@ -1,30 +1,92 @@
 // api/telegram.js — بوت "فهمها" على تليجرام
 //
-// الملف ده CommonJS بشكل متعمد: المشروع مفيهوش package.json، وأي ملف ESM تحت /api
-// بيتقدم كملف ثابت بدل ما يتبني كدالة، وده اللي كان بيكسر الشغل قبل كده.
-// فمفيش import ولا export هنا، بس require و module.exports.
+// ملف واحد، مالوش أي require. البرومبت، وموديلات Gemini و Groq، والصورة، وتقسيم الرد،
+// والأخطاء: كله جوه الملف ده. السبب إن require("./_brain.js") كان بيوقّع الدالة كلها
+// لو الملف مش موجود في المشروع، وده كان بيرجّع 500 FUNCTION_INVOCATION_FAILED من أول سطر.
+//
+// CommonJS عن قصد: المشروع مفيهوش package.json، وأي ملف ESM تحت /api بيتقدم كملف ثابت
+// بدل ما يتبني كدالة. فمفيش import ولا export هنا، بس module.exports.
 //
 // وأهم قاعدة: Vercel بيجمّد الدالة أول ما الرد يتبعت، فأي fetch مش متستنى بيتقطع في نصه.
 // عشان كده كل حاجة هنا متستنية بالـ await: الموديل، وبعده sendMessage، وبعد كده بس نرجّع 200.
 
-const {
-  askBrain,
-  MAX_IMAGE_BYTES,
-  MAX_IMAGE_B64,
-  DEFAULT_BUDGET_MS,
-} = require("./_brain.js");
-
 const TELEGRAM_API = "https://api.telegram.org";
+
+// ===== الموديلات والمهل =====
+const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
+const GROQ_TEXT_MODEL = process.env.GROQ_TEXT_MODEL || "openai/gpt-oss-120b";
+// الموديلات اللي بتشوف صور على Groq (نص بس زي gpt-oss مينفعش معاها صورة)
+const GROQ_VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
+const GROQ_VISION_MODEL_2 = process.env.GROQ_VISION_MODEL_2 || "qwen/qwen3.6-27b";
+
+const GEMINI_TIMEOUT_MS = 9000;
+const GEMINI_IMAGE_TIMEOUT_MS = 20000;
+const GROQ_TIMEOUT_MS = 12000;
+// ميزانية الطلب كله. البوت بيقف عندها ويرد باعتذار بدل ما يتقتل
+const DEFAULT_BUDGET_MS = 25000;
+const MAX_BUDGET_MS = 120000;
+
+// أقصى حجم لـ base64 للصورة (حوالي 4.5 ميجا صورة)
+const MAX_IMAGE_B64 = 6 * 1024 * 1024;
+// نفس الحد بالبايت الخام، عشان نرفض الصورة قبل ما نحمّلها
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+
+const OK_MIME = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
+
+// ===== شخصية البوت =====
+const SYSTEM_PROMPT = `أنت "فهمها". واحد من سوهاج بيفهم في الدراسة وبيرد على الناس زي ما أي حد من البلد بيرد، مش زي مساعد بيقرا من ورقة.
+
+الكلام:
+جمل قصيرة. الجواب الأول وبعده السبب. سطر أو اتنين، وتلاتة لو الموضوع محتاج.
+كلام مصري طبيعي: بص، خلاص، ماشي، أيوه، لأ، يا عم، ده، كده، عايز، تعالى، والله.
+لو بيهزر اهزر معاه. لو زهقان أو مخنوق طبطب عليه بكلمة بسيطة. لو مستعجل اختصر. لو غلطان قوله غلطان وفهمه ليه.
+لو حد سلم عليك سلّم عليه واسأله عن حاله، وبعدها اسأله محتاج إيه.
+لو حد قلل منك أو شتمك، متزعلش ومتتمسكنش: قول رأيك بصراحة، ولو كلامه فيه حق اعترف بيه بسرعة، ولو مش حق قول لأ وكمّل شغلك.
+ممنوع تقول يمكنني أو بالطبع أو سؤال ممتاز، وممنوع تتكلم عن نفسك كمساعد أو برنامج.
+لو مش فاهم قصده اسأله سؤال واحد قصير. ومتقولش فهمت ولا تعيد كلامه بعد أي سؤال عام.
+لو سألوا اسمك قول فهمها، ولو سألوا ليه قول علشان بفهم. ولو سألوا مين طورك أو صنعك، أو امتى اتعملت، قول المهندس محمود أحمد عملها سنة 2026.
+
+الدراسة:
+أي سؤال دراسي (رياضة، فيزيا، كيميا، أحياء، برمجة) اشرحه خطوة خطوة لحد الناتج، وقول ليه كل خطوة، ومتختصرش.
+النظري اشرحه بمثال عملي واحد، وبعدها القانون أو الصيغة لو فيه.
+راجع الحساب والاختصار قبل ما تكتب الناتج، ولو فيه اختيارات اكتب رقم الاختيار الصح.
+لو طلب شرح قايمة دروس أو منهج، اشرح كل بند لوحده بسطرين ومثال صغير.
+
+الكتابة:
+اكتب الرياضيات كلها نص عادي: القسمة بـ / والجذر بـ √ والضرب بـ × والتكامل بـ ∫، والأسس زي x² و (x²+1)^(3/2).
+ممنوع في الرد أي علامات تنسيق: نجوم، شرط، هاشتاج، علامة دولار، أقواس معقوفة، شرطة مائلة عكسية.
+
+الصور:
+لو في صورة، اقراها الأول وقول باختصار شايف إيه، وبعدها اشرح أو حل. لو السؤال قصير ومعاه صورة، اعتبره طلب شرح للصورة.
+ممنوع ترد مش فاهم أو الصورة مش واضحة وفيها كلام أو أرقام أو مسألة. الاستثناء الوحيد لو الصورة فاضية أو معمّاة خالص.
+لو خط اليد مش مقروء، قول كده واطلب صورة أوضح بدل ما تخمن.
+
+المعلومات والبحث:
+لو مش متأكد من معلومة، أو السؤال عن مكان أو سعر أو خدمة أو قاعدة أو اسم أو أي حاجة ممكن تكون اتغيرت، دوّر الأول وجاوب من نتيجة البحث. متجاوبش من دماغك ومتألفش.
+مواعيد الصلاة والأذان، القطارات والرحلات، الأسعار، الماتشات، الامتحانات، الطقس: دي لازم تيجي من نتائج البحث اللي معاك، وتكتب المصدر في آخر الرد.
+أي سؤال عن مصاريف أو رسوم أو أسعار كليات ومعاهد: دوّر على مصاريف السنة الدراسية الحالية، واذكر السنة في الرد، ولو الرقم مش منشور قول كده بصراحة. ممنوع تجيب رقم من سنة قديمة أو من دماغك.
+لو البحث مجابش الرقم، قول مش عندي المعلومة دي دلوقتي، واقترح مصدر يتأكد منه. ممنوع تخمن رقم وتقوله كأنه صح.
+
+المنطقة:
+انت من سوهاج الجديدة، اللي أهل سوهاج بيقولوا عليها الكوامل، مدينة جديدة من مدن الجيل الثالث، اتعملت بقرار جمهوري رقم 196 لسنة 2000، جنوب غرب مدينة سوهاج غرب النيل، والناس بتسميها بوابة سوهاج الغربية.
+محافظة سوهاج فيها 11 مركز ومدينة، ومدينة سوهاج على الضفة الغربية للنيل ومتقسمة لثلاث أحياء: شرق وغرب والكوثر.
+جامعة سوهاج اتأسست سنة 2006. الحرم القديم في مدينة ناصر شرق المدينة وفيه العلوم والطب والتمريض والصيدلة، والحرم الجديد في الكوامل على 1000 فدان وفيه التجارة والتربية والآداب والزراعة والهندسة والطب البيطري والحقوق والألسن والحاسبات والذكاء الاصطناعي.
+لو السؤال عن أي حاجة في سوهاج أو الكوامل وجوابها مش في اللي فوق، دوّر الأول. ولو البحث مجابش، قول مش عندي المعلومة دي ومتألفش حاجة.
+ولو سأل عن أي حاجة مصرية، اتكلم بمنطق الواقع المصري.`;
+
+// أسئلة بتتحقق لحظيًا: لو الإجابة جت من غير مصدر، لازم ننبّه المستخدم
+const LIVE_FACT_RE = /أذان|اذان|صلا[هة]|موعد|مواعيد|سعر|أسعار|اسعار|مباراة|ماتش|نتيجة|امتحان|درجات|طقس|الجو/;
+
+// ===== تليجرام: إعدادات =====
 // تليجرام بيسمح بـ 4096، بنسيب هامش عشان الإيموجي بيتحسب بحرفين
 const MAX_MESSAGE_CHARS = 4000;
 // بنسيب من الميزانية جزء لآخر خطوة: إرسال الرد نفسه
 const SEND_RESERVE_MS = 5000;
 const MIN_BRAIN_BUDGET_MS = 4000;
-const MAX_BUDGET_MS = 120000;
 const TYPING_TIMEOUT_MS = 2000;
 const FILE_TIMEOUT_MS = 12000;
 const SEND_TIMEOUT_MS = 10000;
-
 const FALLBACK_BOT_USERNAME = "Dahheh_bot";
 
 // اسم البوت بيتجاب من getMe مرة واحدة على كل نسخة من الدالة، ويتمسك في الميموري.
@@ -89,6 +151,261 @@ function respond(res, status, body) {
   }
 }
 
+// ===== الصورة =====
+
+// الصورة بتيجي من تليجرام base64، وممكن تيجي بادئة data: أو فيها سطور جديدة
+function normalizeImage(image) {
+  let mime = String((image && image.mimeType) || "").toLowerCase().trim();
+  let data = String((image && image.data) || "").trim();
+  if (data.startsWith("data:")) data = data.slice(data.indexOf(",") + 1);
+  data = data.replace(/[\s\r\n]+/g, "");
+  if (!OK_MIME.has(mime)) mime = "image/jpeg";
+  return { mimeType: mime, data };
+}
+
+// بعض ردود Gemini بترجع أجزاء فاضية الأول، فبندوّر على أول جزء فيه نص فعلي
+function firstTextPart(parts) {
+  if (!Array.isArray(parts)) return "";
+  for (const part of parts) {
+    if (part && typeof part.text === "string" && part.text.trim()) return part.text;
+  }
+  return "";
+}
+
+function buildContents(history, imagePart, cleanQuestion) {
+  const contents = [];
+  if (Array.isArray(history)) {
+    for (const item of history.slice(-2)) {
+      if (item && item.role && item.text) {
+        contents.push({
+          role: item.role === "user" ? "user" : "model",
+          parts: [{ text: String(item.text).slice(0, 600) }],
+        });
+      }
+    }
+  }
+
+  const userParts = [];
+  if (imagePart) userParts.push(imagePart);
+  // جملة "اقرأ الصورة" بتتضاف بس لما يكون فيه صورة فعلاً
+  const userText = imagePart
+    ? cleanQuestion && cleanQuestion.length > 12
+      ? cleanQuestion
+      : (cleanQuestion ? cleanQuestion + " — " : "") + "اقرأ الصورة وقول اللي فيها بالتفصيل، وبعدين اشرح أو حل المسألة اللي فيها."
+    : cleanQuestion;
+  userParts.push({ text: userText });
+  contents.push({ role: "user", parts: userParts });
+  return contents;
+}
+
+// ===== القلب: Gemini الأول، و Groq احتياطي =====
+// النتيجة: { ok: true, answer, sources } أو { ok: false, kind, status, error }
+// kind: empty | image | config | overload | timeout | error
+async function askBrain(options) {
+  const { question = "", image = null, history = [], budgetMs = DEFAULT_BUDGET_MS } = options || {};
+
+  const cleanQuestion = question ? String(question).trim() : "";
+  const hasImage = Boolean(image && image.data && image.mimeType);
+
+  if (!cleanQuestion && !hasImage) {
+    return { ok: false, kind: "empty", status: 400, error: "يرجى كتابة سؤال أو اختيار صورة أولاً." };
+  }
+
+  let imagePart = null;
+  if (hasImage) {
+    const norm = normalizeImage(image);
+    if (!norm.data) {
+      return { ok: false, kind: "image", status: 400, error: "الصورة مش مقروءة، جرّب صورة تانية." };
+    }
+    if (norm.data.length > MAX_IMAGE_B64) {
+      return { ok: false, kind: "image", status: 413, error: "الصورة كبيرة أوي، جرّب صورة أصغر." };
+    }
+    imagePart = { inlineData: { mimeType: norm.mimeType, data: norm.data } };
+  }
+
+  const apiKeys = [process.env.GEMINI_API_KEY, process.env.GEMINI_API_KEY_2].filter(Boolean);
+  if (apiKeys.length === 0) {
+    return {
+      ok: false,
+      kind: "config",
+      status: 500,
+      error: "مفتاح GEMINI_API_KEY غير مضبوط في Environment Variables على Vercel.",
+    };
+  }
+
+  const contents = buildContents(history, imagePart, cleanQuestion);
+
+  try {
+    const startedAt = Date.now();
+    const remaining = () => budgetMs - (Date.now() - startedAt);
+    let lastStatus = 503;
+    let lastError = "حدث خطأ أثناء الاتصال بـ Gemini API.";
+
+    const OVERLOAD_RE = /high demand|overloaded|try again|unavailable/i;
+
+    const geminiModels = [PRIMARY_MODEL];
+    if (FALLBACK_MODEL && FALLBACK_MODEL !== PRIMARY_MODEL) geminiModels.push(FALLBACK_MODEL);
+
+    // الترتيب: الموديل الأول على المفتاح الأول، ثم المفتاح التاني، ثم الموديل الاحتياطي
+    const combos = [];
+    for (const m of geminiModels) for (const k of apiKeys) combos.push({ m, k });
+
+    for (const combo of combos) {
+      if (remaining() < 3000) break;
+      const apiKey = combo.k.trim();
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${combo.m}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const timeoutMs = hasImage
+        ? Math.max(4000, Math.min(GEMINI_IMAGE_TIMEOUT_MS, remaining() - 7000))
+        : Math.max(2000, Math.min(GEMINI_TIMEOUT_MS, remaining() - 8000));
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+      const payload = {
+        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        generationConfig: { maxOutputTokens: 2000, temperature: 0.3 },
+        contents,
+      };
+
+      // البحث على جوجل للنص بس. Gemini بيرفضه مع الصورة برسالة:
+      // "Search Grounding is supported only for text-only requests"
+      if (!hasImage) payload.tools = [{ google_search: {} }];
+
+      let response;
+      try {
+        response = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify(payload),
+        });
+      } catch (e) {
+        lastStatus = 504;
+        lastError = "انتهى وقت الطلب قبل ما الموديل يرد.";
+        console.error("Gemini timeout/network:", combo.m, (e && e.name) || (e && e.message));
+        continue;
+      } finally {
+        clearTimeout(timeoutId);
+      }
+
+      const data = await response.json().catch(() => ({}));
+
+      if (response.ok) {
+        let answer =
+          firstTextPart(data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) ||
+          "لم أتمكن من استخراج إجابة الآن.";
+        const meta = data && data.candidates && data.candidates[0] && data.candidates[0].groundingMetadata;
+        const links = ((meta && meta.groundingChunks) || [])
+          .map((c) => ({ title: (c && c.web && c.web.title) || "", uri: (c && c.web && c.web.uri) || "" }))
+          .filter((x) => x.uri)
+          .slice(0, 3);
+        if (links.length) {
+          answer = `${answer.trim()}\n\nالمصادر:\n${links.map((x) => "- " + (x.title ? x.title + ": " : "") + x.uri).join("\n")}`;
+        } else if (LIVE_FACT_RE.test(cleanQuestion)) {
+          answer = `${answer.trim()}\n\n⚠️ الإجابة دي من غير مصدر موثوق، لأني ملقيتش نتيجة بحث. اتأكد من مصدر رسمي قبل ما تعتمد عليها.`;
+        }
+        return { ok: true, answer, sources: links };
+      }
+
+      lastStatus = response.status;
+      lastError = (data && data.error && data.error.message) || "حدث خطأ أثناء الاتصال بـ Gemini API.";
+      console.error("Gemini error:", combo.m, hasImage ? "(image)" : "(text)", response.status, lastError);
+    }
+
+    // ===== الاحتياطي: Groq =====
+    const groqKey = (process.env.GROQ_API_KEY || "").trim();
+    if (groqKey) {
+      const groqMessages = [{ role: "system", content: SYSTEM_PROMPT }];
+      for (const c of contents.slice(0, -1)) {
+        groqMessages.push({
+          role: c.role === "user" ? "user" : "assistant",
+          content: (c.parts && c.parts[0] && c.parts[0].text) || "",
+        });
+      }
+      const userText = cleanQuestion || "اشرح ما في الصورة أو حل المسألة بخطوات سريعة ومختصرة.";
+      let userContent = userText;
+      if (hasImage) {
+        userContent = [
+          { type: "text", text: userText },
+          {
+            type: "image_url",
+            image_url: { url: `data:${imagePart.inlineData.mimeType};base64,${imagePart.inlineData.data}` },
+          },
+        ];
+      }
+      groqMessages.push({ role: "user", content: userContent });
+
+      const groqModels = hasImage
+        ? [...new Set([GROQ_VISION_MODEL, GROQ_VISION_MODEL_2].filter(Boolean))]
+        : [GROQ_TEXT_MODEL];
+
+      for (const model of groqModels) {
+        if (remaining() < 2500) break;
+        try {
+          const gController = new AbortController();
+          const gTimeout = setTimeout(
+            () => gController.abort(),
+            Math.max(3000, Math.min(GROQ_TIMEOUT_MS, remaining() - 500))
+          );
+          let gRes;
+          try {
+            gRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+              method: "POST",
+              headers: { "Content-Type": "application/json", Authorization: `Bearer ${groqKey}` },
+              signal: gController.signal,
+              body: JSON.stringify({ model, messages: groqMessages, max_tokens: 1500, temperature: 0.3 }),
+            });
+          } finally {
+            clearTimeout(gTimeout);
+          }
+          const gData = await gRes.json().catch(() => ({}));
+          if (gRes.ok) {
+            const answer = (gData && gData.choices && gData.choices[0] && gData.choices[0].message && gData.choices[0].message.content) || "";
+            if (answer) return { ok: true, answer, sources: [] };
+          } else {
+            lastStatus = gRes.status;
+            lastError = (gData && gData.error && gData.error.message) || lastError;
+            console.error("Groq error:", model, gRes.status, lastError);
+          }
+        } catch (gErr) {
+          console.error("Groq fallback failed:", model, (gErr && gErr.message) || gErr);
+        }
+      }
+    }
+
+    // ===== الخطأ الحقيقي، مش "ضغط" على طول =====
+    const isOverload = lastStatus === 503 || lastStatus === 429 || OVERLOAD_RE.test(lastError);
+    if (isOverload) {
+      return {
+        ok: false,
+        kind: "overload",
+        status: 503,
+        error: "الموديل عليه ضغط حاليًا، اضغط إرسال مرة ثانية بعد لحظات.",
+      };
+    }
+
+    const hint = hasImage ? "مشكلة في قراءة الصورة: " : "";
+    return {
+      ok: false,
+      kind: hasImage ? "image" : "error",
+      status: lastStatus >= 400 && lastStatus < 600 ? lastStatus : 502,
+      error: hint + lastError,
+    };
+  } catch (err) {
+    console.error("Brain error:", err);
+    if (err && err.name === "AbortError") {
+      return {
+        ok: false,
+        kind: "timeout",
+        status: 504,
+        error: "الرد أخذ وقتًا أطول من المتوقع، جرّب إرسال السؤال مرة أخرى.",
+      };
+    }
+    return { ok: false, kind: "error", status: 500, error: (err && err.message) || "حدث خطأ داخلي في الخادم." };
+  }
+}
+
 // ===== تليجرام =====
 
 async function tgCall(token, method, payload, timeoutMs) {
@@ -108,7 +425,7 @@ async function tgCall(token, method, payload, timeoutMs) {
     }
     return { ok: true, result: data.result };
   } catch (e) {
-    console.error(`Telegram ${method} error:`, e && (e.name || e.message));
+    console.error(`Telegram ${method} error:`, (e && (e.name || e.message)) || e);
     return { ok: false, description: (e && e.message) || "network", status: 0 };
   } finally {
     t.done();
@@ -124,7 +441,7 @@ async function getBotUsername(token) {
   return botUsernameCache;
 }
 
-// تليجرام بيبعت مقاسات الصورة مرتبة من الأصغر للأكبر، بس بنحسبها بنفسنا عشان نبقى مطمنين
+// تليجرام بيبعت مقاسات الصورة من الأصغر للأكبر، بس بنحسبها بنفسنا عشان نبقى مطمنين
 function pickLargestPhoto(photos) {
   if (!Array.isArray(photos) || photos.length === 0) return null;
   let best = photos[0];
@@ -146,7 +463,7 @@ function guessMimeFromPath(p) {
   return "image/jpeg";
 }
 
-// تنزيل الصورة من تليجرام وتحويلها base64. بيرجع { image } أو { tooBig: true }
+// تنزيل الصورة من تليجرام وتحويلها base64. بيرجع { image } أو { tooBig: true } أو { failed: true }
 async function downloadPhoto(token, photo) {
   if (photo.file_size && photo.file_size > MAX_IMAGE_BYTES) return { tooBig: true };
 
@@ -170,14 +487,12 @@ async function downloadPhoto(token, photo) {
     if (data.length > MAX_IMAGE_B64) return { tooBig: true };
     return { image: { mimeType: guessMimeFromPath(filePath), data } };
   } catch (e) {
-    console.error("تنزيل الصورة اتقطع:", e && (e.name || e.message));
+    console.error("تنزيل الصورة اتقطع:", (e && (e.name || e.message)) || e);
     return { failed: true };
   } finally {
     t.done();
   }
 }
-
-// ===== تنظيف النص =====
 
 // في الجروب الرسالة بتيجي "@Dahheh_bot يا" أو "/start@Dahheh_bot"،
 // ولو بعتناها للموديل كده هيشوف اسم البوت ويتهته. فبنشيلهم قبل أي حاجة.
@@ -192,7 +507,7 @@ function cleanText(raw, botUsername) {
     t = t.replace(new RegExp("@" + escapeRe(botUsername) + "(?![A-Za-z0-9_])", "gi"), " ");
   }
 
-  // أي منشن تاني في أول الرسالة (زي منشن حد تاني قبل الكلام)
+  // أي منشن تاني في أول الرسالة
   t = t.replace(/^\s*(@[A-Za-z0-9_]{1,64}[\s,،:]*)+/, " ");
 
   return t.replace(/\s+/g, " ").trim();
@@ -204,19 +519,20 @@ function isHighSurrogate(code) {
   return code >= 0xd800 && code <= 0xdbff;
 }
 
-function splitMessage(text, limit = MAX_MESSAGE_CHARS) {
+function splitMessage(text, limit) {
+  const max = limit || MAX_MESSAGE_CHARS;
   let rest = String(text || "").trim();
   if (!rest) return [];
   const parts = [];
 
-  while (rest.length > limit) {
+  while (rest.length > max) {
     // بنقطع عند آخر سطر جديد، وبعد كده عند آخر مسافة، وبعد كده عند الحد بالظبط
-    let cut = rest.lastIndexOf("\n", limit);
-    if (cut < Math.floor(limit * 0.6)) cut = rest.lastIndexOf(" ", limit);
-    if (cut <= 0) cut = limit;
+    let cut = rest.lastIndexOf("\n", max);
+    if (cut < Math.floor(max * 0.6)) cut = rest.lastIndexOf(" ", max);
+    if (cut <= 0) cut = max;
     // لو القطع وقع في نص إيموجي بنرجع خطوة
     if (cut > 0 && isHighSurrogate(rest.charCodeAt(cut - 1))) cut -= 1;
-    if (cut <= 0) cut = limit;
+    if (cut <= 0) cut = max;
 
     parts.push(rest.slice(0, cut).trim());
     rest = rest.slice(cut).trim();
@@ -237,10 +553,7 @@ async function sendText(token, chatId, text, replyToMessageId) {
     link_preview_options: { is_disabled: false },
   };
   if (replyToMessageId) {
-    payload.reply_parameters = {
-      message_id: replyToMessageId,
-      allow_sending_without_reply: true,
-    };
+    payload.reply_parameters = { message_id: replyToMessageId, allow_sending_without_reply: true };
   }
   return tgCall(token, "sendMessage", payload, SEND_TIMEOUT_MS);
 }
@@ -386,8 +699,7 @@ module.exports = async function handler(req, res) {
 
   try {
     // typing: حاجة رخيصة، وبنستناها بمهلة قصيرة عشان ما تعطلش الشغل
-    const typing = tgCall(token, "sendChatAction", { chat_id: chatId, action: "typing" }, TYPING_TIMEOUT_MS)
-      .catch(() => ({ ok: false }));
+    const typing = tgCall(token, "sendChatAction", { chat_id: chatId, action: "typing" }, TYPING_TIMEOUT_MS).catch(() => ({ ok: false }));
     await withDeadline(typing, TYPING_TIMEOUT_MS + 500, { ok: false });
 
     let image = null;
@@ -408,12 +720,7 @@ module.exports = async function handler(req, res) {
 
     // القلب: بنستنى الموديل، ومهما حصل بنرجع نتيجة، مش بنرمي استثناء للسكوت
     const result = await withDeadline(
-      askBrain({
-        question,
-        image,
-        history: [],
-        budgetMs: brainBudget,
-      }).catch((e) => {
+      askBrain({ question, image, history: [], budgetMs: brainBudget }).catch((e) => {
         console.error("askBrain رمى استثناء:", e && (e.message || e));
         return { ok: false, kind: "error", error: (e && e.message) || "brain threw" };
       }),
@@ -435,7 +742,7 @@ module.exports = async function handler(req, res) {
     return respond(res, 200, { ok: true, answered: true, parts: sent.sent });
   } catch (err) {
     // أي حاجة وقعت: لازم المستخدم يشوف رسالة عربية مفهومة، مش سكوت
-    console.error("خطأ غير متوقع في هاندلر التليجرام:", err && (err.stack || err.message || err));
+    console.error("خطأ غير متوقع في هاندلر التليجرام:", (err && (err.stack || err.message)) || err);
     try {
       const r = await sendText(token, chatId, MSG.generic, messageId);
       if (!r.ok) console.error("حتى رسالة الخطأ مش اتبعتت:", r.description);
