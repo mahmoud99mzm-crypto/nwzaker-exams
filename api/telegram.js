@@ -96,7 +96,7 @@ const FALLBACK_BOT_USERNAME = "Dahheh_bot";
 // ===== ايديك انت =====
 // حط رقمك مكان الـ 0 اللي تحت. تجيبه من أمر /id في البوت.
 // ولو حطيت BOT_ADMIN_ID في Environment Variables على Vercel، هو اللي يمشي.
-const MY_TELEGRAM_ID = 0;
+const MY_TELEGRAM_ID = 6196611878;
 const BOT_ADMIN_ID = Number(String(process.env.BOT_ADMIN_ID || MY_TELEGRAM_ID).trim()) || 0;
 
 // ===== مكان الحالة: Supabase =====
