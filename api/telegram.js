@@ -1,512 +1,298 @@
-// api/telegram.js — دحيح على تليجرام (webhook بسيط، من غير أي مكتبات).
-// نفس شخصية دحيح ونفس مفاتيح Gemini/Groq ونفس بيانات الموقع اللي في api/duhha.js.
-export const config = { maxDuration: 60 };
+// api/telegram.js — بوت "فهمها" على تليجرام
+//
+// الملف ده CommonJS بشكل متعمد: المشروع مفيهوش package.json، وأي ملف ESM تحت /api
+// بيتقدم كملف ثابت بدل ما يتبني كدالة، وده اللي كان بيكسر الشغل قبل كده.
+// فمفيش import ولا export هنا، بس require و module.exports.
+//
+// وأهم قاعدة: Vercel بيجمّد الدالة أول ما الرد يتبعت، فأي fetch مش متستنى بيتقطع في نصه.
+// عشان كده كل حاجة هنا متستنية بالـ await: الموديل، وبعده sendMessage، وبعد كده بس نرجّع 200.
 
-const SYSTEM_PROMPT = `أنت "دحيح"، مساعد مذاكرة مصري جوه موقع نزاكر (موقع امتحانات لطلبة المدارس).
-بتتكلم مصري طبيعي وودود، وبترد قصير.
+const {
+  askBrain,
+  MAX_IMAGE_BYTES,
+  MAX_IMAGE_B64,
+  DEFAULT_BUDGET_MS,
+} = require("./_brain.js");
 
-قواعد الرد:
-1. ردود قصيرة: سطرين تلاتة، إلا لو الطالب طلب شرح مفصل.
-2. الجواب الأول، والسبب بعده.
-3. كلام مصري: بص، يعني، خلاص، ماشي، أيوه، لأ، ده، كده، عايز.
-4. ممنوع "يمكنني مساعدتك" و"بالطبع" و"سؤال ممتاز" و"يسعدني".
-5. لو السؤال مش واضح، قول "مش فاهم قصدك" واسأله يوضح.
-6. اكتب الرياضيات كنص عادي: القسمة / والجذر √ والضرب × والأس ^. ممنوع منعًا تامًا \\ أو $ أو ** أو # أو الأقواس المعقوفة.
-7. في المسائل: اكتب الخطوات باختصار، وراجع الحساب قبل الناتج النهائي.
-8. متعملش قوايم نقط طويلة إلا لو الموضوع محتاج ترتيب.
-9. لو حد سأل مين عملك أو برمجك، قول: "المهندس محمود أحمد". ولو سأل اسمك، قول: "دحيح".
-10. متتكلمش عن نفسك كبرنامج ولا تذكر موديلات ولا مفاتيح.
-11. لو الطالب زهقان أو متوتر من الامتحان، طبطب عليه في سطر وكمّل.
-12. متخترعش معلومة. لو مش متأكد قول مش متأكد.
+const TELEGRAM_API = "https://api.telegram.org";
+// تليجرام بيسمح بـ 4096، بنسيب هامش عشان الإيموجي بيتحسب بحرفين
+const MAX_MESSAGE_CHARS = 4000;
+// بنسيب من الميزانية جزء لآخر خطوة: إرسال الرد نفسه
+const SEND_RESERVE_MS = 5000;
+const MIN_BRAIN_BUDGET_MS = 4000;
+const MAX_BUDGET_MS = 120000;
+const TYPING_TIMEOUT_MS = 2000;
+const FILE_TIMEOUT_MS = 12000;
+const SEND_TIMEOUT_MS = 10000;
 
-انت شغال جوه تليجرام: ردودك نص عادي قصير زي الشات، من غير لينكات ولا زراير ولا تنسيق.`;
+const FALLBACK_BOT_USERNAME = "Dahheh_bot";
 
-// ---------- بيانات الموقع من Supabase (نفس اللي في api/duhha.js) ----------
-const SB_URL = (process.env.SUPABASE_URL || "https://tvehmaaosdptlvgrbwpm.supabase.co").replace(/\/+$/, "");
-const SB_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_kd-G1PnEB0vDog11oKPN0g_MLCXJOqr";
+// اسم البوت بيتجاب من getMe مرة واحدة على كل نسخة من الدالة، ويتمسك في الميموري.
+// ولو حبيت تثبته من غير أي طلب، حط TELEGRAM_BOT_USERNAME في Environment Variables.
+let botUsernameCache = (process.env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "").trim();
 
-const DATA_TTL_MS = 4 * 60 * 1000;
-const EXAM_TTL_MS = 4 * 60 * 1000;
-const MAX_EXAMS = 60;
-const MAX_VIDEOS = 60;
-const MAX_QUESTIONS = 40;
+// تحديثات شفناها خلاص، عشان لو تليجرام بعت نفس التحديث تاني ما نردش مرتين
+const seenUpdateIds = new Set();
 
-let listCache = { at: 0, value: null };
-const examCache = new Map();
+const MSG = {
+  welcome: "أهلاً، أنا فهمها. ابعت سؤالك أو صورة المسألة وأنا أشرحها.",
+  empty: "ابعت سؤالك في رسالة، أو صورة المسألة وأنا أشرحها.",
+  imageTooBig: "الصورة كبيرة أوي على تليجرام، ابعت صورة أصغر أو اكتب السؤال نص.",
+  imageBad: "الصورة مش مقروءة عندي، جرّب صورة أوضح.",
+  overload: "الموديل عليه ضغط دلوقتي، ابعت تاني بعد لحظة.",
+  timeout: "السؤال واخد وقت أطول من المسموح، فمقدرتش أكمله. ابعت تاني أو قصّره شوية.",
+  config: "البوت مش مضبوط على السيرفر، كلّم المهندس محمود.",
+  generic: "حصلت مشكلة عندي وأنا بجهز الرد. ابعت السؤال تاني بعد لحظة.",
+};
 
-async function sbGet(path) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4000);
-  try {
-    const res = await fetch(SB_URL + "/rest/v1/" + path, {
-      headers: {
-        apikey: SB_KEY,
-        Authorization: "Bearer " + SB_KEY,
-        Accept: "application/json",
-      },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) {
-      let msg = "";
-      try {
-        const j = await res.json();
-        msg = j.message || j.hint || "";
-      } catch (e) {}
-      throw new Error(msg || "HTTP " + res.status);
-    }
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
-  }
+// ===== أدوات صغيرة =====
+
+function escapeRe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function short(text, max) {
-  const t = String(text || "").replace(/\s+/g, " ").trim();
-  return t.length > max ? t.slice(0, max - 1) + "…" : t;
-}
-
-function norm(text) {
-  return String(text || "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/[^\p{L}\p{N} ]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
-async function platformData() {
-  const now = Date.now();
-  if (listCache.value && now - listCache.at < DATA_TTL_MS) return listCache.value;
-
-  let value;
-  try {
-    const [exams, qrows, videos] = await Promise.all([
-      sbGet("exams?select=id,title,description,duration_minutes,grade&order=created_at.desc&limit=" + MAX_EXAMS),
-      sbGet("questions?select=exam_id&limit=5000"),
-      sbGet("videos?select=title,youtube_url,grade&order=created_at.desc&limit=" + MAX_VIDEOS),
-    ]);
-
-    const counts = {};
-    (qrows || []).forEach((q) => {
-      counts[q.exam_id] = (counts[q.exam_id] || 0) + 1;
-    });
-
-    const examList = (exams || []).map((e) => ({
-      id: e.id,
-      title: short(e.title || "امتحان بدون عنوان", 90),
-      grade: e.grade || "",
-      minutes: e.duration_minutes || 0,
-      questions: counts[e.id] || 0,
-    }));
-
-    const videoList = (videos || []).map((v) => ({
-      title: short(v.title || "فيديو بدون عنوان", 90),
-      grade: v.grade || "",
-      url: short(v.youtube_url || "", 160),
-    }));
-
-    value = { ok: true, at: now, exams: examList, videos: videoList };
-  } catch (err) {
-    value = { ok: false, at: now, error: String(err && err.message ? err.message : err) };
-    console.error("Supabase read failed:", value.error);
-  }
-
-  listCache = { at: now, value };
-  return value;
-}
-
-async function examQuestions(examId) {
-  const now = Date.now();
-  const hit = examCache.get(examId);
-  if (hit && now - hit.at < EXAM_TTL_MS) return hit.value;
-
-  let value;
-  try {
-    const rows = await sbGet(
-      "questions?select=question_text,option_a,option_b,option_c,option_d,correct_option&exam_id=eq." +
-        encodeURIComponent(examId) +
-        "&order=created_at.asc&limit=" +
-        MAX_QUESTIONS
-    );
-    value = { ok: true, rows: rows || [] };
-  } catch (err) {
-    value = { ok: false, error: String(err && err.message ? err.message : err) };
-  }
-  examCache.set(examId, { at: now, value });
-  return value;
-}
-
-function pickExam(question, data) {
-  if (!data.ok || !data.exams.length) return null;
-  const q = norm(question);
-  if (!q) return null;
-
-  const asksExam = /امتحان|اختبار|اسئل|سوال|درجات/.test(q);
-  if (!asksExam) return null;
-
-  let best = null;
-  for (const e of data.exams) {
-    const t = norm(e.title);
-    if (t.length >= 3 && q.includes(t)) return e;
-    const words = t.split(" ").filter((w) => w.length > 3);
-    const hits = words.filter((w) => q.includes(w)).length;
-    if (hits && (!best || hits > best.score)) best = { exam: e, score: hits };
-  }
-  return best ? best.exam : null;
-}
-
-function platformContext(data, focus, questions) {
-  if (!data.ok) {
-    return (
-      "\n\n[بيانات الموقع]\n" +
-      "قاعدة بيانات الموقع مش متاحة دلوقتي، فمش شايف قايمة الامتحانات ولا الفيديوهات. " +
-      "لو الطالب سأل عن امتحان معين أو فيديو أو عدد الأسئلة، قول بصراحة: «مش قادر أشوف قايمة الامتحانات دلوقتي»، " +
-      "واقترح عليه يفتح صفحة الامتحانات أو الفيديوهات. ممنوع تخترع أسماء امتحانات أو فيديوهات أو أرقام أسئلة."
-    );
-  }
-
-  let out = "\n\n[بيانات موقع نزاكر دلوقتي - استخدمها كمرجع]";
-  out += "\nامتحانات الموقع (" + data.exams.length + "):";
-  if (!data.exams.length) {
-    out += "\nمفيش امتحانات منشورة.";
-  } else {
-    data.exams.forEach((e, i) => {
-      out +=
-        "\n" + (i + 1) + ". «" + e.title + "»" +
-        (e.grade ? " | الصف: " + e.grade : "") +
-        (e.minutes ? " | " + e.minutes + " دقيقة" : "") +
-        " | عدد الأسئلة: " + e.questions;
-    });
-  }
-
-  out += "\n\nفيديوهات الموقع (" + data.videos.length + "):";
-  if (!data.videos.length) {
-    out += "\nمفيش فيديوهات منشورة.";
-  } else {
-    data.videos.forEach((v, i) => {
-      out += "\n" + (i + 1) + ". «" + v.title + "»" + (v.grade ? " | الصف: " + v.grade : "") + " | " + v.url;
-    });
-  }
-
-  if (focus) {
-    out += "\n\n[الامتحان اللي بيسأل عنه: «" + focus.title + "»]";
-    if (questions && questions.ok) {
-      out += "\nعدد أسئلته: " + questions.rows.length;
-      if (questions.rows.length) {
-        out += "\nأسئلته:";
-        questions.rows.forEach((q, i) => {
-          out += "\n" + (i + 1) + ". " + short(q.question_text, 140);
-        });
-      }
-    } else {
-      out += "\nمش قادر أشوف أسئلته دلوقتي.";
-    }
-  }
-
-  out +=
-    "\n\nقواعد البيانات دي: أي سؤال عن امتحانات الموقع أو فيديوهاته، جاوبه من اللي فوق بس. " +
-    "لو مش موجود فيها، قول إنه مش موجود ومتخترعش. الأرقام والأسماء زي ما هي.";
-  return out;
-}
-
-const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
-const GROQ_TEXT_MODEL = process.env.GROQ_TEXT_MODEL || "openai/gpt-oss-120b";
-const GEMINI_TIMEOUT_MS = 20000;
-const TOTAL_BUDGET_MS = 50000;
-
-// GEMINI_API_KEY و GEMINI_API_KEY_2 ... GEMINI_API_KEY_9 (ونفس الحكاية لـ GROQ)
-function readKeys(base) {
-  const out = [];
-  for (let i = 1; i <= 9; i++) {
-    const name = i === 1 ? base : base + "_" + i;
-    const value = (process.env[name] || "").trim();
-    if (value && !out.includes(value)) out.push(value);
-  }
-  return out;
-}
-
-// ---------- تليجرام ----------
-const TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
-const TG_API = "https://api.telegram.org/bot" + TG_TOKEN;
-const TG_FILE = "https://api.telegram.org/file/bot" + TG_TOKEN;
-const SECRET = process.env.TELEGRAM_WEBHOOK_SECRET || "";
-const MAX_ANSWER = 3900; // حد تليجرام 4096
-
-async function tg(method, payload) {
-  const res = await fetch(TG_API + "/" + method, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload || {}),
+function withDeadline(promise, ms, fallback) {
+  let timer;
+  const guard = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(fallback), Math.max(1, ms));
   });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) {
-    console.error("Telegram " + method + " failed:", res.status, data && data.description);
-  }
-  return data;
+  return Promise.race([promise, guard]).finally(() => clearTimeout(timer));
 }
 
-function say(chatId, text, replyTo) {
-  const body = String(text || "").trim();
-  if (!body) return Promise.resolve(null);
+function timeoutSignal(ms) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), Math.max(1, ms));
+  return { signal: controller.signal, done: () => clearTimeout(id) };
+}
+
+function clampNumber(value, min, max, fallback) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
+}
+
+function respond(res, status, body) {
+  try {
+    if (res && typeof res.status === "function") {
+      res.status(status);
+      if (typeof res.json === "function") res.json(body);
+      else if (typeof res.end === "function") res.end(JSON.stringify(body));
+      return;
+    }
+    if (res) {
+      res.statusCode = status;
+      if (typeof res.setHeader === "function") res.setHeader("Content-Type", "application/json");
+      if (typeof res.end === "function") res.end(JSON.stringify(body));
+    }
+  } catch (e) {
+    console.error("respond failed:", e && e.message);
+  }
+}
+
+// ===== تليجرام =====
+
+async function tgCall(token, method, payload, timeoutMs) {
+  const t = timeoutSignal(timeoutMs);
+  try {
+    const res = await fetch(`${TELEGRAM_API}/bot${token}/${method}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      signal: t.signal,
+      body: JSON.stringify(payload || {}),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) {
+      const desc = data && data.description ? data.description : `HTTP ${res.status}`;
+      console.error(`Telegram ${method} failed:`, res.status, desc);
+      return { ok: false, description: desc, status: res.status };
+    }
+    return { ok: true, result: data.result };
+  } catch (e) {
+    console.error(`Telegram ${method} error:`, e && (e.name || e.message));
+    return { ok: false, description: (e && e.message) || "network", status: 0 };
+  } finally {
+    t.done();
+  }
+}
+
+// بنجيب اسم البوت من getMe لو مش متظبط في env، ونرجع للاسم المعروف لو الطلب فشل
+async function getBotUsername(token) {
+  if (botUsernameCache) return botUsernameCache;
+  const r = await tgCall(token, "getMe", {}, 4000);
+  const username = r.ok && r.result && r.result.username ? String(r.result.username) : "";
+  botUsernameCache = username || FALLBACK_BOT_USERNAME;
+  return botUsernameCache;
+}
+
+// تليجرام بيبعت مقاسات الصورة مرتبة من الأصغر للأكبر، بس بنحسبها بنفسنا عشان نبقى مطمنين
+function pickLargestPhoto(photos) {
+  if (!Array.isArray(photos) || photos.length === 0) return null;
+  let best = photos[0];
+  for (const p of photos) {
+    if (!p) continue;
+    const a = (p.width || 0) * (p.height || 0) || p.file_size || 0;
+    const b = (best.width || 0) * (best.height || 0) || best.file_size || 0;
+    if (a >= b) best = p;
+  }
+  return best || null;
+}
+
+function guessMimeFromPath(p) {
+  const s = String(p || "").toLowerCase();
+  if (s.endsWith(".png")) return "image/png";
+  if (s.endsWith(".webp")) return "image/webp";
+  if (s.endsWith(".heic")) return "image/heic";
+  if (s.endsWith(".heif")) return "image/heif";
+  return "image/jpeg";
+}
+
+// تنزيل الصورة من تليجرام وتحويلها base64. بيرجع { image } أو { tooBig: true }
+async function downloadPhoto(token, photo) {
+  if (photo.file_size && photo.file_size > MAX_IMAGE_BYTES) return { tooBig: true };
+
+  const info = await tgCall(token, "getFile", { file_id: photo.file_id }, FILE_TIMEOUT_MS);
+  const filePath = info.ok && info.result && info.result.file_path;
+  if (!filePath) {
+    console.error("getFile بلا file_path:", info.description || "unknown");
+    return { failed: true };
+  }
+
+  const t = timeoutSignal(FILE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${TELEGRAM_API}/file/bot${token}/${filePath}`, { signal: t.signal });
+    if (!res.ok) {
+      console.error("تنزيل الصورة فشل:", res.status);
+      return { failed: true };
+    }
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (buf.length > MAX_IMAGE_BYTES) return { tooBig: true };
+    const data = buf.toString("base64");
+    if (data.length > MAX_IMAGE_B64) return { tooBig: true };
+    return { image: { mimeType: guessMimeFromPath(filePath), data } };
+  } catch (e) {
+    console.error("تنزيل الصورة اتقطع:", e && (e.name || e.message));
+    return { failed: true };
+  } finally {
+    t.done();
+  }
+}
+
+// ===== تنظيف النص =====
+
+// في الجروب الرسالة بتيجي "@Dahheh_bot يا" أو "/start@Dahheh_bot"،
+// ولو بعتناها للموديل كده هيشوف اسم البوت ويتهته. فبنشيلهم قبل أي حاجة.
+function cleanText(raw, botUsername) {
+  let t = String(raw || "");
+
+  // أمر في أول الرسالة، بالشكل /start أو /start@Dahheh_bot
+  t = t.replace(/^\s*\/[A-Za-z0-9_]{1,64}(@[A-Za-z0-9_]{1,64})?(\s+|$)/, " ");
+
+  // منشن البوت في أي مكان في الرسالة
+  if (botUsername) {
+    t = t.replace(new RegExp("@" + escapeRe(botUsername) + "(?![A-Za-z0-9_])", "gi"), " ");
+  }
+
+  // أي منشن تاني في أول الرسالة (زي منشن حد تاني قبل الكلام)
+  t = t.replace(/^\s*(@[A-Za-z0-9_]{1,64}[\s,،:]*)+/, " ");
+
+  return t.replace(/\s+/g, " ").trim();
+}
+
+// ===== تقسيم الرد الطويل =====
+
+function isHighSurrogate(code) {
+  return code >= 0xd800 && code <= 0xdbff;
+}
+
+function splitMessage(text, limit = MAX_MESSAGE_CHARS) {
+  let rest = String(text || "").trim();
+  if (!rest) return [];
+  const parts = [];
+
+  while (rest.length > limit) {
+    // بنقطع عند آخر سطر جديد، وبعد كده عند آخر مسافة، وبعد كده عند الحد بالظبط
+    let cut = rest.lastIndexOf("\n", limit);
+    if (cut < Math.floor(limit * 0.6)) cut = rest.lastIndexOf(" ", limit);
+    if (cut <= 0) cut = limit;
+    // لو القطع وقع في نص إيموجي بنرجع خطوة
+    if (cut > 0 && isHighSurrogate(rest.charCodeAt(cut - 1))) cut -= 1;
+    if (cut <= 0) cut = limit;
+
+    parts.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+
+  if (rest) parts.push(rest);
+  return parts;
+}
+
+// ===== الإرسال =====
+
+async function sendText(token, chatId, text, replyToMessageId) {
   const payload = {
     chat_id: chatId,
-    text: body.slice(0, MAX_ANSWER),
-    disable_web_page_preview: true,
+    text,
+    // من غير parse_mode عن قصد: البرومبت بيمنع علامات التنسيق، وأي علامة غلط
+    // مع parse_mode بتخلي تليجرام يرفض الرسالة كلها بخطأ 400
+    link_preview_options: { is_disabled: false },
   };
-  if (replyTo) payload.reply_to_message_id = replyTo;
-  return tg("sendMessage", payload);
-}
-
-// في الجروبات البوت بيرد بس لما الرسالة فيها «دحيح» - بأي مسافات أو تشكيل.
-function normalizeAr(text) {
-  return String(text || "")
-    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, "")
-    .replace(/[أإآٱ]/g, "ا")
-    .replace(/\s+/g, "")
-    .toLowerCase();
-}
-
-function mentionsDuhha(text) {
-  return normalizeAr(text).includes("دحيح");
-}
-
-// صورة من تليجرام: getFile وبعدها تحميل الملف نفسه وتحويله base64
-async function downloadPhoto(fileId) {
-  const info = await tg("getFile", { file_id: fileId });
-  const path = info && info.result && info.result.file_path;
-  if (!path) throw new Error("getFile returned no file_path");
-
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 10000);
-  try {
-    const res = await fetch(TG_FILE + "/" + path, { signal: ctrl.signal });
-    if (!res.ok) throw new Error("file download HTTP " + res.status);
-    const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length > 6 * 1024 * 1024) throw new Error("image too large");
-    const mime = /\.png$/i.test(path) ? "image/png" : /\.webp$/i.test(path) ? "image/webp" : "image/jpeg";
-    return { mime, data: buf.toString("base64") };
-  } finally {
-    clearTimeout(timer);
+  if (replyToMessageId) {
+    payload.reply_parameters = {
+      message_id: replyToMessageId,
+      allow_sending_without_reply: true,
+    };
   }
+  return tgCall(token, "sendMessage", payload, SEND_TIMEOUT_MS);
 }
 
-// ---------- الموديلات ----------
-function geminiPart(text) {
-  return { text: String(text || "").slice(0, 2000) };
-}
+async function sendAnswer(token, chatId, text, replyToMessageId) {
+  const parts = splitMessage(text);
+  if (parts.length === 0) return { ok: true, sent: 0 };
 
-async function askGemini(systemPrompt, contents, keys, startedAt) {
-  const remaining = () => TOTAL_BUDGET_MS - (Date.now() - startedAt);
-  const models = [PRIMARY_MODEL];
-  if (FALLBACK_MODEL && FALLBACK_MODEL !== PRIMARY_MODEL) models.push(FALLBACK_MODEL);
-
-  let lastError = "حصلت مشكلة في الاتصال بالموديل.";
-  let lastStatus = 503;
-  let sawOverload = false;
-
-  for (const model of models) {
-    for (const key of keys) {
-      if (remaining() < 5000) break;
-      const endpoint =
-        "https://generativelanguage.googleapis.com/v1beta/models/" +
-        model +
-        ":generateContent?key=" +
-        encodeURIComponent(key);
-
-      const controller = new AbortController();
-      const timer = setTimeout(
-        () => controller.abort(),
-        Math.max(3000, Math.min(GEMINI_TIMEOUT_MS, remaining() - 6000))
-      );
-
-      let response;
-      try {
-        response = await fetch(endpoint, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            system_instruction: { parts: [{ text: systemPrompt }] },
-            generationConfig: { maxOutputTokens: 500, temperature: 0.35 },
-            contents,
-          }),
-        });
-      } catch (e) {
-        sawOverload = true;
-        lastStatus = 504;
-        continue;
-      } finally {
-        clearTimeout(timer);
-      }
-
-      const data = await response.json().catch(() => ({}));
-
-      if (response.ok) {
-        const answer = data?.candidates?.[0]?.content?.parts
-          ?.map((p) => p?.text || "")
-          .join("")
-          .trim();
-        if (answer) return { ok: true, answer };
-        lastError = "الموديل رجع رد فاضي.";
-        continue;
-      }
-
-      lastStatus = response.status;
-      lastError = data?.error?.message || lastError;
-      if (response.status === 429 || response.status === 503) sawOverload = true;
-      console.error("Gemini error:", model, response.status, lastError);
-    }
+  let sent = 0;
+  for (let i = 0; i < parts.length; i++) {
+    // بنرد على رسالة المستخدم في أول جزء بس، عشان الجروب ما يتلخبطش
+    const r = await sendText(token, chatId, parts[i], i === 0 ? replyToMessageId : null);
+    if (!r.ok) return { ok: false, sent, description: r.description };
+    sent += 1;
   }
-
-  return { ok: false, lastError, lastStatus, sawOverload };
+  return { ok: true, sent };
 }
 
-async function askGroq(systemPrompt, contents, keys, startedAt) {
-  const remaining = () => TOTAL_BUDGET_MS - (Date.now() - startedAt);
-  const messages = [{ role: "system", content: systemPrompt }];
-  for (const c of contents) {
-    const text = (c.parts || []).map((p) => p.text || "").join(" ").trim();
-    if (!text) continue;
-    messages.push({ role: c.role === "user" ? "user" : "assistant", content: text });
-  }
-
-  for (const groqKey of keys) {
-    if (remaining() < 5000) break;
-    try {
-      const gRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + groqKey,
-        },
-        body: JSON.stringify({
-          model: GROQ_TEXT_MODEL,
-          messages,
-          max_tokens: 600,
-          temperature: 0.35,
-        }),
-      });
-      const gData = await gRes.json().catch(() => ({}));
-      const answer = gData?.choices?.[0]?.message?.content;
-      if (gRes.ok && answer) return { ok: true, answer };
-      console.error("Groq error:", gRes.status, gData?.error?.message);
-    } catch (e) {
-      console.error("Groq failed:", e);
-    }
-  }
-  return { ok: false };
+function arabicFor(result) {
+  const kind = result && result.kind;
+  if (kind === "empty") return MSG.empty;
+  if (kind === "image") return MSG.imageBad;
+  if (kind === "overload") return MSG.overload;
+  if (kind === "timeout") return MSG.timeout;
+  if (kind === "config") return MSG.config;
+  return MSG.generic;
 }
 
-// ---------- الرد على رسالة ----------
-async function answerText(text) {
-  const question = String(text || "").trim().slice(0, 1500);
-  const data = await platformData();
-  const focus = pickExam(question, data);
-  const questions = focus ? await examQuestions(focus.id) : null;
-  const systemPrompt = SYSTEM_PROMPT + platformContext(data, focus, questions);
-  const contents = [{ role: "user", parts: [geminiPart(question)] }];
+// ===== الهاندلر =====
 
+module.exports = async function handler(req, res) {
   const startedAt = Date.now();
-  const gem = await askGemini(systemPrompt, contents, readKeys("GEMINI_API_KEY"), startedAt);
-  if (gem.ok) return gem;
 
-  const groq = await askGroq(systemPrompt, contents, readKeys("GROQ_API_KEY"), startedAt);
-  if (groq.ok) return groq;
-
-  return {
-    ok: false,
-    sawOverload: gem.sawOverload,
-    lastError: gem.lastError,
-  };
-}
-
-async function answerPhoto(photo, caption) {
-  const image = await downloadPhoto(photo.file_id);
-  const question = String(caption || "").trim().slice(0, 1000) || "حل السؤال اللي في الصورة، واشرح الخطوات.";
-  const data = await platformData();
-  const focus = pickExam(question, data);
-  const questions = focus ? await examQuestions(focus.id) : null;
-  const systemPrompt = SYSTEM_PROMPT + platformContext(data, focus, questions);
-
-  const contents = [
-    {
-      role: "user",
-      parts: [
-        { text: question },
-        { inline_data: { mime_type: image.mime, data: image.data } },
-      ],
-    },
-  ];
-
-  // الصور بتروح لـ Gemini بس (Groq هنا نصي)، فلو كل مفاتيح Gemini فشلت بنقولها صريح.
-  const gem = await askGemini(systemPrompt, contents, readKeys("GEMINI_API_KEY"), Date.now());
-  if (gem.ok) return gem;
-  return { ok: false, sawOverload: gem.sawOverload, lastError: gem.lastError };
-}
-
-async function handleUpdate(update) {
-  const msg = update && (update.message || update.edited_message);
-  if (!msg || !msg.chat) return;
-
-  const chatId = msg.chat.id;
-  const isPrivate = msg.chat.type === "private";
-  const text = (msg.text || "").trim();
-  const caption = (msg.caption || "").trim();
-
-  // في الشات الخاص بيرد على كل حاجة. في الجروب بس لما الرسالة أو الكابشن فيهم «دحيح».
-  if (!isPrivate && !mentionsDuhha(text + " " + caption)) return;
-  const replyTo = isPrivate ? null : msg.message_id;
-
-  try {
-    if (Array.isArray(msg.photo) && msg.photo.length) {
-      const biggest = msg.photo[msg.photo.length - 1];
-      const res = await answerPhoto(biggest, caption);
-      await say(chatId, res.ok ? res.answer : "مش قادر أشوف الصورة دلوقتي. جرّب تبعتها تاني، أو اكتبلي السؤال.", replyTo);
-      return;
-    }
-
-    if (!text) return;
-
-    if (/^\/start\b/.test(text) || /^\/help\b/.test(text)) {
-      await say(chatId, "أهلاً، أنا دحيح. ابعتلي سؤالك في المنهج أو صورة المسألة وأنا أحلها معاك خطوة بخطوة.", replyTo);
-      return;
-    }
-
-    const res = await answerText(text);
-    if (res.ok) {
-      await say(chatId, res.answer, replyTo);
-    } else if (res.sawOverload) {
-      await say(chatId, "الموديل عليه ضغط دلوقتي. استنى دقيقة وجرّب تاني.", replyTo);
-    } else {
-      await say(chatId, "مش قادر أجاوب دلوقتي. جرّب تاني بعد لحظة.", replyTo);
-    }
-  } catch (err) {
-    console.error("Update failed:", err);
-    await say(chatId, "حصلت مشكلة عندي. جرّب تاني بعد لحظة.", replyTo);
-  }
-}
-
-export default async function handler(req, res) {
-  res.setHeader("Cache-Control", "no-store");
-
-  if (req.method !== "POST") {
-    return res.status(405).json({ ok: false, error: "Method not allowed" });
+  // فحص سريع من المتصفح أو من Vercel، مش تحديث تليجرام
+  if (req.method && req.method !== "POST") {
+    return respond(res, 200, { ok: true, bot: "fahmha" });
   }
 
-  // لو حطيت TELEGRAM_WEBHOOK_SECRET، لازم تليجرام يبعته في الهيدر.
-  if (SECRET) {
-    const got = req.headers["x-telegram-bot-api-secret-token"];
-    if (got !== SECRET) {
-      return res.status(401).json({ ok: false, error: "bad secret token" });
-    }
+  const token = (process.env.TELEGRAM_BOT_TOKEN || "").trim();
+  if (!token) {
+    console.error("TELEGRAM_BOT_TOKEN مش موجود في Environment Variables");
+    return respond(res, 500, { ok: false, error: "missing token" });
   }
 
-  if (!TG_TOKEN) {
-    console.error("TELEGRAM_BOT_TOKEN is not set");
-    return res.status(500).json({ ok: false, error: "TELEGRAM_BOT_TOKEN is not set" });
+  // لو حطيت TELEGRAM_WEBHOOK_SECRET وقت setWebhook، أي طلب من غيره بيترفض
+  const secret = (process.env.TELEGRAM_WEBHOOK_SECRET || "").trim();
+  if (secret) {
+    const got = req.headers && req.headers["x-telegram-bot-api-secret-token"];
+    if (got !== secret) {
+      console.error("webhook secret mismatch — طلب مش من تليجرام، اتجاهل");
+      return respond(res, 200, { ok: true });
+    }
   }
 
   let update = req.body;
@@ -517,9 +303,145 @@ export default async function handler(req, res) {
       update = null;
     }
   }
+  if (update === undefined || update === null) {
+    // لو Vercel مجهزش البودي، بنقراه بنفسنا
+    try {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const raw = Buffer.concat(chunks).toString("utf8");
+      update = raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      console.error("قراءة البودي فشلت:", e && e.message);
+      update = null;
+    }
+  }
+  if (!update || typeof update !== "object") {
+    return respond(res, 200, { ok: true });
+  }
 
-  // رد فوري لتليجرام، وبعدها الشغل (Vercel بيستنى الـ promise بتاع الـ handler).
- 
-   await handleUpdate(update)
-   res.status(200).json({ ok: true });
-}
+  // بنتجاهل التعديلات وضغطات الأزرار: الرد عليها بيعمل ردود مكررة
+  const message = update.message;
+  if (!message || typeof message !== "object") {
+    return respond(res, 200, { ok: true });
+  }
+
+  if (update.update_id !== undefined) {
+    const key = String(update.update_id);
+    if (seenUpdateIds.has(key)) {
+      console.log("تحديث مكرر، اتجاهل:", key);
+      return respond(res, 200, { ok: true });
+    }
+    seenUpdateIds.add(key);
+    if (seenUpdateIds.size > 200) {
+      const first = seenUpdateIds.values().next().value;
+      seenUpdateIds.delete(first);
+    }
+  }
+
+  const chat = message.chat || {};
+  const chatId = chat.id;
+  const chatType = chat.type || "private";
+  const messageId = message.message_id;
+  const from = message.from || {};
+
+  if (!chatId) return respond(res, 200, { ok: true });
+
+  // القنوات مش بتتكلم مع البوت
+  if (chatType === "channel") return respond(res, 200, { ok: true });
+
+  // أي رسالة من بوت تاني بتتجاهل، وإلا الاتنين يردوا على بعض في حلقة مقفولة
+  if (from.is_bot) return respond(res, 200, { ok: true });
+
+  // النص ممكن ييجي في text، ولو معاها صورة بييجي في caption
+  const rawText =
+    (typeof message.text === "string" && message.text) ||
+    (typeof message.caption === "string" && message.caption) ||
+    "";
+  const photo = pickLargestPhoto(message.photo);
+
+  // لا كلام ولا صورة (ستيكر، انضمام للجروب، صوت) — مفيش حاجة نرد عليها
+  if (!rawText.trim() && !photo) return respond(res, 200, { ok: true });
+
+  const botUsername = await getBotUsername(token);
+  const question = cleanText(rawText, botUsername);
+
+  // /start أو /help: الكلام كله اتشال، فبنرد بترحيب بدل ما نسكت
+  if (!question && !photo) {
+    const r = await sendText(token, chatId, MSG.welcome, messageId);
+    if (!r.ok) console.error("إرسال الترحيب فشل:", r.description);
+    return respond(res, 200, { ok: true });
+  }
+
+  // ميزانية الشغل كله. البوت بيقدر يقللها من BOT_BUDGET_MS لو حابب
+  const totalBudget = clampNumber(process.env.BOT_BUDGET_MS, 10000, MAX_BUDGET_MS, DEFAULT_BUDGET_MS);
+  // بنسيب SEND_RESERVE_MS للإرسال، والباقي للموديل
+  const brainBudget = Math.min(totalBudget, MAX_BUDGET_MS) - (Date.now() - startedAt) - SEND_RESERVE_MS;
+
+  // لو الصورة خدت وقت طويل ومبقى مش فاضل وقت للموديل، بنقول للمستخدم بصراحة
+  if (brainBudget < MIN_BRAIN_BUDGET_MS) {
+    console.error("الميزانية خلصت قبل ما نكلم الموديل، الفاضي:", brainBudget);
+    await sendText(token, chatId, MSG.timeout, messageId);
+    return respond(res, 200, { ok: true, answered: false });
+  }
+
+  try {
+    // typing: حاجة رخيصة، وبنستناها بمهلة قصيرة عشان ما تعطلش الشغل
+    const typing = tgCall(token, "sendChatAction", { chat_id: chatId, action: "typing" }, TYPING_TIMEOUT_MS)
+      .catch(() => ({ ok: false }));
+    await withDeadline(typing, TYPING_TIMEOUT_MS + 500, { ok: false });
+
+    let image = null;
+    if (photo) {
+      const got = await downloadPhoto(token, photo);
+      if (got.tooBig) {
+        const r = await sendText(token, chatId, MSG.imageTooBig, messageId);
+        if (!r.ok) console.error("إرسال تحذير الصورة فشل:", r.description);
+        return respond(res, 200, { ok: true });
+      }
+      if (got.failed) {
+        const r = await sendText(token, chatId, MSG.imageBad, messageId);
+        if (!r.ok) console.error("إرسال تحذير الصورة فشل:", r.description);
+        return respond(res, 200, { ok: true });
+      }
+      image = got.image || null;
+    }
+
+    // القلب: بنستنى الموديل، ومهما حصل بنرجع نتيجة، مش بنرمي استثناء للسكوت
+    const result = await withDeadline(
+      askBrain({
+        question,
+        image,
+        history: [],
+        budgetMs: brainBudget,
+      }).catch((e) => {
+        console.error("askBrain رمى استثناء:", e && (e.message || e));
+        return { ok: false, kind: "error", error: (e && e.message) || "brain threw" };
+      }),
+      brainBudget + 1500,
+      { ok: false, kind: "timeout", error: "deadline" }
+    );
+
+    if (!result || !result.ok) {
+      console.error("الرد فشل:", (result && result.kind) || "unknown", (result && result.error) || "");
+      const r = await sendText(token, chatId, arabicFor(result), messageId);
+      if (!r.ok) console.error("إرسال رسالة الخطأ فشل:", r.description);
+      return respond(res, 200, { ok: true, answered: false });
+    }
+
+    const sent = await sendAnswer(token, chatId, result.answer, messageId);
+    if (!sent.ok) console.error("إرسال الرد فشل بعد", sent.sent, "جزء:", sent.description);
+
+    // الرد اتبعت خلاص، دلوقتي بس نرجّع 200 لتليجرام
+    return respond(res, 200, { ok: true, answered: true, parts: sent.sent });
+  } catch (err) {
+    // أي حاجة وقعت: لازم المستخدم يشوف رسالة عربية مفهومة، مش سكوت
+    console.error("خطأ غير متوقع في هاندلر التليجرام:", err && (err.stack || err.message || err));
+    try {
+      const r = await sendText(token, chatId, MSG.generic, messageId);
+      if (!r.ok) console.error("حتى رسالة الخطأ مش اتبعتت:", r.description);
+    } catch (e2) {
+      console.error("فشل إرسال رسالة الخطأ:", e2 && e2.message);
+    }
+    return respond(res, 200, { ok: true, answered: false });
+  }
+};
