@@ -183,7 +183,7 @@
       return v;
     }
     function pw() { var b = prim(); if (peek() === "^") { i++; var e = pw(); return Math.pow(b, e); } return b; }
-    function mul() { var v = pw(); for (;;) { var c = peek(); if (c === "*") { i++; v *= pw(); } else if (c === "/") { i++; v /= pw(); } else if (c === "(" || /[a-z]/.test(c || "")) { v *= pw(); } else return v; } }
+    function mul() { var v = pw(); for (;;) { var c = peek(); if (c === "*") { i++; v *= pw(); } else if (c === "/") { i++; v /= pw(); } else if (s.slice(i, i + 3) === "mod") { i += 3; v = v % pw(); } else if (c === "(" || /[a-z]/.test(c || "")) { v *= pw(); } else return v; } }
     function add() { var v = mul(); for (;;) { var c = peek(); if (c === "+") { i++; v += mul(); } else if (c === "-") { i++; v -= mul(); } else return v; } }
     var out = add(); if (i < s.length) throw 0; if (!isFinite(out)) throw 0; return out;
   }
@@ -191,7 +191,7 @@
     var btn = document.createElement("button"); btn.type = "button"; btn.className = "nz-calc-btn"; btn.setAttribute("aria-label", "آلة حاسبة");
     btn.innerHTML = '<span class="nz-calc-c"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="2.5"/><rect x="8" y="5.5" width="8" height="3.5" rx="1"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 17h.01M12 17h.01M15.5 17h.01"/></svg></span><span class="nz-calc-l">حاسبة</span>';
     var p = document.createElement("div"); p.className = "nz-calc"; p.setAttribute("role", "dialog"); p.dir = "ltr";
-    var basic = [["C", "c"], ["⌫", "b"], ["%", "%"], ["÷", "o"], ["7"], ["8"], ["9"], ["×", "o"], ["4"], ["5"], ["6"], ["−", "o"], ["1"], ["2"], ["3"], ["+", "o"], ["0"], ["."], ["(", "p"], [")", "p"]];
+    var basic = [["C", "c"], ["⌫", "b"], ["%", "%"], ["÷", "o"], ["7"], ["8"], ["9"], ["×", "o"], ["4"], ["5"], ["6"], ["−", "o"], ["1"], ["2"], ["3"], ["+", "o"], ["0"], ["."], ["(", "p"], [")", "p"], ["باقي القسمة", "f", "mod"]];
     var sci = [["sin(", "f"], ["cos(", "f"], ["tan(", "f"], ["log(", "f"], ["ln(", "f"], ["√(", "f"], ["^", "f"], ["!", "f"], ["π", "f"], ["e", "f"]];
     p.innerHTML = '<div class="nz-calc-top"><button type="button" class="nz-mode">علمية</button><button type="button" class="nz-deg">DEG</button><button type="button" class="nz-calc-x" aria-label="إغلاق">×</button></div><div class="nz-hist"></div><input class="nz-disp" inputmode="none" readonly value=""><div class="nz-sci"></div><div class="nz-keys"></div><div class="nz-eq"><button type="button" class="nz-equals">=</button></div>';
     document.body.appendChild(btn); document.body.appendChild(p);
@@ -202,9 +202,9 @@
       expr += v; show();
     }
     function mk(host, list) { list.forEach(function (k) { var b = document.createElement("button"); b.type = "button"; b.textContent = k[0]; b.className = "k-" + (k[1] || "n"); b.addEventListener("click", function () {
-      if (k[1] === "c") { expr = ""; hist.textContent = ""; show(); } else if (k[1] === "b") { expr = expr.slice(0, -1); show(); } else press(k[0]); }); host.appendChild(b); }); }
+      if (k[1] === "c") { expr = ""; hist.textContent = ""; show(); } else if (k[1] === "b") { expr = expr.slice(0, -1); show(); } else press(k[2] !== undefined ? k[2] : k[0]); }); host.appendChild(b); }); }
     mk($(".nz-keys", p), basic); mk($(".nz-sci", p), sci);
-    $(".nz-equals", p).addEventListener("click", function () { if (!expr) return; try { var r = evalExpr(expr, deg); r = Math.round(r * 1e10) / 1e10; hist.textContent = expr + " ="; expr = String(r); justEq = true; show(); } catch (e) { hist.textContent = expr; disp.value = "خطأ"; expr = ""; } });
+    $(".nz-equals", p).addEventListener("click", function () { if (!expr) return; try { var r = evalExpr(expr, deg); r = Math.round(r * 1e10) / 1e10; var mp = expr.split("mod"); if (mp.length === 2) { var q = Math.floor(evalExpr(mp[0], deg) / evalExpr(mp[1], deg)); hist.textContent = "خارج القسمة " + q + " · الباقي " + r; } else { hist.textContent = expr + " ="; } expr = String(r); justEq = true; show(); } catch (e) { hist.textContent = expr; disp.value = "خطأ"; expr = ""; } });
     $(".nz-mode", p).addEventListener("click", function () { p.classList.toggle("sci"); this.textContent = p.classList.contains("sci") ? "عادية" : "علمية"; });
     $(".nz-deg", p).addEventListener("click", function () { deg = !deg; this.textContent = deg ? "DEG" : "RAD"; });
     $(".nz-calc-x", p).addEventListener("click", function () { p.classList.remove("open"); });
