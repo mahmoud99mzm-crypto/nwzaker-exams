@@ -774,6 +774,53 @@ module.exports = async function handler(req, res) {
 
   // أي رسالة من بوت تاني بتتجاهل، وإلا الاتنين يردوا على بعض في حلقة مقفولة
   if (from.is_bot) return respond(res, 200, { ok: true });
+  // /group: إرسال نص من الخاص إلى جروب ثابت، للأدمن فقط
+  let groupCommandText = "";
+  if (typeof message.text === "string") groupCommandText = message.text;
+  else if (typeof message.caption === "string") groupCommandText = message.caption;
+
+  const groupCommandMatch = /^\s*\/group(?:@[A-Za-z0-9_]{1,64})?(?=\s|$)/i.exec(groupCommandText);
+  if (groupCommandMatch) {
+    if (chatType === "group") return respond(res, 200, { ok: true });
+    if (chatType === "supergroup") return respond(res, 200, { ok: true });
+    if (chatType === "private") {
+      if (BOT_ADMIN_ID === 0) {
+        return respond(res, 200, { ok: true });
+      }
+      if (Number(from.id) === BOT_ADMIN_ID) {
+        const groupText = groupCommandText.slice(groupCommandMatch[0].length).trim();
+        if (groupText.length === 0) {
+          const r = await sendText(token, chatId, "اكتب: /group الرسالة", messageId);
+          if (r.ok === false) console.error("إرسال صيغة /group فشل:", r.description);
+          return respond(res, 200, { ok: true });
+        }
+
+        const rawGroupId = process.env.GROUP_CHAT_ID === undefined ? "" : process.env.GROUP_CHAT_ID;
+        const groupChatIdText = String(rawGroupId).trim();
+        const groupChatId = Number(groupChatIdText);
+        if (/^-?[0-9]+$/.test(groupChatIdText) === false) {
+          const r = await sendText(token, chatId, "ظبّط GROUP_CHAT_ID في Environment Variables على Vercel. هات رقم الجروب بإرسال /id جوّه الجروب.", messageId);
+          if (r.ok === false) console.error("إرسال إعداد GROUP_CHAT_ID فشل:", r.description);
+          return respond(res, 200, { ok: true });
+        }
+        if (groupChatId === 0) {
+          return respond(res, 200, { ok: true });
+        }
+
+        const sent = await sendText(token, groupChatId, groupText);
+        if (sent.ok === false) {
+          const rawDesc = sent.description === undefined ? "خطأ غير معروف" : sent.description;
+          const desc = String(rawDesc).replace(/\s+/g, " ").trim();
+          const r = await sendText(token, chatId, "فشل الإرسال للجروب: " + desc, messageId);
+          if (r.ok === false) console.error("إرسال خطأ /group للمالك فشل:", r.description);
+        }
+      } else {
+        const r = await sendText(token, chatId, "الأمر ده لصاحبه بس.", messageId);
+        if (r.ok === false) console.error("إرسال رفض /group فشل:", r.description);
+      }
+    }
+    return respond(res, 200, { ok: true });
+  }
 
   // النص ممكن ييجي في text، ولو معاها صورة بييجي في caption
   const rawText =
