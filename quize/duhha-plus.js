@@ -73,20 +73,24 @@
   function loadQuestions(examId) {
     var c = sb();
     if (!c || !examId) return Promise.resolve([]);
-    var base = "question_text, option_a, option_b, option_c, option_d, correct_option, explanation";
-    return c.from("questions").select(base).eq("exam_id", examId).order("created_at", { ascending: true })
+    function clean(rows) {
+      return (rows || []).filter(function (q) {
+        return q.question_text && ["a", "b", "c", "d"].indexOf(String(q.correct_option || "").toLowerCase()) > -1
+          && q["option_a"] && q["option_b"];
+      });
+    }
+    var numId = Number(examId);
+    // الأسئلة بالإجابات بقت بتيجي من دالة على السيرفر للمسجلين
+    return c.rpc("nz_exam_answers", { p_exam_id: isFinite(numId) ? numId : examId })
       .then(function (r) {
-        if (r && r.error) {
-          return c.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option")
-            .eq("exam_id", examId).then(function (r2) { return (r2 && r2.data) || []; });
-        }
-        return (r && r.data) || [];
-      })
-      .then(function (rows) {
-        return rows.filter(function (q) {
-          return q.question_text && ["a", "b", "c", "d"].indexOf(String(q.correct_option || "").toLowerCase()) > -1
-            && q["option_a"] && q["option_b"];
-        });
+        if (r && !r.error && Array.isArray(r.data)) return clean(r.data);
+        return c.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option, explanation")
+          .eq("exam_id", examId).order("created_at", { ascending: true })
+          .then(function (r2) {
+            if (r2 && !r2.error) return clean(r2.data);
+            return c.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option")
+              .eq("exam_id", examId).then(function (r3) { return clean(r3 && r3.data); });
+          });
       })
       .catch(function () { return []; });
   }

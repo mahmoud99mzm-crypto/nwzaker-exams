@@ -124,28 +124,68 @@ async function loadAvailableExams() {
   showStatus("");
 }
 
-// يجيب الأسئلة مع الشرح (explanation). لو العمود لسه مش موجود في قاعدة البيانات يعيد الطلب من غيره.
+// الأسئلة بتيجي من دالة على السيرفر، من غير الإجابة الصحيحة.
+// لو الدالة لسه مش متعملة في الداتابيز، بيرجع للطريقة القديمة عشان الموقع ميقفش.
 async function fetchQuestions(id) {
+  const numId = Number(id);
+  const rpc = await window.supabaseClient.rpc("nz_exam_questions", { p_exam_id: Number.isFinite(numId) ? numId : id });
+  if (!rpc.error && Array.isArray(rpc.data)) return { data: rpc.data, error: null };
   const base = "question_text, option_a, option_b, option_c, option_d, correct_option";
   let r = await window.supabaseClient.from("questions").select(base + ", explanation").eq("exam_id", id).order("created_at", { ascending: true });
   if (r.error) r = await window.supabaseClient.from("questions").select(base).eq("exam_id", id).order("created_at", { ascending: true });
   return r;
 }
 
-function renderReview() {
+// تصحيح احتياطي في المتصفح (بيشتغل بس لو الإجابة موجودة مع السؤال، زي قبل التعديل)
+function gradeLocally() {
+  const map = {};
+  let right = 0;
+  questions.forEach((q, i) => {
+    const correct = String(q.correct_option || "").toLowerCase();
+    const mine = answers[i] || null;
+    const ok = !!mine && mine === correct;
+    if (ok) right += 1;
+    map[q.id] = { chosen: mine, ok: ok, correct: correct || null, explanation: q.explanation || "" };
+  });
+  return { score: right, total: questions.length, answers: map };
+}
+
+// التصحيح على السيرفر: الإجابة الصحيحة مش بتنزل للمتصفح قبل كده
+async function gradeOnServer() {
+  if (!window.supabaseClient) return null;
+  const payload = {};
+  questions.forEach((q, i) => { if (answers[i]) payload[q.id] = answers[i]; });
+  const numId = Number(examId);
+  try {
+    const r = await window.supabaseClient.rpc("nz_grade_exam", {
+      p_exam_id: Number.isFinite(numId) ? numId : examId,
+      p_answers: payload
+    });
+    if (r.error || !r.data || typeof r.data.score !== "number") return null;
+    return r.data;
+  } catch (e) {
+    console.warn("server grading failed", e);
+    return null;
+  }
+}
+
+function renderReview(grade) {
   const old = document.getElementById("reviewBox");
   if (old) old.remove();
   const box = document.createElement("section");
   box.id = "reviewBox";
-  const right = questions.filter((q, i) => answers[i] && answers[i] === String(q.correct_option).toLowerCase()).length;
+  const items = (grade && grade.answers) || {};
+  const right = grade && typeof grade.score === "number" ? grade.score : 0;
   const head = document.createElement("h2");
   head.textContent = `مراجعة الإجابات: ${right} صح و ${questions.length - right} غلط`;
   box.append(head);
   const names = { a: "أ", b: "ب", c: "ج", d: "د" };
   questions.forEach((q, i) => {
-    const correct = String(q.correct_option).toLowerCase();
-    const mine = answers[i] || null;
-    const ok = mine === correct;
+    const info = items[q.id] || {};
+    const correct = String(info.correct || q.correct_option || "").toLowerCase();
+    const mine = answers[i] || info.chosen || null;
+    const ok = !!mine && mine === correct;
+    const why = String(info.explanation || q.explanation || "").trim();
     const item = document.createElement("article");
     item.className = `review-item ${ok ? "ok" : mine ? "bad" : "skip"}`;
     const title = document.createElement("h3");
@@ -160,40 +200,46 @@ function renderReview() {
     });
     const verdict = document.createElement("p");
     verdict.className = "review-verdict";
-    verdict.textContent = ok ? "إجابتك صحيحة ✔" : mine ? `إجابتك غلط ✘، الإجابة الصحيحة: ${names[correct] || correct}` : `لم تجب. الإجابة الصحيحة: ${names[correct] || correct}`;
+    if (!correct) {
+      verdict.textContent = ok ? "إجابتك صحيحة ✔" : (mine ? "إجابتك غلط ✘" : "لم تجب.");
+    } else {
+      verdict.textContent = ok ? "إجابتك صحيحة ✔" : mine ? `إجابتك غلط ✘، الإجابة الصحيحة: ${names[correct] || correct}` : `لم تجب. الإجابة الصحيحة: ${names[correct] || correct}`;
+    }
     item.append(verdict);
-    if (!ok && q.explanation && String(q.explanation).trim()) {
-      const why = document.createElement("div");
-      why.className = "review-why";
+    if (!ok && why) {
+      const whyBox = document.createElement("div");
+      whyBox.className = "review-why";
       const wt = document.createElement("strong");
       wt.textContent = "الشرح: ";
       const wb = document.createElement("span");
-      wb.textContent = String(q.explanation).trim();
-      why.append(wt, wb);
-      item.append(why);
+      wb.textContent = why;
+      whyBox.append(wt, wb);
+      item.append(whyBox);
     }
     box.append(item);
   });
   resultBoxEl.after(box);
 }
 
-async function saveResult() {
+async function saveResult(grade) {
   try {
     const { data } = await window.supabaseClient.auth.getSession();
     const uid = data?.session?.user?.id;
     if (!uid) return;
-    await window.supabaseClient.from("exam_results").insert({
-      user_id: uid, exam_id: String(examId), exam_title: titleEl.textContent, score, total: questions.length
-    });
+    // النتيجة بتتحسب وتتحفظ على السيرفر جوه دالة التصحيح.
+    // لو الدالة لسه مش متعملة في الداتابيز، بنحفظ من المتصفح زي الأول لحد ما تتشغل.
+    if (!(grade && grade.server)) {
+      await window.supabaseClient.from("exam_results").insert({
+        user_id: uid, exam_id: String(examId), exam_title: titleEl.textContent, score, total: questions.length
+      });
+    }
     await window.logActivity("finish_exam", `${titleEl.textContent}: ${score}/${questions.length}`);
   } catch (e) { console.warn("could not save result", e); }
 }
 
-function finishExam() {
+async function finishExam() {
   if (!questions.length || finished) return;
   finished = true;
-  score = questions.reduce((n, q, i) => n + (answers[i] && answers[i] === String(q.correct_option).toLowerCase() ? 1 : 0), 0);
-  saveResult();
   if (prevBtnEl) prevBtnEl.classList.add("hidden");
   clearInterval(timerInterval);
   nextBtnEl.disabled = true;
@@ -202,8 +248,15 @@ function finishExam() {
   optionsBoxEl.replaceChildren();
   timerEl.textContent = "";
   resultBoxEl.className = "result-score";
-  resultBoxEl.textContent = `نتيجتك: ${score} من ${questions.length}`;
-  renderReview();
+  resultBoxEl.textContent = "بنصحح...";
+
+  // التصحيح بقى على السيرفر، والإجابة الصحيحة مش موجودة في المتصفح
+  const server = await gradeOnServer();
+  const grade = server || gradeLocally();
+  score = grade.score;
+  resultBoxEl.textContent = `نتيجتك: ${score} من ${grade.total || questions.length}`;
+  renderReview(grade);
+  saveResult(grade);
   nextBtnEl.textContent = "العودة للامتحانات";
   nextBtnEl.disabled = false;
   nextBtnEl.addEventListener("click", () => { window.location.href = "index.html"; }, { once: true });

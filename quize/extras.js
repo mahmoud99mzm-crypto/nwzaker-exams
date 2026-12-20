@@ -63,13 +63,19 @@
         var today = cairoDate(), key = "daily:" + u.id, st = window.nzData.load(key, {});
         if (st.date === today && st.done) { addDailyPill(null, st); return; }
         var me = window.myGrade ? await window.myGrade() : null, grade = (me && me.grade) || "x";
-        var r = await sb.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option, explanation").order("created_at", { ascending: true });
-        if (r.error && /explanation/.test(r.error.message || "")) r = await sb.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option").order("created_at", { ascending: true });
-        if (r.error || !r.data) return;
-        var pool = r.data.filter(function (q) { return q.question_text && ["a", "b", "c", "d"].indexOf(String(q.correct_option).toLowerCase()) > -1 && window.nzData.optionTexts(q).length >= 2; });
-        if (!pool.length) return;
-        pool.sort(function (a, b) { return a.question_text < b.question_text ? -1 : a.question_text > b.question_text ? 1 : 0; });
-        var q = pool[hash(today + "|" + grade) % pool.length];
+        // سؤال اليوم بقى بييجي من السيرفر، من غير الإجابة الصحيحة
+        var r = await sb.rpc("nz_daily_question", { p_grade: grade, p_day: today });
+        var q = (!r.error && r.data && r.data.id) ? r.data : null;
+        if (!q) {
+          // الدالة لسه مش متعملة في الداتابيز؟ نجيب بالطريقة القديمة لحد ما تتشغل
+          var old = await sb.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option, explanation").order("created_at", { ascending: true });
+          if (old.error || !old.data) return;
+          var pool = old.data.filter(function (x) { return x.question_text && ["a", "b", "c", "d"].indexOf(String(x.correct_option).toLowerCase()) > -1 && window.nzData.optionTexts(x).length >= 2; });
+          if (!pool.length) return;
+          pool.sort(function (a, b) { return a.question_text < b.question_text ? -1 : a.question_text > b.question_text ? 1 : 0; });
+          q = pool[hash(today + "|" + grade) % pool.length];
+        }
+        if (!q || window.nzData.optionTexts(q).length < 2) return;
         var skipped = false; try { skipped = sessionStorage.getItem("nz:dskip") === today; } catch (e) {}
         if (skipped) addDailyPill(q, st); else openDaily(q, st, key, today);
       } catch (e) { /* مفيش مشكلة لو فشل، الموقع يكمل عادي */ }
@@ -83,7 +89,7 @@
     host.appendChild(b);
   }
   function openDaily(q, st, key, today) {
-    if ($(".daily-ov")) return; var D = window.nzData, right = String(q.correct_option).toLowerCase(), letters = ["a", "b", "c", "d"];
+    if ($(".daily-ov")) return; var D = window.nzData, right = String(q.correct_option || "").toLowerCase(), letters = ["a", "b", "c", "d"];
     var ov = document.createElement("div"); ov.className = "daily-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
     var card = document.createElement("div"); card.className = "daily-card";
     card.innerHTML = '<div class="daily-top"><span class="daily-badge">🎯 سؤال اليوم</span><button type="button" class="daily-skip" aria-label="تخطي">تخطي ×</button></div><h2 class="daily-q"></h2><div class="daily-opts"></div><div class="daily-res"></div>';
@@ -92,14 +98,28 @@
     function close() { ov.remove(); document.body.style.overflow = ""; }
     function skip() { try { sessionStorage.setItem("nz:dskip", today); } catch (e) {} close(); addDailyPill(q, { uid: key.split(":")[1] }); }
     letters.forEach(function (k) { var t = q["option_" + k]; if (!t) return; var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.k = k;
-      b.addEventListener("click", function () { if (locked) return; locked = true; var ok = k === right; b.classList.add(ok ? "right" : "wrong");
-        if (!ok) [].forEach.call(box.children, function (x) { if (x.dataset.k === right) x.classList.add("right"); });
-        var prev = new Date(today + "T00:00:00Z"); prev.setUTCDate(prev.getUTCDate() - 1); var y = prev.toISOString().slice(0, 10);
-        var streak = (st.date === y ? (st.streak || 0) : 0) + 1; D.save(key, { date: today, done: true, ok: ok, streak: streak, uid: key.split(":")[1] });
-        res.innerHTML = '<div class="daily-msg ' + (ok ? "ok" : "no") + '">' + (ok ? "إجابتك صح! 🎉" : "إجابتك غلط، الصح متعلم عليه بالأخضر") + '</div>' + (!ok && q.explanation && String(q.explanation).trim() ? '<div class="review-why"><strong>ليه؟ </strong><span class="daily-why"></span></div>' : '') + '<div class="daily-streak">' + streak + ' يوم متتالي 🔥 رجّع بكرة لسؤال جديد</div><button type="button" class="button daily-done">تمام</button>';
-        $(".daily-skip", card).style.display = "none"; var dw = $(".daily-why", card); if (dw) dw.textContent = String(q.explanation).trim();
-        $(".daily-done", card).addEventListener("click", function () { close(); var p = $(".daily-pill"); if (p) p.remove(); addDailyPill(null, { streak: streak }); });
-        if (ok) confetti(); }); box.appendChild(b); });
+      b.addEventListener("click", function () {
+        if (locked) return;
+        locked = true;
+        // بنسأل السيرفر: الإجابة الصحيحة مش في المتصفح
+        var check = (window.supabaseClient && q.id)
+          ? window.supabaseClient.rpc("nz_check_answer", { p_question_id: q.id, p_choice: k })
+          : Promise.resolve({ data: { ok: k === right, correct_option: right, explanation: q.explanation || "" } });
+        check.then(function (r) {
+          var info = (r && r.data) || {};
+          var ok = typeof info.ok === "boolean" ? info.ok : (k === right);
+          var correct = String(info.correct_option || right || "").toLowerCase();
+          var why = String(info.explanation || q.explanation || "").trim();
+          b.classList.add(ok ? "right" : "wrong");
+          if (!ok) [].forEach.call(box.children, function (x) { if (x.dataset.k === correct) x.classList.add("right"); });
+          var prev = new Date(today + "T00:00:00Z"); prev.setUTCDate(prev.getUTCDate() - 1); var y = prev.toISOString().slice(0, 10);
+          var streak = (st.date === y ? (st.streak || 0) : 0) + 1; D.save(key, { date: today, done: true, ok: ok, streak: streak, uid: key.split(":")[1] });
+          res.innerHTML = '<div class="daily-msg ' + (ok ? "ok" : "no") + '">' + (ok ? "إجابتك صح! 🎉" : "إجابتك غلط، الصح متعلم عليه بالأخضر") + '</div>' + (!ok && why ? '<div class="review-why"><strong>ليه؟ </strong><span class="daily-why"></span></div>' : '') + '<div class="daily-streak">' + streak + ' يوم متتالي 🔥 رجّع بكرة لسؤال جديد</div><button type="button" class="button daily-done">تمام</button>';
+          $(".daily-skip", card).style.display = "none"; var dw = $(".daily-why", card); if (dw) dw.textContent = why;
+          $(".daily-done", card).addEventListener("click", function () { close(); var p = $(".daily-pill"); if (p) p.remove(); addDailyPill(null, { streak: streak }); });
+          if (ok) confetti();
+        }).catch(function () { locked = false; });
+      }); box.appendChild(b); });
     $(".daily-skip", card).addEventListener("click", skip);
     ov.addEventListener("click", function (e) { if (e.target === ov && !locked) skip(); });
     document.addEventListener("keydown", function esc(e) { if (e.key === "Escape" && document.body.contains(ov) && !locked) { skip(); document.removeEventListener("keydown", esc); } });
@@ -126,8 +146,14 @@
     },
     exams: async function () { var r = await window.supabaseClient.from("exams").select("id, title").order("created_at", { ascending: false }); if (r.error) throw r.error; return r.data || []; },
     questions: async function (examId) {
-      var r = await window.supabaseClient.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option").eq("exam_id", examId).order("created_at", { ascending: true });
-      if (r.error) throw r.error; return (r.data || []).filter(function (q) { return q.question_text && ["a", "b", "c", "d"].indexOf(String(q.correct_option).toLowerCase()) > -1; });
+      // الإجابات بقت بتيجي من دالة على السيرفر (للمسجلين بس) مش من الجدول مباشرة
+      var numId = Number(examId);
+      var r = await window.supabaseClient.rpc("nz_exam_answers", { p_exam_id: isFinite(numId) ? numId : examId });
+      if (!r.error && Array.isArray(r.data)) {
+        return r.data.filter(function (q) { return q.question_text && ["a", "b", "c", "d"].indexOf(String(q.correct_option).toLowerCase()) > -1; });
+      }
+      var old = await window.supabaseClient.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option").eq("exam_id", examId).order("created_at", { ascending: true });
+      if (old.error) throw old.error; return (old.data || []).filter(function (q) { return q.question_text && ["a", "b", "c", "d"].indexOf(String(q.correct_option).toLowerCase()) > -1; });
     },
     answerText: function (q) { return q["option_" + String(q.correct_option).toLowerCase()] || ""; },
     optionTexts: function (q) { return ["a", "b", "c", "d"].map(function (k) { return q["option_" + k]; }).filter(Boolean); },
