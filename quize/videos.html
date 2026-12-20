@@ -35,7 +35,9 @@
     if (!uid) { msg.innerHTML = 'سجّل دخولك بالاسم والصف عشان تشوف فيديوهات صفك. <a href="login.html">دخول الطالب</a>'; return; }
     const me = await window.myGrade();
     if (me && me.grade) document.querySelector("h1").textContent = "فيديوهات " + gradeLabel(me.grade);
-    const { data, error } = await sb.from("videos").select("*").order("created_at", { ascending: false });
+    let vq = sb.from("videos").select("*").order("created_at", { ascending: false });
+    if (me && me.grade) vq = vq.eq("grade", me.grade);
+    const { data, error } = await vq;
     if (error) { msg.textContent = "تعذر تحميل الفيديوهات: " + error.message; msg.className = "notice error"; return; }
     if (!data.length) { msg.textContent = "لسه مفيش فيديوهات لصفك."; return; }
     msg.textContent = "";
