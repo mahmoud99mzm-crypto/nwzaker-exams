@@ -96,14 +96,19 @@ const FALLBACK_BOT_USERNAME = "Dahheh_bot";
 // ===== ايديك انت =====
 // حط رقمك مكان الـ 0 اللي تحت. تجيبه من أمر /id في البوت.
 // ولو حطيت BOT_ADMIN_ID في Environment Variables على Vercel، هو اللي يمشي.
-const MY_TELEGRAM_ID = 6196611878;
+const MY_TELEGRAM_ID = 0;
 const BOT_ADMIN_ID = Number(String(process.env.BOT_ADMIN_ID || MY_TELEGRAM_ID).trim()) || 0;
 
 // ===== مكان الحالة: Supabase =====
-// المفتاح ده public وأصلا موجود في supabase.js بتاع الموقع، ومش قادر يلمس غير جدول bot_chats.
+// المفتاح ده public وأصلا موجود في supabase.js بتاع الموقع، عشان كده اسم الجدول عشوائي
+// والبوت بيبعت مع كل طلب سر مش موجود غير في الملف ده (اللي على السيرفر، مش في المتصفح).
 const SUPABASE_URL = "https://tvehmaaosdptlvgrbwpm.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_kd-G1PnEB0vDog11oKPN0g_MLCXJOqr";
+const STATE_TABLE = "bot_state_l27o6lv7";
+const STATE_SECRET = "14051156d130e0a9f6e78096d9fde16a";
 const STATE_TIMEOUT_MS = 4000;
+// آخر حالة عرفناها لكل شات، عشان لو Supabase وقع البوت مايرجعش يتكلم في شات كان ساكت
+const mutedCache = new Map();
 
 // اسم البوت بيتجاب من getMe مرة واحدة على كل نسخة من الدالة، ويتمسك في الميموري.
 // ولو حبيت تثبته من غير أي طلب، حط TELEGRAM_BOT_USERNAME في Environment Variables.
@@ -114,6 +119,9 @@ const seenUpdateIds = new Set();
 // شاتات قولنا فيها مرة واحدة إن رقم الادمن مش متظبط، عشان ما نكررش نفس الرسالة
 const adminNoticeSent = new Set();
 
+// رسالة الترحيب لما حد ينضم للجروب. عدّلها زي ما تحب.
+const WELCOME_JOIN = "أهلاً بيك 👋 أنا فهمها، اسأل أي سؤال دراسي وأنا أشرحهولك.";
+
 const MSG = {
   welcome: "أهلاً، أنا فهمها. ابعت سؤالك أو صورة المسألة وأنا أشرحها.",
   empty: "ابعت سؤالك في رسالة، أو صورة المسألة وأنا أشرحها.",
@@ -123,7 +131,7 @@ const MSG = {
   timeout: "السؤال واخد وقت أطول من المسموح، فمقدرتش أكمله. ابعت تاني أو قصّره شوية.",
   config: "البوت مش مضبوط على السيرفر، كلّم المهندس محمود.",
   generic: "حصلت مشكلة عندي وأنا بجهز الرد. ابعت السؤال تاني بعد لحظة.",
-  adminMissing: "الأمر ده لصاحبه بس، ومحتاج رقمك متظبط في BOT_ADMIN_ID. اكتب /id وحيب رقمك وحطه في Environment Variables على Vercel.",
+  adminMissing: "الأمر ده لصاحبه بس، ومحتاج رقمك متظبط في MY_TELEGRAM_ID. اكتب /id وحيب رقمك وحطه في الملف مكان الـ 0 اللي فوق.",
   mutedOk: "خلاص، ساكت. قول اتكلم لما تحتاجني.",
   unmutedOk: "رجعنا.",
   stateFailed: "مقدرتش أحفظ الحالة دلوقتي، جرّب تاني بعد لحظة.",
@@ -536,14 +544,20 @@ function cleanText(raw, botUsername) {
 }
 
 // ===== حالة الشات: مكتوم ولا لأ =====
-// Vercel بينسى، فالحالة في Supabase. ولو Supabase وقع، بنعتبر الشات مش مكتوم
-// ونسجّل في اللوج، أحسن ما البوت يسكت للأبد.
+// Vercel بينسى، فالحالة في Supabase. ولو Supabase وقع، بنرجع لآخر حالة عرفناها
+// في الكاش، ولو مفيش كاش بنعتبره مش مكتوم ونسجل في اللوج.
+
+function rememberMuted(chatId, muted) {
+  if (mutedCache.size > 500) mutedCache.clear();
+  mutedCache.set(String(chatId), Boolean(muted));
+}
 
 async function getMuted(chatId) {
+  const key = String(chatId);
   const t = timeoutSignal(STATE_TIMEOUT_MS);
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/bot_chats?chat_id=eq.${encodeURIComponent(chatId)}&select=muted&limit=1`,
+      `${SUPABASE_URL}/rest/v1/${STATE_TABLE}?chat_id=eq.${encodeURIComponent(key)}&secret=eq.${encodeURIComponent(STATE_SECRET)}&select=muted&limit=1`,
       {
         headers: {
           apikey: SUPABASE_ANON_KEY,
@@ -554,15 +568,17 @@ async function getMuted(chatId) {
       }
     );
     if (!res.ok) {
-      console.error("قراءة حالة الشات فشلت، بنكمل كأنه شغال:", res.status);
-      return false;
+      console.error("قراءة حالة الشات فشلت:", res.status, "— بستخدم آخر حالة معروفة");
+      return mutedCache.has(key) ? mutedCache.get(key) : false;
     }
     const rows = await res.json().catch(() => []);
     const row = Array.isArray(rows) && rows.length ? rows[0] : null;
-    return Boolean(row && row.muted === true);
+    const muted = Boolean(row && row.muted === true);
+    rememberMuted(key, muted);
+    return muted;
   } catch (e) {
-    console.error("Supabase مش راد على قراءة الحالة، بنكمل كأنه شغال:", (e && (e.name || e.message)) || e);
-    return false;
+    console.error("Supabase مش راد على قراءة الحالة، بستخدم آخر حالة معروفة:", (e && (e.name || e.message)) || e);
+    return mutedCache.has(key) ? mutedCache.get(key) : false;
   } finally {
     t.done();
   }
@@ -571,7 +587,7 @@ async function getMuted(chatId) {
 async function setMuted(chatId, muted) {
   const t = timeoutSignal(STATE_TIMEOUT_MS);
   try {
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/bot_chats`, {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${STATE_TABLE}`, {
       method: "POST",
       headers: {
         apikey: SUPABASE_ANON_KEY,
@@ -579,7 +595,9 @@ async function setMuted(chatId, muted) {
         "Content-Type": "application/json",
         Prefer: "resolution=merge-duplicates,return=minimal",
       },
-      body: JSON.stringify([{ chat_id: chatId, muted: Boolean(muted), updated_at: new Date().toISOString() }]),
+      body: JSON.stringify([
+        { chat_id: chatId, secret: STATE_SECRET, muted: Boolean(muted), updated_at: new Date().toISOString() },
+      ]),
       signal: t.signal,
     });
     if (!res.ok) {
@@ -587,6 +605,7 @@ async function setMuted(chatId, muted) {
       console.error("حفظ الحالة فشل:", res.status, txt.slice(0, 200));
       return false;
     }
+    rememberMuted(chatId, muted);
     return true;
   } catch (e) {
     console.error("Supabase مش راد على حفظ الحالة:", (e && (e.name || e.message)) || e);
@@ -822,6 +841,23 @@ module.exports = async function handler(req, res) {
     return respond(res, 200, { ok: true });
   }
 
+  // ===== حد انضم للجروب =====
+  // بنسلّم على الناس بس، في الجروبات بس، ومش بنسلّم على نفسنا ولا على البوتات
+  const joiners = Array.isArray(message.new_chat_members) ? message.new_chat_members : null;
+  if (joiners && (chatType === "group" || chatType === "supergroup")) {
+    const humans = joiners.filter((m) => m && !m.is_bot);
+    if (humans.length > 0) {
+      const mutedNow = await getMuted(chatId);
+      if (mutedNow) {
+        console.log("شات مكتوم، مش بسلّم:", chatId);
+        return respond(res, 200, { ok: true });
+      }
+      const r = await sendText(token, chatId, WELCOME_JOIN, messageId);
+      if (!r.ok) console.error("إرسال ترحيب الانضمام فشل:", r.description);
+      return respond(res, 200, { ok: true });
+    }
+  }
+
   // النص ممكن ييجي في text، ولو معاها صورة بييجي في caption
   const rawText =
     (typeof message.text === "string" && message.text) ||
@@ -838,7 +874,7 @@ module.exports = async function handler(req, res) {
 
   // /id: بيرد في أي وقت وفي أي شات، حتى لو الشات مكتوم
   if (isIdCommand(rawText)) {
-    const r = await sendText(token, chatId, `ايديك في تليجرام: ${from.id}`, messageId);
+    const r = await sendText(token, chatId, "ايديك: " + from.id + " | الجروب: " + chatId, messageId);
     if (!r.ok) console.error("إرسال الايدي فشل:", r.description);
     return respond(res, 200, { ok: true });
   }
