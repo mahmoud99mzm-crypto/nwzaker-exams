@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <title>جدولي - nwzaker-exam</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+/* جدولي: ستايلات صفحة الجدول وكارت «بكرة عندك» اللي في الرئيسية.
+   ملف مستقل، وكل الكلاسات بادئتها nztt- عشان ميتعارضش مع أي ستايل قديم في الموقع. */
+
+/* ===== كارت «بكرة عندك» (الرئيسية + أعلى صفحة جدولي) ===== */
+.nztt-home{margin:0 0 26px;padding:18px 20px;background:var(--card,#fff);border:1px solid var(--line,#e1ebe8);border-top:5px solid var(--brand2,#14b8a6);border-radius:var(--r,18px);box-shadow:var(--shadow,0 6px 20px rgba(18,60,53,.1));animation:rise .5s ease both}
+.nztt-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 10px}
+.nztt-head h2{margin:0;font-size:1.15rem;color:var(--ink,#14302b)}
+.nztt-when{font-size:.82rem;font-weight:700;color:var(--brand,#0f766e);background:#d9f3ef;border-radius:999px;padding:3px 12px}
+.nztt-list{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.nztt-item{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(135deg,#d9f3ef,#ecfeff);color:#0b5f58;border:1px solid #b6e6df;border-radius:999px;padding:5px 12px;font-weight:700;font-size:.95rem}
+.nztt-item b{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:7px;background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;font-size:.72rem;font-weight:800}
+.nztt-note{margin:0;color:var(--muted,#5f7a74);font-size:.95rem}
+.nztt-go{margin-top:14px;display:flex;gap:10px;flex-wrap:wrap}
+
+/* ===== صفحة جدولي ===== */
+.nztt-days{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;margin:0 0 18px}
+.nztt-days button{position:relative;border:1.5px solid var(--line,#e1ebe8);background:#fff;color:var(--ink,#14302b);border-radius:14px;min-height:58px;padding:10px 6px 8px;font-family:inherit;font-weight:700;font-size:.9rem;cursor:pointer;transition:.15s}
+.nztt-days button:hover{border-color:var(--brand2,#14b8a6)}
+.nztt-days button.on{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border-color:transparent;box-shadow:0 6px 14px rgba(15,118,110,.25)}
+.nztt-days button .d{display:block;font-size:.7rem;font-weight:600;opacity:.8;margin-top:2px}
+.nztt-days button .dot{position:absolute;top:7px;inset-inline-start:9px;width:6px;height:6px;border-radius:50%;background:#14b8a6}
+.nztt-days button.on .dot{background:#fff}
+.nztt-sec{margin:0 0 10px;font-size:1rem;color:var(--ink,#14302b)}
+.nztt-sec small{font-weight:600;color:var(--muted,#5f7a74);font-size:.82rem}
+.nztt-chips{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:8px;margin:0 0 20px}
+.nztt-chips button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:46px;padding:8px 12px;border:1.5px solid var(--line,#e1ebe8);border-radius:14px;background:#fff;color:var(--ink,#14302b);font-family:inherit;font-weight:700;font-size:.93rem;cursor:pointer;transition:.15s}
+.nztt-chips button:hover{border-color:var(--brand2,#14b8a6)}
+.nztt-chips button:active{transform:scale(.98)}
+.nztt-chips button.on{border-color:#14b8a6;background:linear-gradient(135deg,#d9f3ef,#ecfeff);color:#0b5f58}
+.nztt-chips button .tick{font-size:.85rem;opacity:0;color:#0f766e}
+.nztt-chips button.on .tick{opacity:1}
+.nztt-list2{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:8px}
+.nztt-p{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line,#e1ebe8);border-radius:14px;background:#fff;box-shadow:0 2px 8px rgba(18,60,53,.05)}
+.nztt-n{width:30px;height:30px;flex:none;display:grid;place-items:center;border-radius:10px;background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;font-weight:800;font-size:.82rem}
+.nztt-t{flex:1;font-weight:700;font-size:.97rem}
+.nztt-ib{width:40px;height:40px;flex:none;display:grid;place-items:center;border:1px solid var(--line,#e1ebe8);border-radius:12px;background:#f6fbfa;color:var(--muted,#5f7a74);font-family:inherit;font-size:1rem;line-height:1;cursor:pointer}
+.nztt-ib:active{transform:scale(.96)}
+.nztt-ib:disabled{opacity:.3;cursor:default}
+.nztt-ib.x{color:#b91c1c}
+.nztt-empty{border:1.5px dashed var(--line,#e1ebe8);border-radius:14px;padding:16px 14px;text-align:center;color:var(--muted,#5f7a74);margin:0 0 16px;font-size:.95rem}
+.nztt-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0}
+.nztt-actions .button{flex:1 1 140px;text-align:center}
+.nztt-status{flex:1 1 100%;margin:2px 0 0;font-size:.88rem;color:var(--muted,#5f7a74);min-height:1.3em}
+.nztt-status.ok{color:#15803d}
+.nztt-status.err{color:var(--danger,#dc2626)}
+.nztt-tip{margin:16px 0 0;font-size:.85rem;color:var(--muted,#5f7a74)}
+
+/* ===== الوضع الداكن ===== */
+html.nz-dark .nztt-home{background:var(--card);border-color:var(--line)}
+html.nz-dark .nztt-when{background:#0f3b37;color:#5eead4}
+html.nz-dark .nztt-item{background:#0f3b37;color:#5eead4;border-color:#1f5a54}
+html.nz-dark .nztt-days button,html.nz-dark .nztt-chips button,html.nz-dark .nztt-p{background:#10201f;color:var(--ink);border-color:var(--line)}
+html.nz-dark .nztt-days button.on,html.nz-dark .nztt-chips button.on{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border-color:transparent}
+html.nz-dark .nztt-chips button.on{color:#fff}
+html.nz-dark .nztt-chips button .tick{color:#5eead4}
+html.nz-dark .nztt-ib{background:#16302d;color:var(--muted);border-color:var(--line)}
+html.nz-dark .nztt-ib.x{color:#fca5a5}
+html.nz-dark .nztt-empty{border-color:var(--line)}
+
+/* الآلة الحاسبة مش ليها لازمة في صفحة الجدول وبتغطي أزرار المواد */
+.nztt-page .nz-calc-btn{display:none}
+
+@media(min-width:900px){.nztt-chips{grid-template-columns:repeat(4,1fr)}}
+
+@media(max-width:420px){
+  .nztt-home{padding:16px}
+  .nztt-chips{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+}
+
+/* كارت «جدولي» في اختصارات الرئيسية: لون مختلف عشان يبان بين الباقي */
+.quick a.nztt-quick .qi{background:linear-gradient(135deg,#7c3aed,#a78bfa)}
+
+/* شريط «بكرة عندك» فوق صفحة الجدول: أنحف من كارت الرئيسية عشان نسيب مساحة للفورم */
+.nztt-strip{padding:12px 14px;margin:0 0 16px}
+.nztt-strip .nztt-head{margin:0 0 8px}
+.nztt-strip .nztt-head h2{font-size:1rem}
+.nztt-strip .nztt-when{font-size:.78rem;padding:2px 10px}
+.nztt-strip .nztt-list{gap:6px}
+.nztt-strip .nztt-item{padding:3px 10px;font-size:.86rem}
+.nztt-strip .nztt-item b{width:18px;height:18px;font-size:.66rem}
+.nztt-strip .nztt-note{font-size:.88rem}
+
+.nztt-hint{margin:-2px 0 12px;font-size:.86rem;color:var(--muted,#5f7a74);line-height:1.5}
+
+</style>
+</head>
+<body class="nztt-page">
+  <header class="site-header">
+    <a class="brand" href="index.html">nwzaker-exam <span>- جدولي</span></a>
+    <nav class="form-actions">
+      <a class="button button-small button-outline" href="index.html">الامتحانات</a>
+      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
+      <a class="button button-small button-outline" href="games.html">ألعاب</a>
+      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
+      <a class="button button-small button-outline" href="profile.html">حسابي</a>
+    </nav>
+  </header>
+  <main class="page-shell">
+    <div class="page-title"><span class="qi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4.5" width="18" height="16" rx="3"/><path d="M8 3v3M16 3v3M3 9.5h18"/><path d="M8 13h.01M12 13h.01M16 13h.01M8 17h.01M12 17h.01"/></svg></span><div><h1>جدولي</h1><p>سجّل جدول مدرستك مرة واحدة، وأنا أقولك كل يوم بكرة عندك إيه</p></div></div>
+    <p id="msg" class="notice" role="status">جاري التحميل...</p>
+    <div id="app" class="hidden">
+      <div id="tmr" class="nztt-home nztt-strip"></div>
+      <div id="days" class="nztt-days" role="tablist" aria-label="أيام الأسبوع"></div>
+      <div class="card">
+        <h2 class="nztt-sec" id="secTitle"></h2>
+        <p class="nztt-hint">دوس على المواد بالترتيب اللي عندك في المدرسة — كل دوسة بتضيف حصة، ودوسة تانية بتشيلها.</p>
+        <div id="chips" class="nztt-chips"></div>
+        <div id="periodsBox"></div>
+        <div class="nztt-actions">
+          <button type="button" class="button" id="saveBtn">حفظ</button>
+          <button type="button" class="button button-outline" id="clearBtn">مسح اليوم</button>
+          <p class="nztt-status" id="status" role="status"></p>
+        </div>
+      </div>
+      <p class="nztt-tip">🔒 جدولك على حسابك لوحده — مفيش طالب تاني يقدر يشوفه.</p>
+    </div>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+  <script src="extras.js"></script>
+  <script>
+/* جدولي: منطق مشترك بين كارت «بكرة عندك» في الرئيسية وصفحة timetable.html.
+   كل حاجة هنا متغلفة بـ try/catch: لو الجدول مش موجود أو الشبكة وقعت، الصفحة تكمل عادي.
+   بيتحمل بعد supabase.js و helpers.js. */
+(function () {
+  "use strict";
+
+  var TABLE = "student_timetable";
+  var DAYS = ["الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"];
+  var SUBJECTS = ["لغة عربية", "رياضيات", "علوم", "دراسات اجتماعية", "لغة إنجليزية", "تربية دينية", "كمبيوتر", "لغة ثانية"];
+  var MAX_PERIODS = 12;
+  var MISSING_TABLE = /42P01|PGRST205|does not exist|schema cache|could not find the table/i;
+
+  function esc(s) {
+    if (window.esc) return window.esc(s);
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // ===== التواريخ بتوقيت القاهرة =====
+  // NZTT_NOW اختياري وبستخدمه الاختبار بس عشان نثبت اليوم.
+  function nowDate() { return window.NZTT_NOW ? new Date(window.NZTT_NOW) : new Date(); }
+
+  function cairoYmd(d) {
+    var date = d || nowDate();
+    try { return date.toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }); }
+    catch (e) { return date.toISOString().slice(0, 10); }
+  }
+  function ymdParts(ymd) { var p = String(ymd).split("-"); return [+p[0], +p[1] - 1, +p[2]]; }
+  function weekdayOf(ymd) {
+    var p = ymdParts(ymd);
+    return new Date(Date.UTC(p[0], p[1], p[2])).getUTCDay(); // 0 = الأحد ... 6 = السبت
+  }
+  function addDays(ymd, n) {
+    var p = ymdParts(ymd), d = new Date(Date.UTC(p[0], p[1], p[2]));
+    d.setUTCDate(d.getUTCDate() + n);
+    return d.toISOString().slice(0, 10);
+  }
+  function todayYmd() { return cairoYmd(nowDate()); }
+  function tomorrowYmd() { return addDays(todayYmd(), 1); }
+  function dayLabel(ymd) {
+    try {
+      var p = ymdParts(ymd);
+      return new Date(Date.UTC(p[0], p[1], p[2], 12)).toLocaleDateString("ar-EG", { timeZone: "UTC", day: "numeric", month: "long" });
+    } catch (e) { return ""; }
+  }
+
+  // ===== Supabase =====
+  async function currentUser() {
+    try {
+      var sb = window.supabaseClient;
+      if (!sb || !sb.auth) return null;
+      var s = await sb.auth.getSession();
+      return (s && s.data && s.data.session && s.data.session.user) || null;
+    } catch (e) { console.warn("nztt: الجلسة مش متاحة", e); return null; }
+  }
+
+  // بيرجع { ok:true, days:{0:[...], ...} } أو { ok:false, reason:"auth"|"missing"|"error" }
+  async function loadAll() {
+    try {
+      var sb = window.supabaseClient, user = await currentUser();
+      if (!sb || !user) return { ok: false, reason: "auth" };
+      var r = await sb.from(TABLE).select("weekday, periods").eq("user_id", user.id);
+      if (r && r.error) {
+        var text = String(r.error.message || "") + " " + String(r.error.code || "");
+        return { ok: false, reason: MISSING_TABLE.test(text) ? "missing" : "error", message: r.error.message || "" };
+      }
+      var days = {};
+      (r && r.data ? r.data : []).forEach(function (row) {
+        var w = Number(row.weekday);
+        if (w >= 0 && w <= 6) days[w] = Array.isArray(row.periods) ? row.periods.filter(Boolean) : [];
+      });
+      return { ok: true, days: days, uid: user.id };
+    } catch (e) {
+      return { ok: false, reason: "error", message: (e && e.message) || "" };
+    }
+  }
+
+  async function saveDay(weekday, periods) {
+    try {
+      var sb = window.supabaseClient, user = await currentUser();
+      if (!sb || !user) return { ok: false, reason: "auth" };
+      var w = Number(weekday);
+      if (!(w >= 0 && w <= 6)) return { ok: false, message: "يوم غير معروف" };
+      var list = (periods || []).filter(Boolean).slice(0, MAX_PERIODS);
+      var r;
+      if (!list.length) {
+        // يوم فاضي = مفيش صف أصلاً، أنضف من صف فاضي
+        r = await sb.from(TABLE).delete().eq("user_id", user.id).eq("weekday", w);
+      } else {
+        r = await sb.from(TABLE).upsert(
+          { user_id: user.id, weekday: w, periods: list, updated_at: new Date().toISOString() },
+          { onConflict: "user_id,weekday" }
+        );
+      }
+      if (r && r.error) return { ok: false, message: r.error.message || "" };
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, message: (e && e.message) || "" };
+    }
+  }
+
+  // ===== كارت «بكرة عندك» =====
+  function cardHtml(list, when, ymd) {
+    var body;
+    if (list.length) {
+      body = '<ul class="nztt-list">' + list.map(function (s, i) {
+        return '<li class="nztt-item"><b>' + (i + 1) + "</b>" + esc(s) + "</li>";
+      }).join("") + "</ul>";
+    } else if (when === 5) {
+      body = '<p class="nztt-note">بكرة الجمعة — إجازة 🎉 استريح، ومفيش حصص.</p>';
+    } else if (when === 6) {
+      body = '<p class="nztt-note">لسه مفيش حصص متسجلة لبكرة السبت. لو عندك مدرسة، ضيف جدولك.</p>';
+    } else {
+      body = '<p class="nztt-note">لسه مفيش حصص متسجلة لبكرة. ضيف جدولك مرة واحدة، وبعدها هقولك كل يوم بكرة عندك إيه.</p>';
+    }
+    return '<div class="nztt-head"><h2>بكرة عندك</h2><span class="nztt-when">' +
+      esc(DAYS[when]) + (dayLabel(ymd) ? " · " + esc(dayLabel(ymd)) : "") + "</span></div>" + body +
+      '<div class="nztt-go"><a class="button button-small" href="timetable.html">' +
+      (list.length ? "عدّل جدولي" : "افتح جدولي") + "</a></div>";
+  }
+
+  async function renderHome() {
+    try {
+      var host = document.getElementById("examList");
+      if (!host || document.querySelector(".nztt-home")) return; // مش الرئيسية
+      var user = await currentUser();
+      if (!user) return;
+      var data = await loadAll();
+      if (!data.ok) {
+        if (data.reason === "missing") console.warn("nztt: جدول student_timetable لسه مش متعمل — شغّل timetable.sql");
+        return; // أي مشكلة: منعرضش كارت مكسور، الرئيسية تكمل زي ما هي
+      }
+      var ymd = tomorrowYmd(), when = weekdayOf(ymd);
+      var list = data.days[when] || [];
+      var card = document.createElement("section");
+      card.className = "nztt-home";
+      card.setAttribute("aria-label", "بكرة عندك");
+      card.innerHTML = cardHtml(list, when, ymd);
+      // الكارت بيتحط بعد الهيرو على طول، قبل اختصارات «الامتحانات/مذاكرة/ألعاب»
+      var quick = document.querySelector(".page-shell > .quick");
+      var section = host.closest ? host.closest("section") : null;
+      var anchor = quick || section || host.parentNode;
+      anchor.parentNode.insertBefore(card, anchor);
+    } catch (e) {
+      console.warn("nztt: كارت الرئيسية فشل", e);
+    }
+  }
+
+  window.nzTT = {
+    TABLE: TABLE,
+    DAYS: DAYS,
+    SUBJECTS: SUBJECTS,
+    MAX_PERIODS: MAX_PERIODS,
+    esc: esc,
+    todayYmd: todayYmd,
+    tomorrowYmd: tomorrowYmd,
+    weekdayOf: weekdayOf,
+    dayLabel: dayLabel,
+    currentUser: currentUser,
+    loadAll: loadAll,
+    saveDay: saveDay,
+    cardHtml: cardHtml,
+    renderHome: renderHome
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", renderHome);
+  else renderHome();
+})();
+
+</script>
+  <script>
+(async () => {
+  const T = window.nzTT, $ = (id) => document.getElementById(id), msg = $("msg");
+  let days = {}, sel = 0, pending = {}, saveTimer = null, busy = false;
+
+  const user = await T.currentUser();
+  if (!user) { msg.innerHTML = 'لازم تسجل دخولك الأول بالاسم والصف. <a href="login.html">دخول الطالب</a>'; return; }
+  const data = await T.loadAll();
+  if (!data.ok) {
+    if (data.reason === "missing") {
+      msg.innerHTML = 'جدول «جدولي» لسه محتاج يتعمل مرة واحدة في Supabase: شغّل ملف <b>timetable.sql</b> من SQL Editor وبعدها الصفحة دي تشتغل عادي.';
+    } else {
+      msg.textContent = "تعذر تحميل جدولك: " + (data.message || "جرّب تحدّث الصفحة");
+    }
+    msg.className = "notice error";
+    return;
+  }
+  days = data.days;
+  const tIdx = T.weekdayOf(T.todayYmd());
+  sel = tIdx === 5 ? T.weekdayOf(T.tomorrowYmd()) : tIdx;
+  msg.textContent = ""; msg.className = "notice";
+  $("app").classList.remove("hidden");
+
+  function setStatus(text, kind) {
+    const el = $("status");
+    el.textContent = text;
+    el.className = "nztt-status" + (kind ? " " + kind : "");
+  }
+
+  function renderDays() {
+    const t = T.weekdayOf(T.todayYmd()), m = T.weekdayOf(T.tomorrowYmd());
+    $("days").innerHTML = T.DAYS.map((name, i) => {
+      const tag = i === t ? "النهاردة" : i === m ? "بكرة" : "";
+      const has = (days[i] || []).length;
+      return '<button type="button" role="tab" aria-selected="' + (i === sel) + '" data-d="' + i + '"' +
+        (i === sel ? ' class="on"' : "") + ">" + name +
+        (has ? '<span class="dot"></span>' : "") +
+        (tag ? '<span class="d">' + tag + "</span>" : "") + "</button>";
+    }).join("");
+  }
+
+  function renderChips() {
+    const mine = days[sel] || [];
+    $("chips").innerHTML = T.SUBJECTS.map((s) => {
+      const on = mine.indexOf(s) > -1;
+      return '<button type="button" data-s="' + T.esc(s) + '" aria-pressed="' + on + '"' + (on ? ' class="on"' : "") + ">" +
+        "<span>" + T.esc(s) + '</span><span class="tick">✓</span></button>';
+    }).join("");
+  }
+
+  function renderList() {
+    const mine = days[sel] || [];
+    const n = mine.length;
+    const count = !n ? "" : n === 1 ? "حصة واحدة" : n === 2 ? "حصتان" : n <= 10 ? n + " حصص" : n + " حصة";
+    $("secTitle").innerHTML = "حِصص " + T.DAYS[sel] + (n ? " <small>" + count + "</small>" : "");
+    if (!mine.length) {
+      $("periodsBox").innerHTML = '<p class="nztt-empty">لسه مضفتش حصص لليوم ده. اضغط على المواد فوق، وبالترتيب اللي تختارهم هما الحصص.</p>';
+      return;
+    }
+    $("periodsBox").innerHTML = '<ol class="nztt-list2">' + mine.map((s, i) =>
+      '<li class="nztt-p"><span class="nztt-n">' + (i + 1) + '</span><span class="nztt-t">' + T.esc(s) + "</span>" +
+      '<button type="button" class="nztt-ib" data-act="up" data-i="' + i + '" aria-label="قدّم"' + (i === 0 ? " disabled" : "") + ">↑</button>" +
+      '<button type="button" class="nztt-ib" data-act="down" data-i="' + i + '" aria-label="أخّر"' + (i === mine.length - 1 ? " disabled" : "") + ">↓</button>" +
+      '<button type="button" class="nztt-ib x" data-act="del" data-i="' + i + '" aria-label="شيل">×</button></li>'
+    ).join("") + "</ol>";
+  }
+
+  function renderTmr() {
+    const ymd = T.tomorrowYmd(), w = T.weekdayOf(ymd);
+    const box = $("tmr");
+    box.innerHTML = T.cardHtml(days[w] || [], w, ymd);
+    const go = box.querySelector(".nztt-go");
+    if (go) go.remove(); // إحنا في الصفحة نفسها
+  }
+
+  function renderAll() { renderDays(); renderChips(); renderList(); renderTmr(); }
+
+  function markDirty(w) {
+    pending[w] = true;
+    setStatus("بيتحفظ…");
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(flush, 900);
+  }
+
+  async function flush() {
+    if (busy) { saveTimer = setTimeout(flush, 400); return; }
+    const list = Object.keys(pending);
+    if (!list.length) return;
+    busy = true;
+    for (const k of list) {
+      const w = Number(k);
+      const r = await T.saveDay(w, days[w] || []);
+      if (!r.ok) {
+        busy = false;
+        setStatus(r.reason === "auth" ? "لازم تسجل دخول تاني عشان نحفظ." : ("مقدرتش أحفظ: " + (r.message || "جرّب تاني")), "err");
+        return;
+      }
+      delete pending[k];
+    }
+    busy = false;
+    setStatus("اتحفظ ✓", "ok");
+  }
+
+  $("days").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-d]");
+    if (!b) return;
+    const next = Number(b.dataset.d);
+    if (next === sel) return;
+    if (Object.keys(pending).length) flush();
+    sel = next; renderAll();
+    setStatus(Object.keys(pending).length ? "بيتحفظ…" : "");
+  });
+
+  $("chips").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-s]");
+    if (!b) return;
+    const s = b.dataset.s, mine = days[sel] || (days[sel] = []);
+    const i = mine.indexOf(s);
+    if (i > -1) mine.splice(i, 1);
+    else if (mine.length < T.MAX_PERIODS) mine.push(s);
+    else { setStatus("الحد " + T.MAX_PERIODS + " حصة في اليوم.", "err"); return; }
+    renderAll(); markDirty(sel);
+  });
+
+  $("periodsBox").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    const mine = days[sel] || (days[sel] = []), i = Number(b.dataset.i), act = b.dataset.act;
+    if (act === "del") mine.splice(i, 1);
+    if (act === "up" && i > 0) { const t = mine[i - 1]; mine[i - 1] = mine[i]; mine[i] = t; }
+    if (act === "down" && i < mine.length - 1) { const t = mine[i + 1]; mine[i + 1] = mine[i]; mine[i] = t; }
+    renderAll(); markDirty(sel);
+  });
+
+  $("saveBtn").addEventListener("click", () => {
+    if (!Object.keys(pending).length) { setStatus("كله محفوظ ✓", "ok"); return; }
+    clearTimeout(saveTimer); flush();
+  });
+
+  $("clearBtn").addEventListener("click", () => {
+    days[sel] = [];
+    renderAll(); markDirty(sel);
+  });
+
+  window.addEventListener("beforeunload", (e) => {
+    if (Object.keys(pending).length) { e.preventDefault(); e.returnValue = ""; }
+  });
+
+  renderAll();
+})();
+  </script>
+</body>
+</html>

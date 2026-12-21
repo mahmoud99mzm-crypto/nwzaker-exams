@@ -142,10 +142,7 @@
   var label = document.createElement("span");
   label.id = "dh-label";
   label.textContent = "اسأل دحيح عن منهجك";
-  label.addEventListener("click", function () {
-    if (suppressClick) return;
-    btn.click();
-  });
+  // الدوسة على الاسم أو على أي حتة في الزر تفتح الشات (المعالج تحت على wrap)
 
   wrap.appendChild(btn);
   wrap.appendChild(label);
@@ -256,18 +253,21 @@
     try {
       wrap.setPointerCapture(e.pointerId);
     } catch (err) {}
+    suppressClick = false;
     cancelHold();
-    holdTimer = setTimeout(function () {
-      holdTimer = null;
-      if (drag && !drag.moved) {
-        drag = null;
-        suppressClick = true;
-        resetPos();
-        setTimeout(function () {
-          suppressClick = false;
-        }, 400);
-      }
-    }, 700);
+    if (e.pointerType !== "mouse") {
+      holdTimer = setTimeout(function () {
+        holdTimer = null;
+        if (drag && !drag.moved) {
+          drag = null;
+          suppressClick = true;
+          resetPos();
+          setTimeout(function () {
+            suppressClick = false;
+          }, 300);
+        }
+      }, 700);
+    }
   });
 
   wrap.addEventListener(
@@ -306,7 +306,7 @@
       placePanel();
       setTimeout(function () {
         suppressClick = false;
-      }, 350);
+      }, 250);
     }
   }
 
@@ -392,6 +392,29 @@
     busy = true;
     sendEl.disabled = true;
     var t = typing();
+    var botEl = null;
+    var acc = "";
+
+    function startBubble() {
+      if (botEl) return;
+      t.remove();
+      botEl = bubble("", "bot");
+    }
+    function push(chunk) {
+      if (!chunk) return;
+      acc += chunk;
+      startBubble();
+      botEl.textContent = acc;
+      scrollDown();
+    }
+    function fail(msg) {
+      if (botEl) {
+        if (!acc) { botEl.textContent = msg; botEl.classList.add("dh-err"); }
+        return;
+      }
+      t.remove();
+      bubble(msg, "bot", true);
+    }
 
     fetch(API, {
       method: "POST",
@@ -399,34 +422,63 @@
       body: JSON.stringify({
         message: q,
         history: history.slice(-8),
-        page: location.pathname
+        page: location.pathname,
+        stream: true
       })
     })
       .then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (d) {
-          return { ok: r.ok, data: d };
-        });
-      })
-      .then(function (res) {
-        t.remove();
-        if (res.ok && res.data && res.data.answer) {
-          bubble(res.data.answer, "bot");
-          history.push({ role: "user", text: q });
-          history.push({ role: "model", text: res.data.answer });
-          history = history.slice(-8);
-        } else {
-          bubble(
-            (res.data && res.data.error) || "مش قادر أوصل للمساعد دلوقتي. جرّب تاني.",
-            "bot",
-            true
-          );
+        var ct = (r.headers.get("content-type") || "").toLowerCase();
+        if (ct.indexOf("text/event-stream") === -1) {
+          return r.json().catch(function () { return {}; }).then(function (d) {
+            if (r.ok && d && d.answer) push(d.answer);
+            else fail((d && d.error) || "مش قادر أوصل للمساعد دلوقتي. جرّب تاني.");
+          });
         }
+        if (!r.body || !r.body.getReader) {
+          return r.text().then(function (txt) {
+            txt.split("\n").forEach(function (line) {
+              if (line.indexOf("data:") !== 0) return;
+              var o;
+              try { o = JSON.parse(line.slice(5).trim()); } catch (e) { return; }
+              if (o.delta) push(o.delta);
+              else if (o.error) fail(o.error);
+            });
+          });
+        }
+        var reader = r.body.getReader();
+        var dec = new TextDecoder();
+        var buf = "";
+        function pump() {
+          return reader.read().then(function (res) {
+            if (res.done) return;
+            buf += dec.decode(res.value, { stream: true });
+            var i;
+            while ((i = buf.indexOf("\n")) > -1) {
+              var line = buf.slice(0, i).trim();
+              buf = buf.slice(i + 1);
+              if (line.indexOf("data:") !== 0) continue;
+              var raw = line.slice(5).trim();
+              if (!raw) continue;
+              var o;
+              try { o = JSON.parse(raw); } catch (e) { continue; }
+              if (o.delta) push(o.delta);
+              else if (o.error) fail(o.error);
+            }
+            return pump();
+          });
+        }
+        return pump();
       })
       .catch(function () {
-        t.remove();
-        bubble("النت واقع عندك؟ جرّب تبعت تاني بعد لحظة.", "bot", true);
+        fail("النت واقع عندك؟ جرّب تبعت تاني بعد لحظة.");
       })
       .then(function () {
+        t.remove();
+        if (acc) {
+          history.push({ role: "user", text: q });
+          history.push({ role: "model", text: acc });
+          history = history.slice(-8);
+        }
         busy = false;
         sendEl.disabled = false;
         inputEl.focus();
@@ -444,7 +496,25 @@
       bubble("أهلاً، أنا دحيح. اسألني في أي حاجة في المنهج، أو اكتبلي المسألة وأنا أحلها معاك خطوة بخطوة.", "bot");
       addChips();
     }
+    setTimeout(ensureVisible, 60);
+    setTimeout(ensureVisible, 260);
     setTimeout(function () { inputEl.focus(); }, 120);
+  }
+
+  function ensureVisible() {
+    if (!panel.classList.contains("dh-open")) return;
+    var r = panel.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (!r.width || !r.height) return;
+    var left = r.left, top = r.top;
+    if (left < MARGIN || left + r.width > vw) left = Math.max(MARGIN, Math.min(left, vw - r.width - MARGIN));
+    if (top < MARGIN || top + r.height > vh) top = Math.max(MARGIN, Math.min(top, vh - r.height - MARGIN));
+    if (left !== r.left || top !== r.top) {
+      panel.style.left = left + "px";
+      panel.style.top = top + "px";
+      panel.style.right = "auto";
+      panel.style.bottom = "auto";
+    }
   }
 
   function closePanel() {
@@ -453,8 +523,16 @@
     btn.focus();
   }
 
-  btn.addEventListener("click", function () {
+  btn.addEventListener("click", function (e) {
     if (suppressClick) return;
+    e.stopPropagation();
+    if (panel.classList.contains("dh-open")) closePanel();
+    else openPanel();
+  });
+
+  wrap.addEventListener("click", function (e) {
+    if (suppressClick) return;
+    if (e.target && e.target.closest && e.target.closest("#dh-panel")) return;
     if (panel.classList.contains("dh-open")) closePanel();
     else openPanel();
   });

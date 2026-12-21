@@ -9,6 +9,77 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<style>
+/* ===== ستايل الألعاب الجديدة: نفس متغيرات الموقع، فبيشتغل في الفاتح والداكن ===== */
+#stage{scroll-margin-top:78px}
+.practice-note{margin:-2px 0 14px;font-size:.85rem;line-height:1.7;color:var(--muted);text-align:center}
+.tf-claim small{display:block;font-size:.72rem;font-weight:700;color:var(--muted);margin-bottom:2px}
+.tf-claim b{font-size:1.2rem}
+.mx-ans{background:#f0f7f5;border:1px dashed #cfe6e0;border-radius:16px;padding:10px}
+html.nz-dark .mx-ans{background:#0f2321;border-color:#24413d}
+.tf-card{background:#f0fdfa;border-right:6px solid #14b8a6;border-radius:16px;padding:14px 16px;margin-bottom:12px;font-weight:700;line-height:1.7;transition:background .15s,border-color .15s}
+.tf-card>div{font-size:1.12rem}
+.tf-claim{display:block;margin-top:10px;padding:10px 12px;border-radius:12px;background:#fff;border:1px dashed #b9e3dc;color:#0f766e;font-size:1.2rem;text-align:center}
+.tf-card.ok{background:#dcfce7;border-right-color:#22c55e}
+.tf-card.bad{background:#fee2e2;border-right-color:#ef4444}
+.tf-btns{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tf-btns button{font:inherit;font-weight:800;font-size:1.1rem;padding:16px 8px;border-radius:16px;border:2px solid #d3efe9;background:#fff;color:var(--ink);cursor:pointer}
+.tf-btns button.yes{border-color:#86efac;color:#15803d}
+.tf-btns button.no{border-color:#fca5a5;color:#b91c1c}
+.tf-say{text-align:center;min-height:1.5em;font-weight:700;margin:8px 0}
+.tf-say.ok{color:#15803d}
+.tf-say.bad{color:var(--danger)}
+.mx{margin-bottom:12px}
+.mx h4{margin:0 0 6px;font-size:.9rem;color:var(--muted)}
+.mx-list{display:grid;gap:8px}
+.mx-list button{text-align:right;font:inherit;font-size:.95rem;font-weight:600;line-height:1.5;padding:11px 12px;border-radius:12px;border:2px solid #d3efe9;background:#fff;color:var(--ink);cursor:pointer}
+.mx-list button.sel{border-color:#14b8a6;background:#f0fdfa;box-shadow:0 0 0 3px rgba(20,184,166,.15)}
+.mx-list button.done{border-color:#22c55e;background:#dcfce7;color:#14532d;opacity:.85}
+.mx-list button.bad{border-color:#ef4444;background:#fee2e2;color:#7f1d1d;animation:nz-shake .3s}
+@keyframes nz-shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.mul-chips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px}
+.mul-chips button{min-width:42px;height:36px;padding:0 8px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:800;cursor:pointer}
+.mul-chips button.on{background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border-color:transparent;box-shadow:0 4px 12px rgba(15,118,110,.3)}
+.dots{display:flex;gap:5px;justify-content:center;margin-bottom:10px;min-height:7px}
+.dots i{flex:1 1 0;max-width:30px;height:7px;border-radius:999px;background:#e1ebe8}
+.dots i.ok{background:#22c55e}
+.dots i.no{background:#ef4444}
+.mul-q{direction:ltr;text-align:center;font-size:2.3rem;font-weight:800;letter-spacing:1px;background:#f0fdfa;border-radius:18px;padding:18px 10px;margin-bottom:12px;color:var(--ink)}
+.mul-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.mul-opts button{direction:ltr;font:inherit;font-size:1.4rem;font-weight:800;padding:16px 8px;border-radius:16px;border:2px solid #d3efe9;background:#fff;color:var(--ink);cursor:pointer}
+.mul-opts button.right{background:#bbf7d0;border-color:#22c55e;color:#14532d}
+.mul-opts button.wrong{background:#fecaca;border-color:#ef4444;color:#7f1d1d}
+.mul-mast{margin-top:16px;padding:12px;border-radius:16px;border:1px solid var(--line);background:var(--card)}
+.mul-mast h4{margin:0 0 8px;font-size:.92rem;color:var(--muted);font-weight:700}
+.mul-mast h4 b{color:var(--brand);font-size:1.05rem}
+.mastery{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.mt{border:1px solid var(--line);border-radius:12px;padding:6px 2px;text-align:center;background:#fff}
+.mt b{display:block;font-size:1rem;line-height:1.2;color:var(--ink)}
+.mt span{display:block;font-size:.62rem;line-height:1.4;color:#f59e0b;letter-spacing:-1px;white-space:nowrap}
+.mt.lv0 span{color:#cbb26b}
+.mt.lvx{opacity:.55}
+.mt.lvx span{color:var(--muted)}
+.stars{color:#f59e0b;font-size:1.2rem;letter-spacing:1px}
+.end-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+html.nz-dark .tf-card{background:#0f2a28}
+html.nz-dark .tf-claim{background:#10201f;border-color:#24413d;color:#5eead4}
+html.nz-dark .tf-card.ok{background:#14532d}
+html.nz-dark .tf-card.bad{background:#7f1d1d}
+html.nz-dark .tf-btns button{background:var(--card);border-color:var(--line);color:var(--ink)}
+html.nz-dark .tf-say.ok{color:#86efac}
+html.nz-dark .mx-list button{background:var(--card);border-color:var(--line)}
+html.nz-dark .mx-list button.sel{background:#0f3b37;border-color:#14b8a6}
+html.nz-dark .mx-list button.done{background:#14532d;color:#dcfce7}
+html.nz-dark .mx-list button.bad{background:#7f1d1d;color:#fecaca}
+html.nz-dark .dots i{background:#24413d}
+html.nz-dark .mul-q{background:#0f2a28}
+html.nz-dark .mul-opts button{background:var(--card);border-color:var(--line)}
+html.nz-dark .mul-opts button.right{background:#14532d;color:#dcfce7;border-color:#22c55e}
+html.nz-dark .mul-opts button.wrong{background:#7f1d1d;color:#fecaca;border-color:#ef4444}
+html.nz-dark .mt{background:#10201f}
+@media(min-width:620px){.mastery{grid-template-columns:repeat(12,1fr)}}
+@media(max-width:420px){.mul-q{font-size:2rem}.mul-opts button{font-size:1.25rem;padding:14px 6px}}
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -26,7 +97,8 @@
     <p id="msg" class="notice" role="status">جاري التحميل...</p>
     <div id="app" class="hidden">
       <div class="nz-bar2"><select id="examSel" aria-label="اختار الامتحان"></select></div>
-      <div class="game-pick"><button type="button" id="gSpeed"><h3>⚡ تحدي السرعة</h3><p>60 ثانية، جاوب أكبر عدد صح. الغلط بيخصم وقت. أحسن نتيجة: <b id="bestS">0</b></p></button><button type="button" id="gMem"><h3>🧩 لعبة الذاكرة</h3><p>طابق كل سؤال مع إجابته بأقل محاولات. أحسن نتيجة: <b id="bestM">-</b></p></button></div>
+      <div class="game-pick"><button type="button" id="gSpeed"><h3>⚡ تحدي السرعة</h3><p>60 ثانية، جاوب أكبر عدد صح. الغلط بيخصم وقت. أحسن نتيجة: <b id="bestS">0</b></p></button><button type="button" id="gMem"><h3>🧩 لعبة الذاكرة</h3><p>طابق كل سؤال مع إجابته بأقل محاولات. أحسن نتيجة: <b id="bestM">-</b></p></button><button type="button" id="gTF"><h3>✅ صح ولا غلط</h3><p>45 ثانية، اقرأ الجملة بسرعة وقول صح ولا غلط. الغلط بيخصم وقت. أحسن نتيجة: <b id="bestT">0</b></p></button><button type="button" id="gMatch"><h3>🔗 وصّل السؤال بإجابته</h3><p>اختار السؤال وبعده إجابته الصح. أحسن نتيجة: <b id="bestX">-</b></p></button><button type="button" id="gMul"><h3>✖️ جدول الضرب</h3><p>10 أسئلة من الجدول اللي تختاره، ونجوم على كل جدول اتقنته. أحسن نتيجة: <b id="bestU">-</b></p></button></div>
+      <p class="practice-note">كل الألعاب دي تدريب على أسئلة صفك — النتايج بتتحفظ على جهازك ومش بتتحسب في درجاتك.</p>
       <div id="stage"></div>
     </div>
   </main>
@@ -44,7 +116,14 @@
   msg.textContent = ""; $("app").classList.remove("hidden");
   $("examSel").innerHTML = '<option value="__all">كل امتحانات صفي</option>' + exams.map((e) => `<option value="${esc(e.id)}">${esc(e.title || "امتحان")}</option>`).join("");
   const bk = (g) => "best:" + user.id + ":" + g;
-  const refresh = () => { $("bestS").textContent = D.load(bk("s"), 0); const m = D.load(bk("m"), null); $("bestM").textContent = m == null ? "-" : m + " محاولة"; };
+  let mulTable = String(D.load("mul:table", "all"));
+  const refresh = () => {
+    $("bestS").textContent = D.load(bk("s"), 0);
+    const m = D.load(bk("m"), null); $("bestM").textContent = m == null ? "-" : m + " محاولة";
+    $("bestT").textContent = D.load(bk("t"), 0);
+    const x = D.load(bk("x"), null); $("bestX").textContent = x == null ? "-" : x + " محاولة";
+    const u = D.load(bk("u:" + mulTable), null); $("bestU").textContent = u == null ? "-" : u;
+  };
   refresh();
   let timer = null, raf = 0;
   const stop = () => { clearInterval(timer); timer = null; };
@@ -102,6 +181,239 @@
   }
   $("gSpeed").addEventListener("click", speed); $("gMem").addEventListener("click", memory);
   $("examSel").addEventListener("change", () => { stop(); stage.innerHTML = ""; $("gSpeed").classList.remove("on"); $("gMem").classList.remove("on"); });
+  /* ================= الألعاب الجديدة ================= */
+  // كلها بتستخدم نفس الأسئلة اللي الصفحة بتحملها (نفس D.questions ونفس فلتر الصف)
+  // ما عدا جدول الضرب: حساب من غير أي تحميل، وبيشتغل حتى لو مفيش أسئلة.
+  const GAMES = ["gSpeed", "gMem", "gTF", "gMatch", "gMul"];
+  const mark = (id) => GAMES.forEach((g) => { const b = $(g); if (b) b.classList.toggle("on", g === id); });
+  const cutT = (t, n) => { t = String(t); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+  // تنزيل الشاشة للعبة نفسها بدل ما المستخدم يدور عليها تحت الكروت
+  function scrollStage() {
+    try {
+      let rm = false;
+      try { rm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {}
+      setTimeout(() => { try { stage.scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "start" }); } catch (e) {} }, 30);
+    } catch (e) {}
+  }
+
+  // ---------- ١) صح ولا غلط ----------
+  async function tfGame() {
+    stop(); stage.innerHTML = "<p class='notice'>جاري التحضير...</p>"; mark("gTF");
+    let list;
+    try { list = await pool(); } catch (e) { stage.innerHTML = "<p class='notice error'>تعذر تحميل الأسئلة.</p>"; return; }
+    list = D.shuffle(list.filter((q) => q.question_text && D.answerText(q) && D.optionTexts(q).length >= 2));
+    if (!list.length) { stage.innerHTML = "<p class='notice'>مفيش أسئلة كفاية.</p>"; return; }
+    const TOTAL = 45;
+    let i = 0, score = 0, streak = 0, top = 0, right = 0, asked = 0, left = TOTAL, locked = false;
+    stage.innerHTML = '<div class="hud"><span class="nz-chip">⏱ <b id="tT">45</b></span><span class="nz-chip good">نقاط <b id="tS">0</b></span><span class="nz-chip warn">🔥 <b id="tK">0</b></span></div>'
+      + '<div class="timebar"><i id="tB"></i></div>'
+      + '<div class="tf-card" id="tC"><div id="tQ"></div><span class="tf-claim"><small>الإجابة المقترحة</small><b id="tA"></b></span></div>'
+      + '<div class="tf-btns"><button type="button" id="tYes" class="yes">✓ صح</button><button type="button" id="tNo" class="no">✗ غلط</button></div>'
+      + '<p class="notice tf-say" id="tF"></p>';
+    const upd = () => { $("tT").textContent = Math.max(0, Math.ceil(left)); $("tS").textContent = score; $("tK").textContent = streak; $("tB").style.width = Math.max(0, left / TOTAL * 100) + "%"; };
+    function next() {
+      if (i >= list.length) { list = D.shuffle(list); i = 0; }
+      const q = list[i++], real = D.answerText(q), wrongs = D.optionTexts(q).filter((o) => o !== real);
+      const isTrue = Math.random() < 0.5 || !wrongs.length;
+      $("tQ").textContent = q.question_text;
+      $("tA").textContent = isTrue ? real : wrongs[Math.floor(Math.random() * wrongs.length)];
+      $("tC").dataset.ok = isTrue ? "1" : "0";
+      $("tC").classList.remove("ok", "bad");
+      $("tF").textContent = ""; $("tF").className = "notice tf-say"; locked = false;
+    }
+    function answer(saidTrue) {
+      if (locked) return; locked = true; asked++;
+      const isTrue = $("tC").dataset.ok === "1", ok = saidTrue === isTrue;
+      if (ok) {
+        streak++; top = Math.max(top, streak); right++; score += 10 + Math.min(streak - 1, 4) * 2;
+        $("tC").classList.add("ok"); $("tF").className = "notice tf-say ok";
+        $("tF").textContent = streak > 1 ? "صح ✓ " + streak + " ورا بعض 🔥" : "صح ✓";
+      } else {
+        streak = 0; left -= 3;
+        $("tC").classList.add("bad"); $("tF").className = "notice tf-say bad";
+        $("tF").textContent = isTrue ? "لأ، الجملة دي صح ✗" : "لأ، الجملة دي غلط ✗";
+      }
+      upd();
+      setTimeout(() => { if (left > 0) next(); }, ok ? 420 : 950);
+    }
+    $("tYes").addEventListener("click", () => answer(true));
+    $("tNo").addEventListener("click", () => answer(false));
+    next(); upd(); scrollStage();
+    timer = setInterval(() => { left -= .25; upd(); if (left <= 0) { stop(); end(); } }, 250);
+    function end() {
+      const prev = D.load(bk("t"), 0), nb = score > prev; if (nb) D.save(bk("t"), score); refresh();
+      const acc = asked ? Math.round(right / asked * 100) : 0;
+      stage.innerHTML = '<div class="endcard"><div>انتهى الوقت</div><div class="big">' + score + '</div><p>' + right + ' صح من ' + asked + ' (' + acc + '%) · أطول سلسلة: ' + top + (nb ? " <b>رقم قياسي جديد! 🎉</b>" : "") + '</p><button class="button" id="again" type="button">العب تاني</button></div>';
+      $("again").addEventListener("click", tfGame);
+    }
+  }
+
+  // ---------- ٢) وصّل السؤال بإجابته ----------
+  async function matchGame() {
+    stop(); stage.innerHTML = "<p class='notice'>جاري التحضير...</p>"; mark("gMatch");
+    let list;
+    try { list = await pool(); } catch (e) { stage.innerHTML = "<p class='notice error'>تعذر تحميل الأسئلة.</p>"; return; }
+    // من غير تكرار: سؤال مكرر أو إجابة مكررة بتلخبط اللعبة
+    const seenQ = {}, seenA = {}, pick = [];
+    D.shuffle(list.filter((q) => q.question_text && D.answerText(q) && D.optionTexts(q).length >= 2)).forEach((q) => {
+      const kq = String(q.question_text).trim(), ka = String(D.answerText(q)).trim();
+      if (pick.length >= 4 || seenQ[kq] || seenA[ka]) return;
+      seenQ[kq] = 1; seenA[ka] = 1; pick.push(q);
+    });
+    if (pick.length < 3) { stage.innerHTML = "<p class='notice'>محتاج 3 أسئلة على الأقل في الامتحان.</p>"; return; }
+    const qs = D.shuffle(pick.map((q, n) => ({ n, t: cutT(q.question_text, 58) })));
+    const as = D.shuffle(pick.map((q, n) => ({ n, t: cutT(D.answerText(q), 38) })));
+    let selQ = null, done = 0, tries = 0, lock = false, t0 = Date.now();
+    stage.innerHTML = '<div class="hud"><span class="nz-chip">محاولات <b id="xT">0</b></span><span class="nz-chip good">اتوصل <b id="xF">0</b> / ' + pick.length + '</span><span class="nz-chip warn">⏱ <b id="xS">0</b></span></div>'
+      + '<div class="mx"><h4>١) اختار السؤال</h4><div class="mx-list" id="xQ"></div></div>'
+      + '<div class="mx mx-ans"><h4>٢) اختار إجابته</h4><div class="mx-list" id="xA"></div></div>'
+      + '<p class="notice tf-say" id="xM"></p>';
+    qs.forEach((o) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = o.t; b.dataset.n = o.n;
+      b.addEventListener("click", () => {
+        if (lock || b.classList.contains("done")) return;
+        [].forEach.call($("xQ").children, (x) => x.classList.remove("sel"));
+        b.classList.add("sel"); selQ = b; $("xM").textContent = ""; $("xM").className = "notice tf-say";
+      });
+      $("xQ").appendChild(b);
+    });
+    as.forEach((o) => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = o.t; b.dataset.n = o.n;
+      b.addEventListener("click", () => {
+        if (lock || b.classList.contains("done")) return;
+        if (!selQ) { $("xM").textContent = "اختار السؤال الأول من فوق."; $("xM").className = "notice tf-say bad"; return; }
+        tries++; $("xT").textContent = tries;
+        if (selQ.dataset.n === b.dataset.n) {
+          const q = selQ; q.classList.remove("sel"); q.classList.add("done"); b.classList.add("done");
+          selQ = null; done++; $("xF").textContent = done;
+          $("xM").textContent = "صح ✓"; $("xM").className = "notice tf-say ok";
+          if (done === pick.length) {
+            stop();
+            const prev = D.load(bk("x"), null), nb = prev == null || tries < prev;
+            if (nb) D.save(bk("x"), tries); refresh();
+            const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+            stage.insertAdjacentHTML("beforeend", '<div class="endcard" style="margin-top:14px"><div class="big">برافو! 🎉</div><p>وصلت الـ ' + pick.length + ' في ' + tries + ' محاولة و ' + secs + ' ثانية' + (nb ? " <b>رقم قياسي جديد!</b>" : "") + '</p><button class="button" id="again" type="button">العب تاني</button></div>');
+            $("again").addEventListener("click", matchGame);
+          }
+        } else {
+          lock = true;
+          const q = selQ; q.classList.add("bad"); b.classList.add("bad");
+          $("xM").textContent = "مش دي، جرب تاني"; $("xM").className = "notice tf-say bad";
+          setTimeout(() => { q.classList.remove("bad", "sel"); b.classList.remove("bad"); selQ = null; lock = false; }, 700);
+        }
+      });
+      $("xA").appendChild(b);
+    });
+    timer = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if ($("xS")) $("xS").textContent = s; }, 500);
+    scrollStage();
+  }
+
+  // ---------- ٣) جدول الضرب ----------
+  const TABLES = ["all", 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  const MUL_ROUND = 10, MUL_MAX = MUL_ROUND * 15;
+  const starsFor = (s) => (s >= MUL_MAX * 0.86 ? 3 : s >= MUL_MAX * 0.66 ? 2 : s >= MUL_MAX * 0.4 ? 1 : 0);
+  // دقة كل جدول على حدة (بتتحدث في أي وضع: جدول واحد أو الكل)
+  function starsFrom(c) {
+    if (!c || c.n < 3) return -1;
+    const p = c.ok / c.n;
+    return p >= 0.9 ? 3 : p >= 0.75 ? 2 : p >= 0.5 ? 1 : 0;
+  }
+  function accAdd(t, ok) {
+    const key = bk("mul:acc"), map = D.load(key, {}) || {};
+    const c = map[t] || { ok: 0, n: 0 };
+    c.n++; if (ok) c.ok++;
+    map[t] = c; D.save(key, map);
+  }
+
+  function mulOptions(a, b) {
+    const ans = a * b, out = [ans];
+    const cands = D.shuffle([ans + a, ans - a, ans + b, ans - b, (a + 1) * b, a * (b + 1), ans + 10, ans - 10, ans + 1, ans - 1, ans + 2, ans - 2]);
+    for (let k = 0; k < cands.length && out.length < 4; k++) { const v = cands[k]; if (v > 0 && out.indexOf(v) < 0) out.push(v); }
+    let g = 0;
+    while (out.length < 4 && g++ < 60) { const v = ans + Math.floor(Math.random() * 11) - 5; if (v > 0 && out.indexOf(v) < 0) out.push(v); }
+    return D.shuffle(out);
+  }
+
+  function mastery() {
+    const map = D.load(bk("mul:acc"), {}) || {};
+    let html = "", mastered = 0;
+    for (let t = 1; t <= 12; t++) {
+      const c = map[t], st = starsFrom(c);
+      if (st >= 2) mastered++;
+      const tip = "جدول " + t + (c && c.n ? ": " + c.ok + " صح من " + c.n : ": لسه مجربتوش");
+      html += '<div class="mt lv' + (st < 0 ? "x" : st) + '" title="' + tip + '"><b>' + t + '</b><span>' + (st < 0 ? "·" : "★".repeat(st) + "☆".repeat(3 - st)) + '</span></div>';
+    }
+    return { html, mastered };
+  }
+
+  function mulGame() {
+    stop(); mark("gMul");
+    const chosen = String(mulTable);
+    let n = 0, score = 0, streak = 0, correct = 0, locked = false, dots = "";
+    const m0 = mastery();
+    stage.innerHTML = '<div class="mul-chips" id="mChips">'
+      + TABLES.map((t) => '<button type="button" data-t="' + t + '"' + (String(t) === chosen ? ' class="on"' : "") + '>' + (t === "all" ? "الكل" : t) + '</button>').join("")
+      + '</div><div id="mPlay"></div>'
+      + '<div class="mul-mast"><h4>الجداول اللي اتقنتها: <b id="mM">' + m0.mastered + '</b> من 12</h4><div class="mastery" id="mG">' + m0.html + '</div></div>';
+    [].forEach.call($("mChips").children, (b) => {
+      b.addEventListener("click", () => { mulTable = String(b.dataset.t); D.save("mul:table", mulTable); mulGame(); });
+    });
+    $("mPlay").innerHTML = '<div class="hud"><span class="nz-chip">سؤال <b id="mN">1</b> / ' + MUL_ROUND + '</span><span class="nz-chip good">نقاط <b id="mS">0</b></span><span class="nz-chip warn">🔥 <b id="mK">0</b></span></div>'
+      + '<div class="dots" id="mD"></div><div class="mul-q" id="mQ"></div><div class="mul-opts" id="mO"></div><p class="notice tf-say" id="mF"></p>';
+    const pair = () => {
+      if (chosen === "all") return [2 + Math.floor(Math.random() * 11), 2 + Math.floor(Math.random() * 11)];
+      const a = Number(chosen) || 2, b = 1 + Math.floor(Math.random() * 12);
+      return Math.random() < 0.5 ? [a, b] : [b, a];
+    };
+    function ask() {
+      if (n >= MUL_ROUND) return finish();
+      n++;
+      const ab = pair(), a = ab[0], b = ab[1], ans = a * b, opts = mulOptions(a, b), t0 = Date.now();
+      $("mN").textContent = n; $("mQ").textContent = a + " × " + b + " = ?"; $("mO").innerHTML = ""; $("mF").textContent = ""; $("mF").className = "notice tf-say";
+      opts.forEach((v) => {
+        const btn = document.createElement("button"); btn.type = "button"; btn.textContent = v;
+        btn.addEventListener("click", () => {
+          if (locked) return; locked = true;
+          const dt = (Date.now() - t0) / 1000, ok = v === ans;
+          [].forEach.call($("mO").children, (x) => { if (Number(x.textContent) === ans) x.classList.add("right"); });
+          accAdd(chosen === "all" ? Math.max(a, b) : Number(chosen), ok);
+          if (ok) {
+            const bonus = Math.max(0, Math.round((2.5 - dt) / 2.5 * 5));
+            streak++; correct++; score += 10 + bonus; btn.classList.add("right");
+            $("mF").textContent = bonus >= 3 ? "سريع! +" + (10 + bonus) : "+" + (10 + bonus);
+            $("mF").className = "notice tf-say ok";
+          } else {
+            streak = 0; btn.classList.add("wrong");
+            $("mF").textContent = a + " × " + b + " = " + ans; $("mF").className = "notice tf-say bad";
+          }
+          dots += ok ? '<i class="ok"></i>' : '<i class="no"></i>'; $("mD").innerHTML = dots;
+          $("mS").textContent = score; $("mK").textContent = streak;
+          setTimeout(() => { locked = false; ask(); }, ok ? 430 : 1000);
+        });
+        $("mO").appendChild(btn);
+      });
+    }
+    function finish() {
+      const key = bk("u:" + chosen), prev = D.load(key, null), nb = prev == null || score > prev;
+      if (nb) D.save(key, score);
+      refresh();
+      const st = starsFor(score), m = mastery();
+      $("mM").textContent = m.mastered; $("mG").innerHTML = m.html;
+      $("mPlay").innerHTML = '<div class="endcard"><div>' + (chosen === "all" ? "كل الجداول" : "جدول " + chosen) + ' خلص</div><div class="big">' + score + '</div>'
+        + '<p>' + correct + ' صح من ' + MUL_ROUND + ' · <span class="stars">' + "★".repeat(st) + "☆".repeat(3 - st) + '</span>' + (nb ? " <b>رقم قياسي جديد! 🎉</b>" : "") + '</p>'
+        + '<div class="end-actions"><button class="button" id="again" type="button">العب تاني</button><button class="button button-outline" id="other" type="button">غيّر الجدول</button></div></div>';
+      $("again").addEventListener("click", mulGame);
+      $("other").addEventListener("click", () => { let rm = false; try { rm = matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (e) {} try { $("mChips").scrollIntoView({ behavior: rm ? "auto" : "smooth", block: "center" }); } catch (e) {} });
+    }
+    ask(); scrollStage();
+  }
+
+  $("gTF").addEventListener("click", tfGame);
+  $("gMatch").addEventListener("click", matchGame);
+  $("gMul").addEventListener("click", mulGame);
+  // آخر مستمع بيتحط عشان يضمن إن زرار واحد بس يبقى متعلّم
+  GAMES.forEach((id) => { const b = $(id); if (b) b.addEventListener("click", () => mark(id)); });
+  $("examSel").addEventListener("change", () => { GAMES.forEach((id) => { const b = $(id); if (b) b.classList.remove("on"); }); });
 })();
   </script>
 </body>

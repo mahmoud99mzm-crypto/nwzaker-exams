@@ -1,4 +1,4 @@
-/* nwzaker extras: آلة حاسبة + وضع داكن اختياري + تنقل سفلي + إحصائيات وتقسيم المواد + حلقة النتيجة + شريط تقدم + مؤقت أحمر + كونفيتي + دوال مشتركة للمذاكرة والألعاب.
+/* nwzaker extras: تفاعل أسلس (رد فعل فوري، انتقال ناعم بين الصفحات، هيكل عظمي وقت التحميل، سكرول ناعم) + آلة حاسبة + وضع داكن اختياري + تنقل سفلي + إحصائيات وتقسيم المواد + حلقة النتيجة + شريط تقدم + مؤقت أحمر + كونفيتي + دوال مشتركة للمذاكرة والألعاب.
    ملف إضافي بس، مبيغيّرش منطق الدخول ولا الصفوف ولا الامتحانات. */
 (function () {
   // ===== إعدادات (غيّرها هنا من غير SQL) =====
@@ -8,6 +8,231 @@
   // =========================================
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var isExamPage = /questions\.html|login\.html/.test(location.pathname);
+  // ===================== تفاعل أسلس (إضافات) =====================
+  // كل حاجة هنا زيادة على اللي فوق: مفيش أي تغيير في منطق الدخول ولا الصفوف ولا الامتحانات.
+  var RM = false;
+  try { RM = !!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); } catch (e) {}
+
+  var POLISH_CSS = [
+    // لمس فوري: مفيش تأخير 300ms ومفيش وميض أزرق على الموبايل
+    "html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}",
+    "@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}",
+    "body{-webkit-tap-highlight-color:transparent}",
+    "button,a,.button,.nz-bottom a,.nz-tabs button,.option-button,.quick a,.game-pick button,.mem,.nz-theme{touch-action:manipulation}",
+    // رد فعل فوري عند الدوس على أي زرار أو لينك
+    "button:not(:disabled):active,.button:active,.nz-bottom a:active,.nz-tabs button:active,.option-button:active,.quick a:active,.game-pick button:active,.mem:active,.nz-theme:active,.nz-calc-btn:active,.speed-opts button:active,.daily-opts button:active{transform:scale(.965)}",
+    "button:disabled{cursor:default}",
+    // إطار واضح لما تمشي بالكيبورد
+    ":focus-visible{outline:3px solid #14b8a6;outline-offset:2px}",
+    // ستارة الخروج عند التنقل بين الصفحات
+    ".nz-curtain{position:fixed;inset:0;z-index:2147483000;pointer-events:none;opacity:0;background:#f3f7f6;transition:opacity .16s ease}",
+    "html.nz-dark .nz-curtain{background:#0b1513}",
+    ".nz-curtain.nz-on{opacity:1}",
+    // هيكل عظمي بدل ما الصفحة تبقى فاضية وتنط
+    ".nz-skelbox{display:grid;gap:10px;margin:4px 0 16px;max-width:820px}",
+    ".nz-skel{height:58px;border-radius:16px;background-color:#e7f0ee;background-image:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.7) 50%,rgba(255,255,255,0) 100%);background-size:220% 100%;background-repeat:no-repeat;animation:nz-shine 1.25s ease-in-out infinite}",
+    ".nz-skel.nz-skel-t{height:22px;width:46%}",
+    ".nz-skel.nz-skel-s{height:40px;width:70%}",
+    "html.nz-dark .nz-skel{background-color:#16292c;background-image:linear-gradient(90deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.07) 50%,rgba(255,255,255,0) 100%)}",
+    "@keyframes nz-shine{0%{background-position:120% 0}100%{background-position:-20% 0}}",
+    // زرار تثبيت التطبيق
+    ".nz-install{position:fixed;z-index:9995;left:50%;transform:translateX(-50%);bottom:18px;display:flex;align-items:center;gap:8px;border:0;border-radius:999px;padding:11px 20px;font:700 14px Cairo,Tahoma,Arial,sans-serif;color:#fff;background:linear-gradient(135deg,#0f766e,#14b8a6);box-shadow:0 10px 26px rgba(15,118,110,.42);cursor:pointer;animation:nz-pop .3s ease both}",
+    ".nz-install:active{transform:translateX(-50%) scale(.96)}",
+    "@media(max-width:700px){body.nz-hasbottom .nz-install{bottom:74px}}",
+    "@keyframes nz-pop{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}",
+    // ظل الهيدر يبان لما تنزل بالصفحة
+    ".site-header{transition:box-shadow .2s ease}",
+    ".site-header.nz-scrolled{box-shadow:0 8px 24px rgba(0,0,0,.3)}",
+    // مساحة محفوظة عشان المحتوى ما ينطش وهو بيحمّل
+    "main.page-shell{min-height:58vh}"
+  ].join("");
+
+  // الستارة بتتحط بس لو الملف اشتغل قبل أول رسمة للصفحة (مش deferred)، عشان مايبقاش فيه وميض
+  var FRESH = document.readyState === "loading";
+  var VEIL_CSS = "body::before{content:\"\";position:fixed;inset:0;z-index:2147483000;pointer-events:none;background:#f3f7f6;animation:nz-veil .26s ease forwards}"
+    + "html.nz-dark body::before{background:#0b1513}"
+    + "@keyframes nz-veil{from{opacity:1}to{opacity:0;visibility:hidden}}"
+    + "@media (prefers-reduced-motion: reduce){body::before{content:none}}";
+
+  function nzStyle(css) {
+    var s = document.createElement("style"); s.id = "nz-polish"; s.textContent = css;
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  // ---- ستارة الانتقال بين الصفحات ----
+  var leaving = false, curtainEl = null;
+  function curtain() {
+    if (curtainEl && document.body && document.body.contains(curtainEl)) return curtainEl;
+    curtainEl = document.createElement("div"); curtainEl.className = "nz-curtain"; curtainEl.setAttribute("aria-hidden", "true");
+    (document.body || document.documentElement).appendChild(curtainEl); return curtainEl;
+  }
+  function fadeOutTo(href) {
+    leaving = true;
+    var c = curtain();
+    requestAnimationFrame(function () {
+      c.classList.add("nz-on");
+      setTimeout(function () { location.href = href; }, 170);
+    });
+    setTimeout(function () { location.href = href; }, 700); // أمان لو الأنيميشن ما اشتغلش
+  }
+  function internalHref(a) {
+    var href = a.getAttribute("href"); if (!href) return null;
+    if (href.charAt(0) === "#") return null;
+    if (/^(mailto:|tel:|javascript:|blob:|data:)/i.test(href)) return null;
+    if (a.target && a.target !== "_self") return null;
+    if (a.hasAttribute("download")) return null;
+    var u; try { u = new URL(a.href, location.href); } catch (e) { return null; }
+    if (u.origin !== location.origin) return null;
+    var p = u.pathname;
+    if (!/\.html?$/i.test(p) && p.charAt(p.length - 1) !== "/") return null;
+    if (u.pathname === location.pathname && u.search === location.search) return null;
+    return u.href;
+  }
+  function bindFade() {
+    document.addEventListener("click", function (e) {
+      if (leaving || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      var t = e.target, a = (t && t.closest) ? t.closest("a[href]") : null;
+      if (!a) return;
+      var to = internalHref(a); if (!to) return;
+      if (RM) return;                       // احترام تقليل الحركة: نروح على طول
+      e.preventDefault();
+      fadeOutTo(to);
+    });
+    window.addEventListener("pageshow", function (ev) {
+      if (!ev.persisted) return;
+      leaving = false;
+      if (curtainEl && curtainEl.parentNode) { curtainEl.parentNode.removeChild(curtainEl); curtainEl = null; }
+    });
+  }
+
+  // ---- هيكل عظمي مكان "جاري التحميل..." ----
+  var LOADING = /جاري\s+(ال)?تحميل/;
+  function skeletonFor(n) {
+    if (!n || !n.parentNode || n.getAttribute("data-nz-skel")) return;
+    if (!LOADING.test((n.textContent || "").trim())) return;
+    n.setAttribute("data-nz-skel", "1");
+    var box = document.createElement("div"); box.className = "nz-skelbox"; box.setAttribute("aria-hidden", "true");
+    box.innerHTML = '<div class="nz-skel nz-skel-t"></div><div class="nz-skel"></div><div class="nz-skel"></div><div class="nz-skel nz-skel-s"></div>';
+    n.parentNode.insertBefore(box, n.nextSibling);
+    var done = false;
+    function clear() { if (done) return; done = true; if (box.parentNode) box.parentNode.removeChild(box); mo.disconnect(); }
+    var mo = new MutationObserver(function () { if (!LOADING.test((n.textContent || "").trim())) clear(); });
+    mo.observe(n, { childList: true, characterData: true, subtree: true });
+    setTimeout(clear, 15000);              // عمر أقصى: مايفضلش معلق للأبد
+  }
+  function watchLoading() {
+    var list = [].slice.call(document.querySelectorAll(".notice, #statusMessage"));
+    list.forEach(skeletonFor);
+  }
+
+  // ---- ظل الهيدر عند النزول ----
+  function bindHeaderShadow() {
+    var hd = $(".site-header"); if (!hd) return;
+    var busy = false;
+    function sync() { hd.classList.toggle("nz-scrolled", (window.pageYOffset || 0) > 6); busy = false; }
+    window.addEventListener("scroll", function () { if (busy) return; busy = true; requestAnimationFrame(sync); }, { passive: true });
+    sync();
+  }
+
+
+  // ---- تثبيت الموقع كتطبيق على الموبايل (PWA) ----
+  function pwaHead() {
+    try {
+      var head = document.head || document.documentElement;
+      function add(tag, attrs) {
+        var el = document.createElement(tag);
+        for (var k in attrs) { if (Object.prototype.hasOwnProperty.call(attrs, k)) el.setAttribute(k, attrs[k]); }
+        head.appendChild(el);
+      }
+      if (!$('link[rel="manifest"]')) add("link", { rel: "manifest", href: "manifest.json" });
+      if (!$('link[rel="apple-touch-icon"]')) add("link", { rel: "apple-touch-icon", href: "apple-touch-icon.png" });
+      if (!$('meta[name="apple-mobile-web-app-capable"]')) {
+        add("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
+        add("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
+        add("meta", { name: "apple-mobile-web-app-title", content: "نزاكر" });
+        add("meta", { name: "mobile-web-app-capable", content: "yes" });
+      }
+    } catch (e) {}
+  }
+  function pwaWorker() {
+    try {
+      if (location.protocol !== "https:" || !("serviceWorker" in navigator)) return;
+      navigator.serviceWorker.register("sw.js", { scope: "./" }).catch(function () {});
+    } catch (e) {}
+  }
+  function pwaInstalled() {
+    try {
+      if (window.matchMedia && matchMedia("(display-mode: standalone)").matches) return true;
+      if (navigator.standalone) return true;
+    } catch (e) {}
+    return false;
+  }
+  var installBtn = null, installEv = null;
+  function hideInstall() {
+    if (installBtn && installBtn.parentNode) installBtn.parentNode.removeChild(installBtn);
+    installBtn = null;
+  }
+  function showInstall() {
+    try {
+      if (installBtn || pwaInstalled() || isExamPage || !document.body) return;
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "nz-install";
+      b.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M4 20h16"/></svg><span>ثبّت التطبيق</span>';
+      b.addEventListener("click", function () {
+        try {
+          var ev = installEv; installEv = null;
+          if (!ev) { hideInstall(); return; }
+          ev.prompt();
+          var choice = ev.userChoice;
+          if (choice && choice.then) choice.then(hideInstall, hideInstall); else hideInstall();
+        } catch (e) { hideInstall(); }
+      });
+      document.body.appendChild(b); installBtn = b;
+    } catch (e) {}
+  }
+  function pwaInstall() {
+    try {
+      if (pwaInstalled()) return;
+      window.addEventListener("beforeinstallprompt", function (e) {
+        try { e.preventDefault(); } catch (x) {}
+        installEv = e; showInstall();
+      });
+      window.addEventListener("appinstalled", function () { installEv = null; hideInstall(); });
+    } catch (e) {}
+  }
+
+
+  // ---- اسم الموقع في عنوان التاب ----
+  function fixTitle() {
+    try {
+      var t = document.title || "";
+      if (t.indexOf("nwzaker-exam") < 0) return;
+      document.title = t.replace(/nwzaker-exam(?!s)/g, "nwzaker-exams");
+    } catch (e) {}
+  }
+
+  function polishInit() {
+    bindFade(); watchLoading(); bindHeaderShadow();
+    pwaHead(); pwaWorker(); pwaInstall(); fixTitle();
+    try { window.addEventListener("load", fixTitle); } catch (e) {}
+    // iOS مايشغّلش :active غير لما يكون فيه مستمع لمس
+    document.addEventListener("touchstart", function () {}, { passive: true });
+    // أي "جاري التحميل" يظهر بعد كده (تغيير امتحان مثلًا): نراقبه أول 12 ثانية بس
+    var again = 0;
+    try {
+      var mo = new MutationObserver(function () {
+        clearTimeout(again);
+        again = setTimeout(function () { watchLoading(); }, 120);
+      });
+      mo.observe(document.body, { childList: true, subtree: true });
+      setTimeout(function () { mo.disconnect(); }, 12000);
+    } catch (e) {}
+  }
+  // الستارة والستايل لازم يتحطوا قبل أول رسمة للصفحة، عشان كده بنشغّلهم على طول
+  nzStyle(POLISH_CSS);
+  if (FRESH && !RM) nzStyle(VEIL_CSS);
+  if (document.body) polishInit(); else document.addEventListener("DOMContentLoaded", polishInit);
+  // =================== نهاية تفاعل أسلس ===================
   // ---- وضع داكن (اختياري، الافتراضي فاتح) ----
   var root = document.documentElement, MOON = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>', SUN = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>';
   function setTheme(d) { root.classList.toggle("nz-dark", d); try { localStorage.setItem("nz-theme", d ? "dark" : "light"); } catch (e) {} var b = $(".nz-theme"); if (b) b.innerHTML = d ? SUN : MOON; }

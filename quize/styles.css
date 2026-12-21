@@ -379,3 +379,65 @@ html.nz-dark .daily-card{background:var(--card)}html.nz-dark .daily-opts button{
 .review-why{margin-top:10px;padding:10px 12px;border-radius:12px;background:#fff7e0;border:1px solid #fcd34d;border-right:6px solid #f59e0b;color:#5a3b00;line-height:1.7}
 .review-why strong{color:#92400e}
 html.nz-dark .review-why{background:#33290a;color:#fde68a;border-color:#7a5d10}
+
+/* ===== nz-mobile-fit: منع القص والانزلاق الأفقي على الموبايل ===== */
+body{overflow-x:clip}
+.page-shell,.quiz-wrap{width:100%;max-width:100%;box-sizing:border-box}
+.page-title{flex-wrap:wrap;row-gap:6px}
+.page-title>div{min-width:0}
+.page-title h1{font-size:clamp(1rem,4.6vw,1.6rem);line-height:1.45;overflow-wrap:anywhere}
+.page-title p{font-size:clamp(.78rem,3.4vw,.95rem);line-height:1.6;overflow-wrap:anywhere}
+.nz-bar2{box-sizing:border-box}
+.nz-bar2 select{min-width:0;max-width:100%}
+.nz-tabs{flex-wrap:wrap}
+.nz-tabs button{min-width:0}
+.game-pick button,.flash-card,.speed-q,.sheet,.hud .nz-chip{min-width:0;overflow-wrap:anywhere}
+.game-pick h3{font-size:clamp(1rem,4.4vw,1.15rem)}
+.game-pick p{font-size:clamp(.8rem,3.4vw,.95rem);line-height:1.7}
+.flash-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.flash-actions .button{min-width:0;flex:1 1 120px}
+.nz-bottom{box-sizing:border-box}
+.nz-bottom a{min-width:0;overflow:hidden}
+.nz-bottom a span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(.6rem,2.9vw,.72rem)}
+.site-header{box-sizing:border-box}
+.site-header .brand{min-width:0;overflow-wrap:anywhere}
+@media(max-width:700px){
+  .site-header{padding:10px 12px}
+  .page-shell{padding:16px 12px 32px}
+  .page-title .qi{width:40px;height:40px;flex:0 0 40px;border-radius:12px}
+  .page-title .qi svg{width:22px;height:22px}
+  .nz-bar2{padding:10px;gap:8px}
+  .nz-bar2 select{flex:1 1 100%}
+  .nz-tabs{width:100%}
+  .nz-tabs button{flex:1 1 auto}
+  .game-pick{grid-template-columns:1fr;gap:10px}
+  .game-pick button{padding:14px}
+  .speed-q{font-size:clamp(.98rem,4vw,1.2rem);line-height:1.8;padding:12px 14px}
+}
+
+/* ===== هيدر أصغر على الموبايل ===== */
+@media(max-width:700px){
+  .site-header{padding:8px 12px;gap:6px;min-height:0}
+  .site-header .brand{font-size:.95rem;line-height:1.3}
+  .site-header .brand span{display:none}
+  .site-header .form-actions{display:none}
+  body.nz-hasbottom .site-header nav{display:none}
+  .page-title{margin:0 0 12px}
+  .page-title h1{font-size:clamp(.95rem,4.2vw,1.25rem)}
+  .page-title p{font-size:clamp(.72rem,3.2vw,.88rem)}
+  .page-title .qi{width:36px;height:36px;flex:0 0 36px;border-radius:11px}
+  .page-title .qi svg{width:20px;height:20px}
+}
+
+/* ===== اسم الموقع في الهيدر ===== */
+.site-header .brand{font-size:0!important;line-height:1}
+.site-header .brand span{display:none!important}
+.site-header .brand::after{content:"nwzaker-exams";font-size:1rem;font-weight:800;letter-spacing:.2px;color:inherit}
+@media(max-width:700px){.site-header .brand::after{font-size:.95rem}}
+
+/* ===== صور الفيديوهات ===== */
+.video-card .thumb{position:relative;overflow:hidden;padding:0}
+.video-card .thumb-img{width:100%;height:100%;object-fit:cover;display:block}
+.video-card .thumb .play{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.video-card .thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,0) 45%,rgba(0,0,0,.45));pointer-events:none}
+.video-card .thumb .play{z-index:1}

@@ -1,0 +1,336 @@
+/* nzaker — ستايلات «راجع أخطاءك» بس.
+   ملف مستقل، كل الكلاسات بتبدأ بـ nzrev- عشان متتعارضش مع أي حاجة قديمة.
+   بيشتغل مع الوضع الفاتح والداكن (html.nz-dark) زي باقي الموقع. */
+
+/* ===== زرار الرئيسية ===== */
+.nzrev-entry {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 0 20px;
+  padding: 16px 18px;
+  border-radius: 20px;
+  text-decoration: none;
+  color: #fff;
+  background: linear-gradient(120deg, #7c2d12, #b45309 55%, #f59e0b);
+  box-shadow: 0 12px 28px rgba(180, 83, 9, .32);
+  transition: transform .18s, box-shadow .18s;
+  animation: nzrevIn .45s ease both;
+}
+.nzrev-entry:hover { transform: translateY(-3px); box-shadow: 0 16px 34px rgba(180, 83, 9, .42); }
+.nzrev-entry:active { transform: scale(.99); }
+.nzrev-entry-ico {
+  width: 46px; height: 46px; flex: none;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 15px;
+  background: rgba(255, 255, 255, .2);
+  border: 1px solid rgba(255, 255, 255, .32);
+}
+.nzrev-entry-txt { flex: 1; min-width: 0; }
+.nzrev-entry-txt b { display: block; font-size: 1.12rem; font-weight: 800; }
+.nzrev-entry-txt small { display: block; font-size: .85rem; opacity: .92; }
+.nzrev-entry-badge {
+  flex: none;
+  min-width: 34px; height: 34px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 999px;
+  background: #fff;
+  color: #b45309;
+  font-weight: 800;
+  font-size: 1rem;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .18);
+}
+.nzrev-entry-arrow { flex: none; font-size: 1.5rem; line-height: 1; opacity: .8; }
+
+/* ===== بعد نتيجة الامتحان ===== */
+.nzrev-after {
+  margin: 18px 0 0;
+  padding: 16px 18px;
+  border-radius: 18px;
+  border: 1px solid #fcd34d;
+  border-right: 6px solid #f59e0b;
+  background: #fffbeb;
+  text-align: center;
+}
+.nzrev-after p { margin: 0 0 10px; color: #78350f; font-weight: 700; font-size: .95rem; line-height: 1.7; }
+.nzrev-after .button { min-width: 180px; text-align: center; }
+
+/* ===== صفحة المراجعة ===== */
+#nzrevApp { max-width: 780px; margin: 0 auto; }
+/* الحاسبة العايمة مش محتاجينها في صفحة المراجعة — بتغطي الأزرار */
+body.nzrev-page .nz-calc-btn, body.nzrev-page .nz-calc { display: none !important; }
+.nzrev-loading { text-align: center; color: var(--muted); padding: 40px 10px; font-weight: 700; }
+
+.nzrev-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 26px 20px 24px;
+  border-radius: 24px;
+  color: #fff;
+  background: linear-gradient(120deg, #7c2d12, #b45309 50%, #f59e0b);
+  box-shadow: 0 14px 34px rgba(180, 83, 9, .3);
+  animation: nzrevIn .45s ease both;
+}
+.nzrev-hero::after {
+  content: "";
+  position: absolute; left: -50px; top: -60px;
+  width: 190px; height: 190px; border-radius: 50%;
+  background: rgba(255, 255, 255, .14);
+}
+.nzrev-hero > * { position: relative; z-index: 1; }
+.nzrev-eyebrow {
+  display: inline-block;
+  margin: 0;
+  padding: 2px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, .22);
+  font-size: .8rem;
+  font-weight: 700;
+}
+.nzrev-hero h1 { margin: 10px 0 4px; font-size: 1.75rem; line-height: 1.3; }
+.nzrev-sub { margin: 0; font-size: .95rem; opacity: .95; line-height: 1.7; }
+.nzrev-hero-count { display: flex; align-items: baseline; gap: 8px; margin: 16px 0 4px; }
+.nzrev-hero-count b { font-size: 2.6rem; line-height: 1; font-weight: 800; }
+.nzrev-hero-count span { font-size: 1rem; font-weight: 700; opacity: .95; }
+.nzrev-start {
+  display: block;
+  width: 100%;
+  margin: 14px 0 0;
+  padding: 14px 18px;
+  border: 0;
+  border-radius: 16px;
+  background: #fff;
+  color: #9a3412;
+  font: inherit;
+  font-weight: 800;
+  font-size: 1.02rem;
+  cursor: pointer;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .18);
+  transition: transform .15s;
+}
+.nzrev-start:hover { transform: translateY(-2px); }
+.nzrev-start:active { transform: scale(.98); }
+
+/* مجموعات التاريخ */
+.nzrev-days { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
+.nzrev-day {
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: var(--card, #fff);
+  border: 1px solid var(--line, #e1ebe8);
+  box-shadow: 0 6px 18px rgba(18, 60, 53, .08);
+  animation: nzrevIn .4s ease both;
+}
+.nzrev-day-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.nzrev-day-when b { display: block; font-size: 1.05rem; color: var(--ink, #14302b); }
+.nzrev-day-when small { color: var(--muted, #5f7a74); font-size: .8rem; }
+.nzrev-day-count {
+  flex: none;
+  border-radius: 999px;
+  padding: 3px 12px;
+  background: #fff3c4;
+  color: #6b4300;
+  border: 1px solid #fcd34d;
+  font-weight: 800;
+  font-size: .82rem;
+}
+.nzrev-day-exams { margin: 8px 0 12px; color: var(--muted, #5f7a74); font-size: .87rem; line-height: 1.6; }
+.nzrev-day-btn {
+  width: 100%;
+  padding: 11px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #b45309, #f59e0b);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(180, 83, 9, .28);
+  transition: transform .15s;
+}
+.nzrev-day-btn:hover { transform: translateY(-2px); }
+.nzrev-day-btn:active { transform: scale(.98); }
+
+/* شاشة السؤال */
+.nzrev-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #fff3c4;
+  border: 1px solid #fcd34d;
+  color: #6b4300;
+  font-weight: 800;
+  font-size: .92rem;
+  margin-bottom: 12px;
+}
+.nzrev-bar .nzrev-left b { font-size: 1.05rem; }
+.nzrev-pos { opacity: .85; font-weight: 700; }
+.nzrev-qcard {
+  padding: 18px 16px;
+  border-radius: 22px;
+  background: var(--card, #fff);
+  border: 1px solid var(--line, #e1ebe8);
+  box-shadow: 0 10px 28px rgba(18, 60, 53, .1);
+  animation: nzrevIn .35s ease both;
+}
+.nzrev-exam { margin: 0 0 8px; color: var(--brand, #0f766e); font-size: .82rem; font-weight: 700; }
+.nzrev-q {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  background: #f0fdfa;
+  border-right: 6px solid #14b8a6;
+  color: var(--dark, #123c35);
+  font-size: 1.15rem;
+  line-height: 1.75;
+  font-weight: 800;
+}
+.nzrev-opts { display: flex; flex-direction: column; gap: 8px; }
+.nzrev-opt {
+  display: flex; align-items: flex-start; gap: 10px;
+  width: 100%;
+  padding: 13px 14px;
+  border: 2px solid #d3efe9;
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink, #14302b);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: right;
+  cursor: pointer;
+  transition: border-color .15s, transform .12s, background .15s;
+}
+.nzrev-opt:hover:not(.is-locked) { border-color: #14b8a6; transform: translateX(-3px); }
+.nzrev-opt-k {
+  flex: none;
+  width: 28px; height: 28px;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: #d9f3ef;
+  color: #0f766e;
+  font-weight: 800;
+  font-size: .92rem;
+}
+.nzrev-opt-t { flex: 1; min-width: 0; line-height: 1.6; }
+.nzrev-opt.is-locked { cursor: default; }
+.nzrev-opt.is-chosen { border-color: #0f766e; }
+.nzrev-opt.is-right { background: #dcfce7; border-color: #22c55e; color: #14532d; font-weight: 800; }
+.nzrev-opt.is-right .nzrev-opt-k { background: #22c55e; color: #fff; }
+.nzrev-opt.is-wrong { background: #fee2e2; border-color: #ef4444; color: #7f1d1d; font-weight: 800; }
+.nzrev-opt.is-wrong .nzrev-opt-k { background: #ef4444; color: #fff; }
+
+.nzrev-fb { margin: 14px 0 0; }
+.nzrev-fb:empty { display: none; }
+.nzrev-fb.is-ok { padding: 12px 14px; border-radius: 14px; background: #f0fdf4; border: 1px solid #86efac; }
+.nzrev-fb.is-bad { padding: 12px 14px; border-radius: 14px; background: #fef2f2; border: 1px solid #fecaca; }
+.nzrev-verdict { margin: 0; font-weight: 800; font-size: 1rem; line-height: 1.7; }
+.nzrev-verdict.ok { color: #15803d; }
+.nzrev-verdict.no { color: #b91c1c; }
+.nzrev-why {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff7e0;
+  border: 1px solid #fcd34d;
+  border-right: 6px solid #f59e0b;
+  color: #5a3b00;
+  font-size: .92rem;
+  line-height: 1.8;
+}
+.nzrev-why b { color: #92400e; }
+.nzrev-wait { margin: 0; color: var(--muted, #5f7a74); font-weight: 700; font-size: .9rem; }
+
+.nzrev-nav { display: flex; gap: 10px; margin-top: 16px; }
+.nzrev-next {
+  flex: 1;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #0f766e, #14b8a6);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(15, 118, 110, .3);
+}
+.nzrev-next:hover { transform: translateY(-2px); }
+.nzrev-quit {
+  flex: none;
+  padding: 13px 16px;
+  border: 2px solid var(--line, #e1ebe8);
+  border-radius: 15px;
+  background: transparent;
+  color: var(--muted, #5f7a74);
+  font: inherit;
+  font-weight: 700;
+  font-size: .92rem;
+  cursor: pointer;
+}
+
+/* الحالة الفاضية والرسائل */
+.nzrev-empty {
+  padding: 34px 20px 30px;
+  text-align: center;
+  border-radius: 24px;
+  background: var(--card, #fff);
+  border: 1px solid var(--line, #e1ebe8);
+  box-shadow: 0 10px 28px rgba(18, 60, 53, .1);
+  animation: nzrevIn .45s ease both;
+}
+.nzrev-emoji { line-height: 0; margin-bottom: 10px; color: var(--brand, #0f766e); }
+.nzrev-emoji svg { width: 62px; height: 62px; }
+.nzrev-empty h1 { margin: 0 0 8px; font-size: 1.45rem; color: var(--dark, #123c35); }
+.nzrev-empty p { margin: 0 auto 16px; max-width: 460px; color: var(--muted, #5f7a74); line-height: 1.8; }
+.nzrev-empty p b { color: var(--brand, #0f766e); }
+.nzrev-empty-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+.nzrev-empty-actions .button { min-width: 150px; text-align: center; }
+.nzrev-mini { font-size: .88rem; margin: 14px 0 0; }
+
+@keyframes nzrevIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .nzrev-entry, .nzrev-hero, .nzrev-day, .nzrev-qcard, .nzrev-empty { animation: none !important; } }
+
+/* ===== الوضع الداكن ===== */
+html.nz-dark .nzrev-day,
+html.nz-dark .nzrev-qcard,
+html.nz-dark .nzrev-empty { background: var(--card); border-color: var(--line); }
+html.nz-dark .nzrev-day-when b { color: var(--ink); }
+html.nz-dark .nzrev-q { background: #0f2a28; color: #d9f3ef; }
+html.nz-dark .nzrev-opt { background: #10201f; color: var(--ink); border-color: var(--line); }
+html.nz-dark .nzrev-opt-k { background: #0f3b37; color: #5eead4; }
+html.nz-dark .nzrev-opt.is-right { background: #14532d; border-color: #22c55e; color: #dcfce7; }
+html.nz-dark .nzrev-opt.is-wrong { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
+html.nz-dark .nzrev-opt.is-right .nzrev-opt-k { background: #22c55e; color: #052e16; }
+html.nz-dark .nzrev-opt.is-wrong .nzrev-opt-k { background: #ef4444; color: #450a0a; }
+html.nz-dark .nzrev-fb.is-ok { background: #0f2e1b; border-color: #166534; }
+html.nz-dark .nzrev-fb.is-bad { background: #341314; border-color: #7f1d1d; }
+html.nz-dark .nzrev-verdict.ok { color: #86efac; }
+html.nz-dark .nzrev-verdict.no { color: #fecaca; }
+html.nz-dark .nzrev-why { background: #33290a; border-color: #7a5d10; color: #fde68a; }
+html.nz-dark .nzrev-why b { color: #fbbf24; }
+html.nz-dark .nzrev-bar { background: #33290a; border-color: #7a5d10; color: #fde68a; }
+html.nz-dark .nzrev-day-count { background: #3b2f08; border-color: #7a5d10; color: #fde68a; }
+html.nz-dark .nzrev-quit { border-color: var(--line); color: var(--muted); }
+html.nz-dark .nzrev-empty h1 { color: #d9f3ef; }
+html.nz-dark .nzrev-emoji { color: #5eead4; }
+html.nz-dark .nzrev-after { background: #33290a; border-color: #7a5d10; }
+html.nz-dark .nzrev-after p { color: #fde68a; }
+
+/* موبايل 390px: كل حاجة بعرض الشاشة ومفيش قص */
+@media (max-width: 430px) {
+  .nzrev-hero { padding: 22px 16px 20px; border-radius: 20px; }
+  .nzrev-hero h1 { font-size: 1.5rem; }
+  .nzrev-hero-count b { font-size: 2.2rem; }
+  .nzrev-entry { padding: 14px; border-radius: 18px; gap: 10px; }
+  .nzrev-entry-ico { width: 42px; height: 42px; }
+  .nzrev-entry-txt b { font-size: 1.02rem; }
+  .nzrev-entry-txt small { font-size: .78rem; }
+  .nzrev-q { font-size: 1.05rem; padding: 12px 14px; }
+  .nzrev-opt { font-size: .95rem; padding: 12px; }
+  .nzrev-qcard { padding: 14px 12px; border-radius: 18px; }
+  .nzrev-nav { flex-direction: column-reverse; }
+  .nzrev-quit { width: 100%; }
+  .nzrev-empty { padding: 26px 16px 24px; border-radius: 20px; }
+  .nzrev-empty h1 { font-size: 1.25rem; }
+}
