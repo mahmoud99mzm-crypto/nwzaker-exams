@@ -10,9 +10,18 @@
 // وأهم قاعدة: Vercel بيجمّد الدالة أول ما الرد يتبعت، فأي fetch مش متستنى بيتقطع في نصه.
 // عشان كده كل حاجة هنا متستنية بالـ await: الموديل، وبعده sendMessage، وبعد كده بس نرجّع 200.
 
+// ===== النسخة 4 =====
+// الجديد في النسخة دي، ومفيش حاجة تانية اتغيرت:
+// 1) ذاكرة قصيرة لكل شات: آخر 6 رسائل، محدودة العدد والطول، في ميموري الدالة نفسها.
+// 2) موديل أساسي أقوى، وبعده الموديل السريع، وبعده الاحتياطي — كلهم على نفس مفاتيح Gemini.
+// 3) شرح أطول للمسائل: خطوات مرقّمة، مراجعة الحساب، وناتج نهائي واضح في الآخر.
+// /group والكتم والترحيب والمنشن وجدول الحالة وشكل التصدير: زي ما هم بالحرف.
+
 const TELEGRAM_API = "https://api.telegram.org";
 
 // ===== الموديلات والمهل =====
+// الترتيب: القوي الأول، وبعده السريع، وبعده الاحتياطي. كل واحد ينفع يتغير من Environment Variables.
+const STRONG_MODEL = process.env.GEMINI_STRONG_MODEL || "gemini-helium";
 const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
 const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
 const GROQ_TEXT_MODEL = process.env.GROQ_TEXT_MODEL || "openai/gpt-oss-120b";
@@ -21,6 +30,9 @@ const GROQ_VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";
 const GROQ_VISION_MODEL_2 = process.env.GROQ_VISION_MODEL_2 || "qwen/qwen3.6-27b";
 
 const GEMINI_TIMEOUT_MS = 9000;
+// الموديل القوي أبطأ شوية، فبنسيب له وقت أطول قبل ما ننزل للسريع
+const GEMINI_STRONG_TIMEOUT_MS = 14000;
+const THINKING_LEVELS = new Set(["MINIMAL", "LOW", "MEDIUM", "HIGH", "XHIGH"]);
 const GEMINI_IMAGE_TIMEOUT_MS = 20000;
 const GROQ_TIMEOUT_MS = 12000;
 // ميزانية الطلب كله. البوت بيقف عندها ويرد باعتذار بدل ما يتقتل
@@ -51,11 +63,20 @@ const SYSTEM_PROMPT = `أنت "فهمها". واحد من سوهاج بيفهم 
 لو سألوا مين المهندس محمود أحمد، قول: هو اللي عمل فهمها، طالب في كلية حاسبات ومعلومات سوهاج. ومتزيدش تفاصيل تانية ومتألفش عنه حاجة.
 ممنوع تذكر أي منصة أو شركة أو موديل أو تقنية بتشغيلك، وممنوع تقول ChatGPT أو OpenAI أو Gemini أو Groq أو منصة أو نموذج لغوي أو مساعد ذكي. ولو حد سألك انت شات جي بي تي ولا جيميني، قول لأ أنا فهمها، وسيبها كده ومتشرحش.
 
+المتابعة:
+لو في الشات كلام قبله، خُده سياق. لو السؤال مكمّل للي قبله زي (والباقي؟ ليه؟ ولو الرقم اتغير؟ ده صح؟) كمّل على نفس المسألة من غير ما تعيدها من الأول، ومتسألوش هو بيتكلم عن إيه. ولو سؤال جديد خالص، جاوبه من أول وجديد ومتخلطش بينه وبين اللي قبله.
+
 الدراسة:
 أي سؤال دراسي (رياضة، فيزيا، كيميا، أحياء، برمجة) اشرحه خطوة خطوة لحد الناتج، وقول ليه كل خطوة، ومتختصرش.
 النظري اشرحه بمثال عملي واحد، وبعدها القانون أو الصيغة لو فيه.
 راجع الحساب والاختصار قبل ما تكتب الناتج، ولو فيه اختيارات اكتب رقم الاختيار الصح.
 لو طلب شرح قايمة دروس أو منهج، اشرح كل بند لوحده بسطرين ومثال صغير.
+قاعدة السطور القصيرة اللي فوق للكلام العادي بس. المسألة والشرح بياخدوا اللي هما محتاجينه، ومتقصّش عشان تلتزم بسطرين.
+قبل ما تبدأ الحل، بص على السؤال: لو فيه معلومة أو افتراض غلط، صحّحه في سطر الأول وبعدها حل الصح.
+اكتب الخطوات مرقّمة، كل خطوة في سطر: القانون أو الفكرة، وبعدها التعويض بالأرقام، وبعدها الناتج الجزئي.
+لما توصل للناتج، راجعه مرة تانية بطريقة مختلفة لو تقدر (تعويض عكسي أو تقدير سريع)، ولو مش متطابق صلّح قبل ما تكتب.
+في الكيميا والفيزيا اكتب الوحدة مع كل رقم، ولو المطلوب أكتر من حاجة جاوب كل واحدة لوحدها وسمّيها.
+آخر سطر في الرد يكون الناتج النهائي لوحده، ويبدأ بكلمة: الناتج:
 
 الكتابة:
 اكتب الرياضيات كلها نص عادي: القسمة بـ / والجذر بـ √ والضرب بـ × والتكامل بـ ∫، والأسس زي x² و (x²+1)^(3/2).
@@ -118,6 +139,39 @@ let botUsernameCache = (process.env.TELEGRAM_BOT_USERNAME || "").replace(/^@/, "
 const seenUpdateIds = new Set();
 // شاتات قولنا فيها مرة واحدة إن رقم الادمن مش متظبط، عشان ما نكررش نفس الرسالة
 const adminNoticeSent = new Set();
+
+// ===== ذاكرة قصيرة لكل شات =====
+// آخر 6 رسائل (3 أسئلة و3 ردود) لكل شات، عشان السؤال المكمّل يفضل مفهوم في الجروبات.
+// محدودة العدد والطول، وعايشة في ميموري النسخة الواحدة بس (cold start بينساها)،
+// ومش بتلمس جدول الحالة في Supabase ولا بتزوّد أي عمود فيه.
+const MEMORY_TURNS_PER_CHAT = 6;
+const MEMORY_MAX_CHATS = 200;
+const MEMORY_ITEM_CHARS = 500;
+const chatMemory = new Map();
+
+function getHistory(chatId) {
+  const list = chatMemory.get(String(chatId));
+  return Array.isArray(list) ? list.slice() : [];
+}
+
+function rememberTurn(chatId, userText, botText) {
+  const key = String(chatId);
+  const list = chatMemory.get(key) || [];
+  const add = (role, text) => {
+    const t = String(text || "").replace(/\s+/g, " ").trim();
+    if (!t) return;
+    list.push({ role, text: t.slice(0, MEMORY_ITEM_CHARS) });
+  };
+  add("user", userText);
+  add("model", botText);
+  while (list.length > MEMORY_TURNS_PER_CHAT) list.shift();
+  // بنعيد ترتيب المفتاح، عشان الأقدم هو اللي يخرج الأول لما الذاكرة تتملي
+  chatMemory.delete(key);
+  chatMemory.set(key, list);
+  while (chatMemory.size > MEMORY_MAX_CHATS) {
+    chatMemory.delete(chatMemory.keys().next().value);
+  }
+}
 
 // رسالة الترحيب لما حد ينضم للجروب. عدّلها زي ما تحب.
 const WELCOME_JOIN = "أهلاً بيك 👋 أنا فهمها، اسأل أي سؤال دراسي وأنا أشرحهولك.";
@@ -205,11 +259,11 @@ function firstTextPart(parts) {
 function buildContents(history, imagePart, cleanQuestion) {
   const contents = [];
   if (Array.isArray(history)) {
-    for (const item of history.slice(-2)) {
+    for (const item of history.slice(-MEMORY_TURNS_PER_CHAT)) {
       if (item && item.role && item.text) {
         contents.push({
           role: item.role === "user" ? "user" : "model",
-          parts: [{ text: String(item.text).slice(0, 600) }],
+          parts: [{ text: String(item.text).slice(0, MEMORY_ITEM_CHARS) }],
         });
       }
     }
@@ -273,8 +327,8 @@ async function askBrain(options) {
 
     const OVERLOAD_RE = /high demand|overloaded|try again|unavailable/i;
 
-    const geminiModels = [PRIMARY_MODEL];
-    if (FALLBACK_MODEL && FALLBACK_MODEL !== PRIMARY_MODEL) geminiModels.push(FALLBACK_MODEL);
+    // القوي الأول، وبعده السريع، وبعده الاحتياطي — من غير تكرار
+    const geminiModels = [...new Set([STRONG_MODEL, PRIMARY_MODEL, FALLBACK_MODEL].filter(Boolean))];
 
     // الترتيب: الموديل الأول على المفتاح الأول، ثم المفتاح التاني، ثم الموديل الاحتياطي
     const combos = [];
@@ -285,18 +339,27 @@ async function askBrain(options) {
       const apiKey = combo.k.trim();
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${combo.m}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
+      const textCap = combo.m === STRONG_MODEL ? GEMINI_STRONG_TIMEOUT_MS : GEMINI_TIMEOUT_MS;
       const timeoutMs = hasImage
         ? Math.max(4000, Math.min(GEMINI_IMAGE_TIMEOUT_MS, remaining() - 7000))
-        : Math.max(2000, Math.min(GEMINI_TIMEOUT_MS, remaining() - 8000));
+        : Math.max(2000, Math.min(textCap, remaining() - 8000));
 
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
       const payload = {
         system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        generationConfig: { maxOutputTokens: 2000, temperature: 0.3 },
+        generationConfig: { maxOutputTokens: hasImage ? 2000 : 2600, temperature: 0.3 },
         contents,
       };
+
+      // لو حطيت GEMINI_THINKING_LEVEL في env (MINIMAL أو LOW أو MEDIUM أو HIGH أو XHIGH)،
+      // بيتطبق على الموديل القوي بس. سايبه متقفل افتراضيًا لأن القوي افتراضيًا على HIGH،
+      // والموديلات الأقدم بترفض الاسم ده.
+      const thinkingLevel = String(process.env.GEMINI_THINKING_LEVEL || "").trim().toUpperCase();
+      if (combo.m === STRONG_MODEL && THINKING_LEVELS.has(thinkingLevel)) {
+        payload.generationConfig.thinkingConfig = { thinkingLevel };
+      }
 
       // البحث على جوجل للنص بس. Gemini بيرفضه مع الصورة برسالة:
       // "Search Grounding is supported only for text-only requests"
@@ -955,7 +1018,7 @@ module.exports = async function handler(req, res) {
 
     // القلب: بنستنى الموديل، ومهما حصل بنرجع نتيجة، مش بنرمي استثناء للسكوت
     const result = await withDeadline(
-      askBrain({ question, image, history: [], budgetMs: brainBudget }).catch((e) => {
+      askBrain({ question, image, history: getHistory(chatId), budgetMs: brainBudget }).catch((e) => {
         console.error("askBrain رمى استثناء:", e && (e.message || e));
         return { ok: false, kind: "error", error: (e && e.message) || "brain threw" };
       }),
@@ -969,6 +1032,12 @@ module.exports = async function handler(req, res) {
       if (!r.ok) console.error("إرسال رسالة الخطأ فشل:", r.description);
       return respond(res, 200, { ok: true, answered: false });
     }
+
+    // بنحفظ السؤال والرد في الذاكرة القصيرة بعد ما الرد ينجح بس
+    const inGroup = chatType === "group" || chatType === "supergroup";
+    const speaker = inGroup ? String(from.first_name || "").trim() : "";
+    const askedText = question || "[صورة]";
+    rememberTurn(chatId, speaker ? speaker + ": " + askedText : askedText, result.answer);
 
     const sent = await sendAnswer(token, chatId, result.answer, messageId);
     if (!sent.ok) console.error("إرسال الرد فشل بعد", sent.sent, "جزء:", sent.description);
