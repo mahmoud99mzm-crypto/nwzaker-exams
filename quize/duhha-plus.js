@@ -61,11 +61,10 @@
     return c.from("exams").select("id, title, grade").order("created_at", { ascending: false })
       .then(function (r) {
         var rows = (r && r.data) || [];
-        if (grade) {
-          var mine = rows.filter(function (e) { return e.grade === grade; });
-          if (mine.length) return mine;
-        }
-        return rows;
+        // امتحانات صف الطالب بس. من غير صف معروف مفيش قائمة،
+        // بدل ما نعرضله امتحانات كل الصفوف على إنها بتاعته.
+        if (!grade) return [];
+        return rows.filter(function (e) { return e.grade === grade || e.grade === "all"; });
       })
       .catch(function () { return []; });
   }

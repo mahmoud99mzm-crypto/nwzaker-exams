@@ -47,8 +47,15 @@
   const D = window.nzData, msg = document.getElementById("msg"), $ = (i) => document.getElementById(i);
   const user = await D.requireLogin(msg); if (!user) return;
   let exams = [], qs = [], idx = 0, known = {}, curId = "";
-  try { exams = await D.exams(); } catch (e) { msg.textContent = "تعذر التحميل: " + e.message; msg.className = "notice error"; return; }
-  if (!exams.length) { msg.textContent = "لسه مفيش امتحانات لصفك."; return; }
+  // امتحانات صف الطالب بس. لو صفه مش معروف، بنطلبه يختاره بدل ما نعرضله أسئلة كل الصفوف.
+  const me = await window.myGrade();
+  const grade = window.normGrade(me && me.grade);
+  if (!grade) { msg.innerHTML = 'لسه مش عارفين صفك، فمش بنعرضلك أسئلة. اختار صفك من <a href="profile.html">حسابي</a> وهتلاقي أسئلة صفك هنا.'; return; }
+  try {
+    const r = await window.supabaseClient.from("exams").select("id, title").in("grade", [grade, "all"]).order("created_at", { ascending: false });
+    if (r.error) throw r.error; exams = r.data || [];
+  } catch (e) { msg.textContent = "تعذر التحميل: " + e.message; msg.className = "notice error"; return; }
+  if (!exams.length) { msg.textContent = "لسه مفيش امتحانات لـ " + window.gradeLabel(grade) + "."; return; }
   msg.textContent = ""; $("app").classList.remove("hidden");
   $("examSel").innerHTML = exams.map((e) => `<option value="${esc(e.id)}">${esc(e.title || "امتحان")}</option>`).join("");
   const key = () => "study:" + user.id + ":" + curId;

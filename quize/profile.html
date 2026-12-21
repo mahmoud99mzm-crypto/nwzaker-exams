@@ -29,6 +29,13 @@
         <div class="stat"><b id="sVideos">0</b>فيديوهات شاهدتها</div>
         <div class="stat"><b id="sBadges">0</b>شارات</div>
       </div>
+      <section class="card" style="margin:18px 0">
+        <h2 style="margin-top:0">صفّي الدراسي</h2>
+        <p id="gradeNow" class="muted"></p>
+        <div class="field"><label for="gradeSel">اختار صفك</label><select id="gradeSel"></select></div>
+        <div class="card-actions"><button id="gradeSave" class="button" type="button">احفظ صفي</button></div>
+        <p id="gradeMsg" class="notice" role="status"></p>
+      </section>
       <h2>شاراتي</h2>
       <div id="badges" class="form-actions"></div>
       <h2>درجاتي</h2>
@@ -62,7 +69,29 @@
     msg.textContent = ""; document.getElementById("content").classList.remove("hidden");
     document.getElementById("who").textContent = user.user_metadata?.full_name || user.user_metadata?.name || "طالب";
     const me = await window.myGrade();
-    document.getElementById("email").textContent = me && me.grade ? window.gradeLabel(me.grade) : "";
+    const myGradeKey = window.normGrade(me && me.grade);
+    document.getElementById("email").textContent = myGradeKey ? window.gradeLabel(myGradeKey) : "لسه محددتش صفك";
+
+    // كارت الصف: الطالب بيختار صفه بنفسه لو مش متسجل أو لو اتسجل غلط
+    const gSel = document.getElementById("gradeSel"), gNow = document.getElementById("gradeNow"),
+      gMsg = document.getElementById("gradeMsg"), gSave = document.getElementById("gradeSave");
+    gSel.innerHTML = '<option value="">اختار صفك</option>' + window.gradeOptions(false, myGradeKey || "");
+    gNow.textContent = myGradeKey
+      ? "صفك الحالي: " + window.gradeLabel(myGradeKey) + ". الفيديوهات والامتحانات بتطلعلك على صفك ده."
+      : "صفك مش متسجل عندنا، وده اللي كان بيخلي الفيديوهات والامتحانات تطلعلك كلها. اختار صفك واحفظ.";
+    gSave.onclick = async () => {
+      const v = gSel.value;
+      if (!v) { gMsg.className = "notice error"; gMsg.textContent = "اختار صفك الأول."; return; }
+      gSave.disabled = true; gMsg.className = "notice"; gMsg.textContent = "بيتحفظ...";
+      try {
+        await window.setMyGrade(v);
+        gMsg.className = "notice success"; gMsg.textContent = "اتحفظ. صفك بقى " + window.gradeLabel(v) + ".";
+        gNow.textContent = "صفك الحالي: " + window.gradeLabel(v) + ". الفيديوهات والامتحانات بتطلعلك على صفك ده.";
+        setTimeout(() => location.reload(), 900);
+      } catch (e) {
+        gMsg.className = "notice error"; gMsg.textContent = (e && e.message) || "مقدرناش نحفظ صفك.";
+      } finally { gSave.disabled = false; }
+    };
     const bx = document.getElementById("badges");
     bx.innerHTML = (bd.data && bd.data.length) ? bd.data.map((b) => `<span class="badge" title="${esc(fmtDate(b.awarded_at))}">${esc(b.icon || "🏅")} ${esc(b.label)}</span>`).join("") : '<span class="muted">لسه ما حصلتش على شارات. ذاكر واجتهد!</span>';
     const titles = Object.fromEntries((vids.data || []).map((x) => [x.id, x.title]));

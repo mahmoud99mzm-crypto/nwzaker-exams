@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
+  <title>الإشعارات - nwzaker-exams</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-nz-page="notifications">
+  <header class="site-header">
+    <a class="brand" href="index.html">nwzaker-exam <span>- الإشعارات</span></a>
+    <nav class="form-actions">
+      <a class="button button-small button-outline" href="index.html">الامتحانات</a>
+      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
+      <a class="button button-small button-outline" href="games.html">ألعاب</a>
+      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
+      <a class="button button-small button-outline" href="timetable.html">جدولي</a>
+      <a class="button button-small button-outline" href="profile.html">حسابي</a>
+    </nav>
+  </header>
+
+  <main class="page-shell">
+    <div class="section-heading">
+      <h1>الإشعارات</h1>
+      <span id="unreadPill" class="nzn-pill" hidden></span>
+    </div>
+
+    <div class="nzn-bar">
+      <button id="markAll" class="button button-small button-outline" type="button" hidden>تحديد الكل كمقروء</button>
+      <span id="pageMsg" class="notice" role="status"></span>
+    </div>
+
+    <p id="msg" class="notice" role="status">جاري تحميل الإشعارات...</p>
+    <div id="list" class="nzn-list"></div>
+  </main>
+
+  <footer class="site-footer">nwzaker-exam تطوير واعداد:eng.mahmoud donkol </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase.js"></script>
+  <script src="helpers.js"></script>
+  <script src="nz-notif.js"></script>
+  <script src="extras.js" defer></script>
+  <script>
+  (function () {
+    "use strict";
+    var msg = document.getElementById("msg");
+    var list = document.getElementById("list");
+    var pill = document.getElementById("unreadPill");
+    var markAllBtn = document.getElementById("markAll");
+    var pageMsg = document.getElementById("pageMsg");
+    var items = [];
+
+    function draw() {
+      if (!items.length) {
+        list.innerHTML = '<div class="nzn-empty">مفيش إشعارات جديدة دلوقتي.<br>أول ما ينزل امتحان أو فيديو لصفك، أو يبقى عندك جدول بكرة، هتلاقيه هنا.</div>';
+      } else {
+        list.innerHTML = items.map(function (it) { return window.nzNotif.itemHtml(it); }).join("");
+      }
+      var unread = items.filter(function (i) { return !i.read; }).length;
+      if (unread > 0) {
+        pill.hidden = false;
+        pill.className = "nzn-pill";
+        pill.textContent = unread + " جديد";
+        markAllBtn.hidden = false;
+      } else {
+        pill.hidden = items.length ? false : true;
+        pill.className = "nzn-pill muted";
+        pill.textContent = items.length ? "كله مقروء" : "";
+        markAllBtn.hidden = true;
+      }
+      window.nzNotif.setBadge(unread);
+    }
+
+    function syncBellOnly() {
+      var unread = items.filter(function (i) { return !i.read; }).length;
+      window.nzNotif.setBadge(unread);
+    }
+
+    list.addEventListener("click", async function (e) {
+      var a = e.target.closest ? e.target.closest(".nzn-item") : null;
+      if (!a) return;
+      var key = a.getAttribute("data-key");
+      var it = items.filter(function (x) { return x.key === key; })[0];
+      if (!it || it.read) return;           // المقروء بيفتح على طول
+      e.preventDefault();
+      a.classList.remove("unread"); a.classList.add("read");
+      try {
+        await Promise.race([
+          window.nzNotif.markRead(it),
+          new Promise(function (r) { setTimeout(r, 1200); })
+        ]);
+      } catch (err) {}
+      it.read = true;
+      var unread = items.filter(function (x) { return !x.read; }).length;
+      pill.className = unread ? "nzn-pill" : "nzn-pill muted";
+      pill.textContent = unread ? unread + " جديد" : "كله مقروء";
+      if (!unread) markAllBtn.hidden = true;
+      syncBellOnly();
+      location.href = it.link || "index.html";
+    });
+
+    markAllBtn.addEventListener("click", async function () {
+      var unreadItems = items.filter(function (i) { return !i.read; });
+      if (!unreadItems.length) return;
+      markAllBtn.disabled = true;
+      pageMsg.textContent = "بيتعلّم كمقروء...";
+      var ok = await window.nzNotif.markRead(unreadItems);
+      pageMsg.textContent = ok ? "تم. كل الإشعارات بقت مقروءة." : "مش قادر أحفظ القراءة دلوقتي. جرّب تاني.";
+      pageMsg.className = ok ? "notice success" : "notice error";
+      markAllBtn.disabled = false;
+      draw();
+      setTimeout(function () { pageMsg.textContent = ""; }, 3500);
+    });
+
+    (async function () {
+      if (!window.nzNotif) { msg.textContent = "ملف nz-notif.js مش موجود جنب الصفحة."; msg.className = "notice error"; return; }
+      var res = await window.nzNotif.load();
+      if (res.reason === "config") { msg.textContent = "راجع إعدادات Supabase في ملف supabase.js."; msg.className = "notice error"; return; }
+      if (res.reason === "auth") {
+        msg.innerHTML = 'سجّل دخولك بالاسم والصف عشان تشوف إشعاراتك. <a href="login.html">دخول الطالب</a>';
+        list.innerHTML = "";
+        return;
+      }
+      items = res.items || [];
+      msg.textContent = "";
+      if (res.reason === "missing") {
+        msg.innerHTML = "الإشعارات شغالة، بس تشغيل ملف <b>nz-notifications.sql</b> في Supabase هو اللي بيخلي «مقروء» يتحفظ.";
+        msg.className = "notice";
+      }
+      draw();
+    })();
+  })();
+  </script>
+</body>
+</html>

@@ -29,6 +29,18 @@ window.gradeOptions = (withAll, selected) =>
   (withAll ? [["all", "كل الصفوف"]] : []).concat(window.GRADES)
     .map((g) => `<option value="${g[0]}"${g[0] === selected ? " selected" : ""}>${g[1]}</option>`).join("");
 
+// مفتاح الصف زي ما هو متخزن في exams.grade و videos.grade (p1..p6 / m1..m3).
+// بيرجع null لأي حاجة مش صف معروف، عشان الصفحات ما تعرضش محتوى كل الصفوف بالغلط.
+window.normGrade = (g) => {
+  const v = String(g == null ? "" : g).trim();
+  if (!v) return null;
+  const low = v.toLowerCase();
+  if (low === "all" || v === "كل الصفوف") return null;
+  if (window.GRADES.some((x) => x[0] === low)) return low;
+  const byLabel = window.GRADES.find((x) => x[1] === v);
+  return byLabel ? byLabel[0] : null;
+};
+
 window.normName = (n) => String(n || "").normalize("NFKC")
   .replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/\s+/g, " ").trim().toLowerCase();
 
@@ -117,11 +129,14 @@ function nzTranslateAuthError(e) {
 }
 
 async function nzFinishLogin(sb, session, clean, grade, mode) {
+  // الصف بيتكتب في students كل مرة الطالب يدخل، مش أول مرة بس.
+  // ignoreDuplicates كانت بتسيب صف قديم من غير صف (أو بصف قديم) زي ما هو للأبد.
   try {
-    await sb.from("students").upsert(
+    const up = await sb.from("students").upsert(
       { user_id: session.user.id, name: clean, grade },
-      { onConflict: "user_id", ignoreDuplicates: true }
+      { onConflict: "user_id" }
     );
+    if (up && up.error) console.warn("students row upsert failed", up.error);
   } catch (e) { console.warn("students row upsert failed", e); }
   try { localStorage.setItem(nzKnownKey(clean, grade), "1"); } catch (e) {}
   return { user: session.user, name: clean, grade, mode };
@@ -172,10 +187,62 @@ window.studentLogin = async (name, grade, pin) => {
   throw nzAuthError("name_taken", "الاسم مستخدم من قبل");
 };
 
+// ===== صف الطالب =====
+// بنجيب الصف من students الأول. لو الصف مش موجود هناك، أو خانة الصف فاضية، أو قراءة الجدول
+// اترفضت (صلاحيات/RLS)، بنرجع للصف المحفوظ في حساب الطالب نفسه (user_metadata.grade)
+// اللي بيتسجل وقت التسجيل. لو الاتنين فاضيين بنرجع { grade: null } بوضوح،
+// والصفحات بتطلب من الطالب يختار صفه بدل ما تعرضله محتوى كل الصفوف.
 window.myGrade = async () => {
-  const { data: s } = await window.supabaseClient.auth.getSession();
-  const uid = s?.session?.user?.id;
-  if (!uid) return null;
-  const { data } = await window.supabaseClient.from("students").select("name, grade").eq("user_id", uid).maybeSingle();
-  return data || { name: s.session.user.user_metadata?.full_name || "", grade: null };
+  const sb = window.supabaseClient;
+  if (!sb || !sb.auth) return null;
+  const { data: s } = await sb.auth.getSession();
+  const user = s?.session?.user;
+  if (!user) return null;
+  const meta = user.user_metadata || {};
+  const metaGrade = window.normGrade(meta.grade);
+  const metaName = meta.full_name || meta.name || "";
+  let row = null, readError = null;
+  try {
+    const r = await sb.from("students").select("name, grade").eq("user_id", user.id).maybeSingle();
+    if (r && r.error) readError = r.error.message || String(r.error);
+    else row = (r && r.data) || null;
+  } catch (e) { readError = (e && e.message) || String(e); }
+  const rowGrade = window.normGrade(row && row.grade);
+  const grade = rowGrade || metaGrade || null;
+  const name = (row && row.name) || metaName || "";
+  // الصف معروف من حساب الطالب بس مش متسجل في students: بنكتبه.
+  // لو الكتابة اترفضت، الصف لسه محفوظ في الحساب والصفحات بتشتغل عادي.
+  if (grade && !rowGrade) {
+    try {
+      const payload = { user_id: user.id, grade };
+      if (name) payload.name = name;
+      const up = await sb.from("students").upsert(payload, { onConflict: "user_id" });
+      if (up && up.error) console.warn("students grade upsert failed", up.error);
+    } catch (e) { console.warn("students grade upsert failed", e); }
+  }
+  return { name, grade, source: rowGrade ? "students" : (metaGrade ? "account" : "none"), readError };
+};
+
+// الطالب بيختار صفه بنفسه من صفحة حسابي. بنحفظه في حسابه وفي students.
+window.setMyGrade = async (grade) => {
+  const sb = window.supabaseClient;
+  if (!sb || !sb.auth) throw nzAuthError("offline", "الموقع مش متوصل بـ Supabase.");
+  const g = window.normGrade(grade);
+  if (!g) throw nzAuthError("bad_grade", "اختار صفك الدراسي.");
+  const { data: s } = await sb.auth.getSession();
+  const user = s?.session?.user;
+  if (!user) throw nzAuthError("auth", "لازم تسجل دخولك الأول.");
+  const meta = user.user_metadata || {};
+  const name = meta.full_name || meta.name || "";
+  let savedInStudents = false;
+  try {
+    const payload = { user_id: user.id, grade: g };
+    if (name) payload.name = name;
+    const up = await sb.from("students").upsert(payload, { onConflict: "user_id" });
+    if (up && !up.error) savedInStudents = true;
+    else if (up && up.error) console.warn("students grade save failed", up.error);
+  } catch (e) { console.warn("students grade save failed", e); }
+  const u = await sb.auth.updateUser({ data: { grade: g } });
+  if (u && u.error) throw nzAuthError("save", "مقدرناش نحفظ صفك: " + u.error.message);
+  return { grade: g, savedInStudents };
 };

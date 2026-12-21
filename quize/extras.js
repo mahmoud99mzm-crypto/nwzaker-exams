@@ -469,3 +469,18 @@
   function init() { addThemeBtn(); addBottomNav(); homeEnhance(); dailyQuestion(); if (isExamPage) examEnhance(); if (CALC_ENABLED) addCalc(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
+
+/* ---- جرس الإشعارات وشريط الإعلانات ----
+   ملف مستقل: nz-notif.js. بيتحمّل هنا عشان يظهر في كل الصفحات اللي فيها extras.js
+   من غير ما نلمس أي صفحة. لو الملف مش مرفوع، الصفحة بتكمل عادي. */
+(function () {
+  try {
+    if (window.__nzNotifLoader) return;
+    window.__nzNotifLoader = true;
+    var s = document.createElement("script");
+    s.src = "nz-notif.js";
+    s.defer = true;
+    s.onerror = function () { console.warn("nz-notif.js مش موجود جنب الصفحة"); };
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) {}
+})();
