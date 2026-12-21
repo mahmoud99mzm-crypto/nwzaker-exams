@@ -38,13 +38,16 @@ function redact(t) {
     .replace(/AIza[0-9A-Za-z_\-]{10,}/g, "[redacted]")
     .replace(/gsk_[0-9A-Za-z]{6,}/g, "[redacted]")
     .replace(/sk-[0-9A-Za-z_\-]{6,}/g, "[redacted]")
-    .slice(0, 160);
+    .slice(0, 200);
 }
+
+// أسماء متغيرات عيلة الموديلات بس. أي توكن تاني (تليجرام، Vercel…) مش مرشّح.
+const FAMILY = /GEMINI|GOOGLE|GENAI|GROQ|OPENAI|OPEN_AI|OPENROUTER|DEEPSEEK/i;
 
 function providerOfName(n) {
   const u = String(n).toUpperCase();
-  if (u.indexOf("GEMINI") > -1 || u.indexOf("GOOGLE_GEN") > -1) return "gemini";
-  if (u === "GOOGLE_API_KEY" || u === "GOOGLE_AI_API_KEY") return "gemini";
+  if (u.indexOf("GEMINI") > -1 || u.indexOf("GENAI") > -1) return "gemini";
+  if (u === "GOOGLE_API_KEY" || u === "GOOGLE_AI_API_KEY" || u === "GOOGLE_APIKEY" || u.indexOf("GOOGLE_GEN") > -1) return "gemini";
   if (u.indexOf("GROQ") > -1) return "groq";
   if (u.indexOf("OPENROUTER") > -1) return "openrouter";
   if (u.indexOf("OPENAI") > -1 || u.indexOf("OPEN_AI") > -1) return "openai";
@@ -65,43 +68,89 @@ function keyCandidates() {
     seen.add(id);
     out.push({ name, provider, key });
   }
-  // 1) أسماء معروفة
+  // 1) أسماء عيلة الموديلات
   for (const n of Object.keys(env)) {
     const p = providerOfName(n);
     if (p) add(n, p, env[n]);
   }
-  // 2) شكل القيمة
+  // 2) شكل القيمة (بيغطي الأسماء الغريبة، ومش بيلقط توكنات تليجرام/Vercel)
   for (const n of Object.keys(env)) {
+    if (FAMILY.test(n)) continue;
     const v = env[n];
     if (typeof v !== "string") continue;
     if (/^AIza[0-9A-Za-z_\-]{35}$/.test(v)) add(n, "gemini", v);
     else if (/^gsk_/.test(v)) add(n, "groq", v);
     else if (/^sk-or-v1-/.test(v)) add(n, "openrouter", v);
-    else if (/^sk-/.test(v)) add(n, "openai", v);
-  }
-  // 3) أسماء عامة (KEY/TOKEN) كآخر حل — بحد أقصى 3
-  let generic = 0;
-  for (const n of Object.keys(env)) {
-    if (generic >= 3) break;
-    const v = env[n];
-    if (typeof v !== "string" || out.some((c) => c.name === n)) continue;
-    if (!/KEY|TOKEN|SECRET/i.test(n)) continue;
-    if (v.length < 20 || v.length > 200 || /\s/.test(v)) continue;
-    if (/^(sb_|eyJ)/.test(v)) continue;
-    generic++;
-    add(n, "gemini", v);
-    add(n, "openai", v);
+    else if (/^sk-ant-/.test(v)) continue; // مش مدعوم
+    else if (/^sk-[A-Za-z0-9_\-]{20,}$/.test(v)) add(n, "openai", v);
   }
   return out;
 }
 
+/* ---------- قائمة الموديلات من المزوّد نفسه ---------- */
+const modelCache = new Map(); // provider:key6 -> {models, at}
+
+function rankGemini(id) {
+  let s = 0;
+  if (/flash/.test(id)) s += 6;
+  if (/lite/.test(id)) s += 3;
+  if (/preview|exp/.test(id)) s -= 2;
+  if (/embedding|imagen|veo|tts|audio|aqa|live|learnlm|gemma/.test(id)) s -= 100;
+  const v = id.match(/(\d+)\.(\d+)/);
+  if (v) s += (Number(v[1]) * 10 + Number(v[2])) / 10;
+  return s;
+}
+function rankChat(id) {
+  let s = 0;
+  if (/:free$/.test(id)) s += 5;
+  if (/flash|versatile|instruct|70b|gpt-oss/.test(id)) s += 4;
+  if (/preview|exp|beta/.test(id)) s -= 1;
+  if (/whisper|tts|guard|embed|moderation|dall|audio|realtime|image|vision-only|rerank/.test(id)) s -= 100;
+  return s;
+}
+
+async function discoverModels(provider, key) {
+  const ck = provider + ":" + key.slice(0, 6);
+  const hit = modelCache.get(ck);
+  if (hit && Date.now() - hit.at < 3600000 && hit.models.length) return hit.models;
+  let models = [];
+  try {
+    if (provider === "gemini") {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200&key=" + encodeURIComponent(key));
+      if (r.ok) {
+        const j = await r.json();
+        models = (j.models || [])
+          .filter((m) => (m.supportedGenerationMethods || []).indexOf("generateContent") > -1)
+          .map((m) => String(m.name || "").replace(/^models\//, ""))
+          .filter(Boolean)
+          .sort((a, b) => rankGemini(b) - rankGemini(a));
+      }
+    } else {
+      const url = provider === "groq" ? "https://api.groq.com/openai/v1/models"
+        : provider === "openrouter" ? "https://openrouter.ai/api/v1/models"
+        : provider === "deepseek" ? "https://api.deepseek.com/models"
+        : "https://api.openai.com/v1/models";
+      const r = await fetch(url, { headers: { Authorization: "Bearer " + key } });
+      if (r.ok) {
+        const j = await r.json();
+        models = (j.data || []).map((m) => String(m.id || "")).filter(Boolean).sort((a, b) => rankChat(b) - rankChat(a));
+      }
+    }
+  } catch (e) {}
+  models = models.filter((m) => rankGemini(m) > -50 && rankChat(m) > -50);
+  if (models.length) modelCache.set(ck, { models: models.slice(0, 6), at: Date.now() });
+  return models.slice(0, 6);
+}
+
+function staticModels(provider) {
+  if (provider === "gemini") return ["gemini-flash-latest", "gemini-2.5-flash", "gemini-2.0-flash"];
+  if (provider === "groq") return ["llama-3.3-70b-versatile", "llama-3.1-8b-instant", "openai/gpt-oss-120b"];
+  if (provider === "openrouter") return ["google/gemini-2.5-flash", "meta-llama/llama-3.3-70b-instruct:free"];
+  return ["gpt-4o-mini", "gpt-4.1-mini"];
+}
+
 function modelFor(provider) {
-  const o = process.env.DUHHA_MODEL;
-  if (o) return [o];
-  if (provider === "gemini") return ["gemini-2.5-flash", "gemini-2.0-flash"];
-  if (provider === "groq") return ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
-  if (provider === "openrouter") return ["google/gemini-2.5-flash", "google/gemini-2.0-flash-001"];
-  return ["gpt-4o-mini"];
+  return process.env.DUHHA_MODEL ? [process.env.DUHHA_MODEL] : staticModels(provider);
 }
 
 /* ---------- تحويل الرسائل ---------- */
@@ -119,7 +168,7 @@ function cleanHistory(history) {
 }
 
 /* ---------- نداء الموديل ---------- */
-function geminiBody({ system, history, message, stream, model }) {
+function geminiBody({ system, history, message, model, think }) {
   const contents = [];
   for (const m of history) {
     const role = m.role === "model" ? "model" : "user";
@@ -132,7 +181,7 @@ function geminiBody({ system, history, message, stream, model }) {
   else contents.push({ role: "user", parts: [{ text: message }] });
 
   const generationConfig = { temperature: 0.6, maxOutputTokens: 1200 };
-  if (/2\.5|^3/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  if (think) generationConfig.thinkingConfig = { thinkingBudget: 0 };
   return { systemInstruction: { parts: [{ text: system }] }, contents, generationConfig };
 }
 
@@ -143,16 +192,19 @@ function openaiBody({ system, history, message, stream, model }) {
   return { model, messages, temperature: 0.6, max_tokens: 1200, stream: !!stream };
 }
 
-async function callOnce({ provider, key, model, system, history, message, stream }) {
+function thinkFor(model) { return /2\.5|gemini-3|^3/.test(model); }
+
+async function callOnce({ provider, key, model, system, history, message, stream, think }) {
   let url, headers, body;
   if (provider === "gemini") {
     const method = stream ? "streamGenerateContent?alt=sse&" : "generateContent?";
     url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":" + method + "key=" + encodeURIComponent(key);
     headers = { "Content-Type": "application/json" };
-    body = JSON.stringify(geminiBody({ system, history, message, stream, model }));
+    body = JSON.stringify(geminiBody({ system, history, message, model, think }));
   } else {
     const base = provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions"
       : provider === "openrouter" ? "https://openrouter.ai/api/v1/chat/completions"
+      : provider === "deepseek" ? "https://api.deepseek.com/chat/completions"
       : "https://api.openai.com/v1/chat/completions";
     url = base;
     headers = { "Content-Type": "application/json", Authorization: "Bearer " + key };
@@ -162,8 +214,9 @@ async function callOnce({ provider, key, model, system, history, message, stream
   const r = await fetch(url, { method: "POST", headers, body });
   if (!r.ok) {
     const t = await r.text().catch(() => "");
-    const err = new Error(provider + " " + r.status + " " + t.slice(0, 160));
+    const err = new Error(provider + " " + r.status + " " + t.slice(0, 200));
     err.status = r.status;
+    err.detail = t;
     throw err;
   }
   return r;
@@ -182,27 +235,29 @@ function deltaOf(provider, obj) {
 }
 
 let lastTrail = [];
+
 async function* askModel({ system, history, message, stream }) {
   const trail = [];
   lastTrail = trail;
   if (typeof fetch !== "function") {
     trail.push({ status: "NO_FETCH" });
-    const e = new Error("no fetch");
-    e.code = "NO_FETCH";
-    throw e;
+    const e = new Error("no fetch"); e.code = "NO_FETCH"; throw e;
   }
   const cands = keyCandidates();
   if (!cands.length) {
     trail.push({ status: "NO_KEY" });
-    const e = new Error("no key");
-    e.code = "NO_KEY";
-    throw e;
+    const e = new Error("no key"); e.code = "NO_KEY"; throw e;
   }
   let lastErr = null;
+  let attempts = 0;
   for (const cand of cands) {
-    for (const model of modelFor(cand.provider)) {
+    let models = await discoverModels(cand.provider, cand.key);
+    if (!models.length) models = modelFor(cand.provider);
+    for (const model of models) {
+      if (attempts++ >= 8) break;
+      let think = thinkFor(model);
       try {
-        const r = await callOnce({ provider: cand.provider, key: cand.key, model, system, history, message, stream });
+        const r = await callOnce({ provider: cand.provider, key: cand.key, model, system, history, message, stream, think });
         if (!stream) {
           const data = await r.json();
           const text = deltaOf(cand.provider, data);
@@ -237,9 +292,24 @@ async function* askModel({ system, history, message, stream }) {
         return;
       } catch (e) {
         lastErr = e;
-        trail.push({ name: cand.name, provider: cand.provider, model, status: e && e.status ? e.status : "ERR", msg: redact(e && e.message) });
-        if (e && e.status && [400, 401, 403, 404, 429].indexOf(e.status) > -1) continue; // جرّب المرشّح اللي بعده
-        if (!e || !e.status) continue;
+        const msg = redact((e && (e.detail || e.message)) || "");
+        trail.push({ name: cand.name, provider: cand.provider, model, status: e && e.status ? e.status : "ERR", msg });
+        // لو المشكلة في إعدادات التفكير بس، جرّب نفس الموديل من غيرها
+        if (think && e && e.status === 400 && /think/i.test(msg)) {
+          try {
+            const r2 = await callOnce({ provider: cand.provider, key: cand.key, model, system, history, message, stream, think: false });
+            if (!stream) {
+              const data2 = await r2.json();
+              const text2 = deltaOf(cand.provider, data2);
+              if (!text2) throw new Error("empty answer");
+              trail.push({ name: cand.name, provider: cand.provider, model, status: 200, msg: "no-thinking" });
+              yield text2;
+              return;
+            }
+          } catch (e2) {
+            trail.push({ name: cand.name, provider: cand.provider, model, status: (e2 && e2.status) || "ERR", msg: redact(e2 && e2.message) });
+          }
+        }
         continue;
       }
     }
@@ -309,6 +379,7 @@ module.exports = async function handler(req, res) {
         answer,
         error: err,
         candidates: keyCandidates().map((c) => ({ name: c.name, provider: c.provider, len: c.key.length })),
+        discovered: await Promise.all(keyCandidates().map(async (c) => ({ provider: c.provider, models: await discoverModels(c.provider, c.key) }))),
         attempts: lastTrail,
         count: await studentCount()
       });
