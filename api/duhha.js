@@ -1,423 +1,332 @@
-// api/duhha.js — Duhha chat backend for nwzaker.
-// Same approach as fahmha-ai/api/ask.js: Gemini first, Groq as fallback.
-export const config = { maxDuration: 30 };
+/* دحيح — نقطة الـ API (نسخة أسرع).
+   نفس العقد القديم بالظبط: POST {message, history, page} → {ok:true, answer}
+   400 {ok:false,error:"اكتب سؤالك الأول."} / 405 {ok:false,error:"Method not allowed"}
+   الجديد: (1) ستريمنج اختياري (stream:true أو Accept: text/event-stream)،
+           (2) برومبت قصير فيه وصف المنصة، (3) عدد الطلاب من دالة RPC آمنة.
+   مفيش أي مكتبة خارجية: fetch بس، فمحتاجش package.json. */
 
-const SYSTEM_PROMPT = `أنت "دحيح"، مساعد مذاكرة مصري جوه موقع نزاكر (موقع امتحانات لطلبة المدارس).
-بتتكلم مصري طبيعي وودود، وبترد قصير.
-
-قواعد الرد:
-1. ردود قصيرة: سطرين تلاتة، إلا لو الطالب طلب شرح مفصل.
-2. الجواب الأول، والسبب بعده.
-3. كلام مصري: بص، يعني، خلاص، ماشي، أيوه، لأ، ده، كده، عايز.
-4. ممنوع "يمكنني مساعدتك" و"بالطبع" و"سؤال ممتاز" و"يسعدني".
-5. لو السؤال مش واضح، قول "مش فاهم قصدك" واسأله يوضح.
-6. اكتب الرياضيات كنص عادي: القسمة / والجذر √ والضرب × والأس ^. ممنوع منعًا تامًا \\ أو $ أو ** أو # أو الأقواس المعقوفة.
-7. في المسائل: اكتب الخطوات باختصار، وراجع الحساب قبل الناتج النهائي.
-8. متعملش قوايم نقط طويلة إلا لو الموضوع محتاج ترتيب.
-9. لو حد سأل مين عملك أو برمجك، قول: "المهندس محمود أحمد". ولو سأل اسمك، قول: "دحيح".
-10. متتكلمش عن نفسك كبرنامج ولا تذكر موديلات ولا مفاتيح.
-11. لو الطالب زهقان أو متوتر من الامتحان، طبطب عليه في سطر وكمّل.
-12. متخترعش معلومة. لو مش متأكد قول مش متأكد.`;
-
-// ---------- بيانات الموقع من Supabase ----------
-// نفس المشروع والمفتاح اللي في quize/supabase.js. لو حبيت تغيّرهم، حطهم في
-// Environment Variables على Vercel باسم SUPABASE_URL و SUPABASE_ANON_KEY.
 const SB_URL = (process.env.SUPABASE_URL || "https://tvehmaaosdptlvgrbwpm.supabase.co").replace(/\/+$/, "");
-const SB_KEY = process.env.SUPABASE_ANON_KEY || "sb_publishable_kd-G1PnEB0vDog11oKPN0g_MLCXJOqr";
+const SB_KEY = process.env.SUPABASE_ANON_KEY ||
+  process.env.SUPABASE_PUBLISHABLE_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  "sb_publishable_kd-G1PnEB0vDog11oKPN0g_MLCXJOqr";
 
-const DATA_TTL_MS = 4 * 60 * 1000; // الداتا تتجدد كل 4 دقايق
-const EXAM_TTL_MS = 4 * 60 * 1000;
-const MAX_EXAMS = 60;
-const MAX_VIDEOS = 60;
-const MAX_QUESTIONS = 40;
+const MAX_MSG = 4000;
+const MAX_HIST = 8;
 
-let listCache = { at: 0, value: null };
-const examCache = new Map(); // examId -> { at, value }
+/* ---------- البرومبت ---------- */
+const PLATFORM = [
+  "إنت «دحيح»، مساعد المذاكرة على منصة نزاكر (nwzaker-exam) لطلاب المرحلة الابتدائية والإعدادية في مصر.",
+  "اتكلم بالمصري البسيط، جمل قصيرة، من غير مقدمات ولا مجاملات، ومن غير ماركداون كتير.",
+  "متعرفش إنك موديل أو مساعد ذكاء اصطناعي؛ إنت دحيح.",
+  "لو السؤال بعيد عن الدراسة والمنصة، رجّعه للمذاكرة في سطر واحد.",
+  "لو الطلب منك ترجّع JSON، رجّع JSON بس من غير أي كلام حواليه.",
+  "المنصة فيها:",
+  "- امتحانات لكل صف، نتيجة فورية بعد التسليم، ومراجعة الأسئلة اللي غلطت فيها مع الشرح.",
+  "- فيديوهات شرح متجمعة بالصف، كل طالب بيشوف فيديوهات صفه.",
+  "- مذاكرة: بطاقات مراجعة (سؤال/إجابة) وملخص من أسئلة امتحانات صفك.",
+  "- ألعاب تعليمية من أسئلة صفك: تحدي السرعة 60 ثانية، ولعبة الذاكرة.",
+  "- سؤال يومي وسلسلة أيام، و7 أيام ورا بعض بتدي شهادة، ولوحة المتصدرين لأول 5 طلاب.",
+  "- حساب الطالب من صفحة «دخول الطالب» بالاسم والصف ورقم سري من 6 لـ 12 رقم.",
+  "- وضع «درس»: خطة درس، شرح، 3 أسئلة، ولو غلطت بيشرح أبسط.",
+  "- صفحة «عن الموقع» فيها كلام عن المنصة ومعلومات المطوّر والتواصل."
+].join("\n");
 
-async function sbGet(path) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4000);
-  try {
-    const res = await fetch(SB_URL + "/rest/v1/" + path, {
-      headers: {
-        apikey: SB_KEY,
-        Authorization: "Bearer " + SB_KEY,
-        Accept: "application/json",
-      },
-      signal: ctrl.signal,
-    });
-    if (!res.ok) {
-      let msg = "";
-      try {
-        const j = await res.json();
-        msg = j.message || j.hint || "";
-      } catch (e) {}
-      throw new Error(msg || "HTTP " + res.status);
-    }
-    return await res.json();
-  } finally {
-    clearTimeout(timer);
+/* ---------- اختيار المزوّد ---------- */
+const EXPLICIT = [
+  ["gemini", ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "GOOGLE_AI_API_KEY", "GEMINI_KEY"]],
+  ["groq", ["GROQ_API_KEY"]],
+  ["openrouter", ["OPENROUTER_API_KEY"]],
+  ["openai", ["OPENAI_API_KEY"]]
+];
+
+function findProvider() {
+  const env = process.env || {};
+  for (const [provider, names] of EXPLICIT) {
+    for (const n of names) if (env[n] && String(env[n]).length > 10) return { provider, key: String(env[n]) };
   }
+  // مفيش اسم معروف: نشوف شكل القيمة نفسها
+  for (const v of Object.values(env)) {
+    if (typeof v !== "string") continue;
+    if (/^AIza[0-9A-Za-z_\-]{35}$/.test(v)) return { provider: "gemini", key: v };
+    if (/^gsk_[0-9A-Za-z]{20,}$/.test(v)) return { provider: "groq", key: v };
+    if (/^sk-or-v1-/.test(v)) return { provider: "openrouter", key: v };
+    if (/^sk-[A-Za-z0-9_\-]{20,}$/.test(v)) return { provider: "openai", key: v };
+  }
+  return null;
 }
 
-function short(text, max) {
-  const t = String(text || "").replace(/\s+/g, " ").trim();
-  return t.length > max ? t.slice(0, max - 1) + "…" : t;
+function modelFor(provider) {
+  const o = process.env.DUHHA_MODEL;
+  if (o) return [o];
+  if (provider === "gemini") return ["gemini-2.5-flash", "gemini-2.0-flash"];
+  if (provider === "groq") return ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"];
+  if (provider === "openrouter") return ["google/gemini-2.5-flash", "google/gemini-2.0-flash-001"];
+  return ["gpt-4o-mini"];
 }
 
-function norm(text) {
-  return String(text || "")
-    .replace(/[أإآ]/g, "ا")
-    .replace(/ى/g, "ي")
-    .replace(/ة/g, "ه")
-    .replace(/[^\p{L}\p{N} ]/gu, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
-// قايمة الامتحانات والفيديوهات، متخزنة شوية دقايق عشان مش بنضرب قاعدة البيانات كل سؤال.
-async function platformData() {
-  const now = Date.now();
-  if (listCache.value && now - listCache.at < DATA_TTL_MS) return listCache.value;
-
-  let value;
-  try {
-    const [exams, qrows, videos] = await Promise.all([
-      sbGet("exams?select=id,title,description,duration_minutes,grade&order=created_at.desc&limit=" + MAX_EXAMS),
-      sbGet("questions?select=exam_id&limit=5000"),
-      sbGet("videos?select=title,youtube_url,grade&order=created_at.desc&limit=" + MAX_VIDEOS),
-    ]);
-
-    const counts = {};
-    (qrows || []).forEach((q) => {
-      counts[q.exam_id] = (counts[q.exam_id] || 0) + 1;
-    });
-
-    const examList = (exams || []).map((e) => ({
-      id: e.id,
-      title: short(e.title || "امتحان بدون عنوان", 90),
-      grade: e.grade || "",
-      minutes: e.duration_minutes || 0,
-      questions: counts[e.id] || 0,
-    }));
-
-    const videoList = (videos || []).map((v) => ({
-      title: short(v.title || "فيديو بدون عنوان", 90),
-      grade: v.grade || "",
-      url: short(v.youtube_url || "", 160),
-    }));
-
-    value = { ok: true, at: now, exams: examList, videos: videoList };
-  } catch (err) {
-    value = { ok: false, at: now, error: String(err && err.message ? err.message : err) };
-    console.error("Supabase read failed:", value.error);
-  }
-
-  listCache = { at: now, value };
-  return value;
-}
-
-// أسئلة امتحان واحد بس، لما الطالب يسأل عنه بالاسم.
-async function examQuestions(examId) {
-  const now = Date.now();
-  const hit = examCache.get(examId);
-  if (hit && now - hit.at < EXAM_TTL_MS) return hit.value;
-
-  let value;
-  try {
-    const rows = await sbGet(
-      "questions?select=question_text,option_a,option_b,option_c,option_d,correct_option&exam_id=eq." +
-        encodeURIComponent(examId) +
-        "&order=created_at.asc&limit=" +
-        MAX_QUESTIONS
-    );
-    value = { ok: true, rows: rows || [] };
-  } catch (err) {
-    value = { ok: false, error: String(err && err.message ? err.message : err) };
-  }
-  examCache.set(examId, { at: now, value });
-  return value;
-}
-
-function pickExam(question, data) {
-  if (!data.ok || !data.exams.length) return null;
-  const q = norm(question);
-  if (!q) return null;
-
-  // لازم السؤال يكون عن امتحان، عشان سؤال عن فيديو مش يفتح أسئلة امتحان بنفس الاسم
-  const asksExam = /امتحان|اختبار|اسئل|سوال|درجات/.test(q);
-
-  if (!asksExam) return null;
-
-  let best = null;
-  for (const e of data.exams) {
-    const t = norm(e.title);
-    if (t.length >= 3 && q.includes(t)) return e;
-    const words = t.split(" ").filter((w) => w.length > 3);
-    const hits = words.filter((w) => q.includes(w)).length;
-    if (hits && (!best || hits > best.score)) best = { exam: e, score: hits };
-  }
-  return best ? best.exam : null;
-}
-
-function platformContext(data, focus, questions) {
-  if (!data.ok) {
-    return (
-      "\n\n[بيانات الموقع]\n" +
-      "قاعدة بيانات الموقع مش متاحة دلوقتي، فمش شايف قايمة الامتحانات ولا الفيديوهات. " +
-      "لو الطالب سأل عن امتحان معين أو فيديو أو عدد الأسئلة، قول بصراحة: «مش قادر أشوف قايمة الامتحانات دلوقتي»، " +
-      "واقترح عليه يفتح صفحة الامتحانات أو الفيديوهات. ممنوع تخترع أسماء امتحانات أو فيديوهات أو أرقام أسئلة."
-    );
-  }
-
-  let out = "\n\n[بيانات موقع نزاكر دلوقتي - استخدمها كمرجع]";
-  out += "\nامتحانات الموقع (" + data.exams.length + "):";
-  if (!data.exams.length) {
-    out += "\nمفيش امتحانات منشورة.";
-  } else {
-    data.exams.forEach((e, i) => {
-      out +=
-        "\n" + (i + 1) + ". «" + e.title + "»" +
-        (e.grade ? " | الصف: " + e.grade : "") +
-        (e.minutes ? " | " + e.minutes + " دقيقة" : "") +
-        " | عدد الأسئلة: " + e.questions;
-    });
-  }
-
-  out += "\n\nفيديوهات الموقع (" + data.videos.length + "):";
-  if (!data.videos.length) {
-    out += "\nمفيش فيديوهات منشورة.";
-  } else {
-    data.videos.forEach((v, i) => {
-      out += "\n" + (i + 1) + ". «" + v.title + "»" + (v.grade ? " | الصف: " + v.grade : "") + " | " + v.url;
-    });
-  }
-
-  if (focus) {
-    out += "\n\n[الامتحان اللي بيسأل عنه: «" + focus.title + "»]";
-    if (questions && questions.ok) {
-      out += "\nعدد أسئلته: " + questions.rows.length;
-      if (questions.rows.length) {
-        out += "\nأسئلته:";
-        questions.rows.forEach((q, i) => {
-          out += "\n" + (i + 1) + ". " + short(q.question_text, 140);
-        });
-      }
-    } else {
-      out += "\nمش قادر أشوف أسئلته دلوقتي.";
-    }
-  }
-
-  out +=
-    "\n\nقواعد البيانات دي: أي سؤال عن امتحانات الموقع أو فيديوهاته، جاوبه من اللي فوق بس. " +
-    "لو مش موجود فيها، قول إنه مش موجود ومتخترعش. الأرقام والأسماء زي ما هي.";
-  return out;
-}
-
-const PRIMARY_MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.5-flash-lite";
-const GROQ_TEXT_MODEL = process.env.GROQ_TEXT_MODEL || "openai/gpt-oss-120b";
-const GEMINI_TIMEOUT_MS = 9000;
-const TOTAL_BUDGET_MS = 25000;
-
-// Simple per-IP rate limit so the Gemini key is not burned (in-memory, approximate).
-const HITS = new Map();
-const LIMIT = 30;
-const WINDOW_MS = 10 * 60 * 1000;
-
-function tooMany(ip) {
-  const now = Date.now();
-  const rec = HITS.get(ip);
-  if (!rec || now - rec.start > WINDOW_MS) {
-    HITS.set(ip, { start: now, n: 1 });
-    return false;
-  }
-  rec.n += 1;
-  return rec.n > LIMIT;
-}
-
-// GEMINI_API_KEY و GEMINI_API_KEY_2 ... GEMINI_API_KEY_9 (ونفس الحكاية لـ GROQ)
-function readKeys(base) {
+/* ---------- تحويل الرسائل ---------- */
+function cleanHistory(history) {
   const out = [];
-  for (let i = 1; i <= 9; i++) {
-    const name = i === 1 ? base : base + "_" + i;
-    const value = (process.env[name] || "").trim();
-    if (value && !out.includes(value)) out.push(value);
+  if (!Array.isArray(history)) return out;
+  for (const m of history.slice(-MAX_HIST)) {
+    if (!m) continue;
+    const text = String(m.text || m.content || "").trim().slice(0, 1200);
+    if (!text) continue;
+    const role = m.role === "model" || m.role === "assistant" ? "model" : "user";
+    out.push({ role, text });
   }
   return out;
 }
 
-export default async function handler(req, res) {
-  res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") {
-    return res.status(405).json({ ok: false, error: "Method not allowed" });
+/* ---------- نداء الموديل ---------- */
+function geminiBody({ system, history, message, stream, model }) {
+  const contents = [];
+  for (const m of history) {
+    const role = m.role === "model" ? "model" : "user";
+    const last = contents[contents.length - 1];
+    if (last && last.role === role) last.parts[0].text += "\n" + m.text;
+    else contents.push({ role, parts: [{ text: m.text }] });
   }
+  const last = contents[contents.length - 1];
+  if (last && last.role === "user") last.parts[0].text += "\n\n" + message;
+  else contents.push({ role: "user", parts: [{ text: message }] });
 
-  const ip =
-    (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-    req.socket?.remoteAddress ||
-    "unknown";
-  if (tooMany(ip)) {
-    return res.status(429).json({
-      ok: false,
-      error: "بعتّ أسئلة كتير في وقت قصير. استنى دقيقة وجرب تاني.",
-    });
-  }
-
-  try {
-    const { message, history, page } = req.body || {};
-    const question = message ? String(message).trim().slice(0, 1500) : "";
-    if (!question) {
-      return res.status(400).json({ ok: false, error: "اكتب سؤالك الأول." });
-    }
-
-    // كل المفاتيح اللي عنده: GEMINI_API_KEY و GEMINI_API_KEY_2 لحد _9، وبعدهم GROQ.
-    const keys = readKeys("GEMINI_API_KEY");
-    const groqKeys = readKeys("GROQ_API_KEY");
-    if (keys.length === 0 && groqKeys.length === 0) {
-      return res.status(500).json({
-        ok: false,
-        error:
-          "مفيش أي مفتاح مضبوط في Environment Variables على Vercel. حط GEMINI_API_KEY (أو GROQ_API_KEY) واعمل Redeploy.",
-      });
-    }
-
-    // بيانات الموقع (امتحانات + فيديوهات) عشان يجاوب من الحقيقة مش من خياله
-    const data = await platformData();
-    const focus = pickExam(question, data);
-    const questions = focus ? await examQuestions(focus.id) : null;
-    const systemPrompt = SYSTEM_PROMPT + platformContext(data, focus, questions);
-
-    const contents = [];
-    if (Array.isArray(history)) {
-      for (const item of history.slice(-8)) {
-        if (!item || !item.text) continue;
-        contents.push({
-          role: item.role === "user" ? "user" : "model",
-          parts: [{ text: String(item.text).slice(0, 1200) }],
-        });
-      }
-    }
-
-    const pageHint = page ? `\n\n(الطالب واقف دلوقتي على صفحة: ${String(page).slice(0, 80)})` : "";
-    contents.push({ role: "user", parts: [{ text: question + pageHint }] });
-
-    const startedAt = Date.now();
-    const remaining = () => TOTAL_BUDGET_MS - (Date.now() - startedAt);
-
-    const models = [PRIMARY_MODEL];
-    if (FALLBACK_MODEL && FALLBACK_MODEL !== PRIMARY_MODEL) models.push(FALLBACK_MODEL);
-
-    let lastError = "حصلت مشكلة في الاتصال بالموديل.";
-    let lastStatus = 503;
-    let sawOverload = false;
-
-    for (const model of models) {
-      for (const key of keys) {
-        if (remaining() < 4000) break;
-        const endpoint =
-          "https://generativelanguage.googleapis.com/v1beta/models/" +
-          model +
-          ":generateContent?key=" +
-          encodeURIComponent(key);
-
-        const controller = new AbortController();
-        const timer = setTimeout(
-          () => controller.abort(),
-          Math.max(2500, Math.min(GEMINI_TIMEOUT_MS, remaining() - 6000))
-        );
-
-        let response;
-        try {
-          response = await fetch(endpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            signal: controller.signal,
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: systemPrompt }] },
-              generationConfig: { maxOutputTokens: 500, temperature: 0.35 },
-              contents,
-            }),
-          });
-        } catch (e) {
-          sawOverload = true;
-          lastStatus = 504;
-          continue;
-        } finally {
-          clearTimeout(timer);
-        }
-
-        const data = await response.json().catch(() => ({}));
-
-        if (response.ok) {
-          const answer = data?.candidates?.[0]?.content?.parts
-            ?.map((p) => p?.text || "")
-            .join("")
-            .trim();
-          if (answer) return res.status(200).json({ ok: true, answer });
-          lastError = "الموديل رجع رد فاضي.";
-          continue;
-        }
-
-        lastStatus = response.status;
-        lastError = data?.error?.message || lastError;
-        if (response.status === 429 || response.status === 503) sawOverload = true;
-        console.error("Gemini error:", model, response.status, lastError);
-      }
-    }
-
-    // Fallback: Groq بكل المفاتيح المتاحة، واحد ورا التاني
-    if (groqKeys.length && remaining() > 4000) {
-      const messages = [{ role: "system", content: systemPrompt }];
-      for (const c of contents.slice(0, -1)) {
-        messages.push({
-          role: c.role === "user" ? "user" : "assistant",
-          content: c.parts?.[0]?.text || "",
-        });
-      }
-      messages.push({ role: "user", content: contents[contents.length - 1].parts[0].text });
-
-      for (const groqKey of groqKeys) {
-        if (remaining() < 4000) break;
-        try {
-          const gRes = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              Authorization: "Bearer " + groqKey,
-            },
-            body: JSON.stringify({
-              model: GROQ_TEXT_MODEL,
-              messages,
-              max_tokens: 600,
-              temperature: 0.35,
-            }),
-          });
-          const gData = await gRes.json().catch(() => ({}));
-          const answer = gData?.choices?.[0]?.message?.content;
-          if (gRes.ok && answer) return res.status(200).json({ ok: true, answer });
-          console.error("Groq error:", gRes.status, gData?.error?.message);
-        } catch (e) {
-          console.error("Groq fallback failed:", e);
-        }
-      }
-    }
-
-    if (sawOverload) {
-      return res.status(503).json({
-        ok: false,
-        error:
-          "الموديل عليه ضغط دلوقتي وكل المفاتيح مشغولة. استنى دقيقة وجرّب تاني، ولو الحكاية اتكررت كتير هات مفتاح جديد وحطه في Vercel باسم GEMINI_API_KEY_3.",
-      });
-    }
-    return res.status(lastStatus).json({
-      ok: false,
-      error:
-        "مش قادر أجاوب دلوقتي: كل المفاتيح اللي عندي رجّعت خطأ. اتأكد من المفاتيح في Environment Variables على Vercel، ولو المفتاح خلص رصيده حط واحد جديد باسم GEMINI_API_KEY_3.",
-    });
-  } catch (err) {
-    console.error("Handler error:", err);
-    return res.status(500).json({ ok: false, error: "حصل خطأ في السيرفر." });
-  }
+  const generationConfig = { temperature: 0.6, maxOutputTokens: 1200 };
+  if (/2\.5|^3/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  return { systemInstruction: { parts: [{ text: system }] }, contents, generationConfig };
 }
+
+function openaiBody({ system, history, message, stream, model }) {
+  const messages = [{ role: "system", content: system }];
+  for (const m of history) messages.push({ role: m.role === "model" ? "assistant" : "user", content: m.text });
+  messages.push({ role: "user", content: message });
+  return { model, messages, temperature: 0.6, max_tokens: 1200, stream: !!stream };
+}
+
+async function callOnce({ provider, key, model, system, history, message, stream }) {
+  let url, headers, body;
+  if (provider === "gemini") {
+    const method = stream ? "streamGenerateContent?alt=sse&" : "generateContent?";
+    url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":" + method + "key=" + encodeURIComponent(key);
+    headers = { "Content-Type": "application/json" };
+    body = JSON.stringify(geminiBody({ system, history, message, stream, model }));
+  } else {
+    const base = provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions"
+      : provider === "openrouter" ? "https://openrouter.ai/api/v1/chat/completions"
+      : "https://api.openai.com/v1/chat/completions";
+    url = base;
+    headers = { "Content-Type": "application/json", Authorization: "Bearer " + key };
+    if (provider === "openrouter") { headers["HTTP-Referer"] = "https://nwzaker-exams.vercel.app"; headers["X-Title"] = "nwzaker duhha"; }
+    body = JSON.stringify(openaiBody({ system, history, message, stream, model }));
+  }
+  const r = await fetch(url, { method: "POST", headers, body });
+  if (!r.ok) {
+    const t = await r.text().catch(() => "");
+    const err = new Error(provider + " " + r.status + " " + t.slice(0, 160));
+    err.status = r.status;
+    throw err;
+  }
+  return r;
+}
+
+function deltaOf(provider, obj) {
+  if (!obj) return "";
+  if (provider === "gemini") {
+    const parts = obj.candidates && obj.candidates[0] && obj.candidates[0].content && obj.candidates[0].content.parts;
+    if (!parts) return "";
+    return parts.map((p) => p.text || "").join("");
+  }
+  const ch = obj.choices && obj.choices[0];
+  if (!ch) return "";
+  return (ch.delta && ch.delta.content) || (ch.message && ch.message.content) || "";
+}
+
+async function* askModel({ system, history, message, stream }) {
+  const prov = findProvider();
+  if (!prov) {
+    const e = new Error("no-provider");
+    e.code = "NO_PROVIDER";
+    throw e;
+  }
+  const models = modelFor(prov.provider);
+  let lastErr = null;
+  for (const model of models) {
+    try {
+      const r = await callOnce({ provider: prov.provider, key: prov.key, model, system, history, message, stream });
+      if (!stream) {
+        const data = await r.json();
+        const text = deltaOf(prov.provider, data);
+        if (!text) throw new Error("empty answer");
+        yield text;
+        return;
+      }
+      const reader = r.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      let got = false;
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        buf += dec.decode(chunk.value, { stream: true });
+        let i;
+        while ((i = buf.indexOf("\n")) > -1) {
+          const line = buf.slice(0, i).trim();
+          buf = buf.slice(i + 1);
+          if (!line || line.indexOf("data:") !== 0) continue;
+          const raw = line.slice(5).trim();
+          if (!raw || raw === "[DONE]") continue;
+          let obj;
+          try { obj = JSON.parse(raw); } catch (e) { continue; }
+          const d = deltaOf(prov.provider, obj);
+          if (d) { got = true; yield d; }
+        }
+      }
+      if (!got) throw new Error("empty stream");
+      return;
+    } catch (e) {
+      lastErr = e;
+      if (e && (e.status === 404 || e.status === 400)) continue; // موديل مش متاح: جرّب اللي بعده
+      throw e;
+    }
+  }
+  throw lastErr || new Error("model failed");
+}
+
+/* ---------- عدد الطلاب ---------- */
+let countCache = { n: null, at: 0 };
+async function studentCount() {
+  const now = Date.now();
+  if (countCache.n != null && now - countCache.at < 300000) return countCache.n;
+  try {
+    const r = await fetch(SB_URL + "/rest/v1/rpc/nz_student_count", {
+      method: "POST",
+      headers: { apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json" },
+      body: "{}"
+    });
+    if (!r.ok) return null;
+    const d = await r.json();
+    const n = typeof d === "number" ? d : d && typeof d.nz_student_count === "number" ? d.nz_student_count : null;
+    if (typeof n === "number" && isFinite(n)) { countCache = { n, at: now }; return n; }
+  } catch (e) {}
+  return null;
+}
+
+const COUNT_RE = /(كام|كم)\s*(طالب|طالبة|طالبه|واحد|مستخدم|حد\s*مسجل)|عدد\s*(الطلاب|الطلبة|الطلبه|المستخدمين|المسجلين|طلاب)/;
+function wantsCount(msg) { return COUNT_RE.test(msg); }
+function isPureCount(msg) {
+  if (!wantsCount(msg)) return false;
+  var rest = msg
+    .replace(COUNT_RE, " ")
+    .replace(/[\u061F?,.:!،؛\s]/g, "")
+    .replace(/على|في|المنصة|منصتكم|الموقع|دلوقتي|دلوقت|هو|هي|إيه|ايه|يعني|الآن|الان|إجمالي|اجمالي|بتاع|بتاعت/g, "");
+  return rest.length <= 12;
+}
+function countAnswer(n) { return "على منصة نزاكر دلوقتي " + n.toLocaleString("en-US") + " طالب مسجل."; }
+
+/* ---------- الهاندلر ---------- */
+function json(res, code, obj) {
+  res.statusCode = code;
+  res.setHeader("Content-Type", "application/json; charset=utf-8");
+  res.setHeader("Cache-Control", "no-store");
+  res.end(JSON.stringify(obj));
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method === "OPTIONS") {
+    res.statusCode = 204;
+    res.setHeader("Allow", "POST, OPTIONS");
+    res.end();
+    return;
+  }
+
+  if (req.method === "GET") {
+    if (/[?&]ping=1/.test(String(req.url || ""))) {
+      const p = findProvider();
+      return json(res, 200, { ok: true, provider: p ? p.provider : null, model: p ? modelFor(p.provider)[0] : null, count: await studentCount() });
+    }
+    return json(res, 405, { ok: false, error: "Method not allowed" });
+  }
+
+  if (req.method !== "POST") return json(res, 405, { ok: false, error: "Method not allowed" });
+
+  let body = req.body;
+  if (typeof body === "string") {
+    try { body = JSON.parse(body); } catch (e) { return json(res, 500, { ok: false, error: "حصل خطأ في السيرفر." }); }
+  }
+  if (!body || typeof body !== "object") body = {};
+
+  const message = String(body.message || body.q || body.text || "").trim().slice(0, MAX_MSG);
+  if (!message) return json(res, 400, { ok: false, error: "اكتب سؤالك الأول." });
+
+  const grade = String(body.grade || "").trim().slice(0, 40);
+  const history = cleanHistory(body.history);
+  const accept = String((req.headers && (req.headers.accept || req.headers.Accept)) || "");
+  const stream = body.stream === true || accept.indexOf("text/event-stream") > -1;
+
+  const n = wantsCount(message) ? await studentCount() : null;
+
+  let system = PLATFORM;
+  if (grade) system += "\nالطالب في: " + grade + ".";
+  if (n != null) {
+    system += "\nعدد الطلاب المسجلين على المنصة حاليًا: " + n + " طالب. لو اتسألت عن عدد الطلاب استخدم الرقم ده بالظبط ومتقولش إنك مش عارف.";
+  }
+
+  // سؤال عن العدد بس: نرد من غير نداء موديل (أسرع وأدق)
+  if (n != null && isPureCount(message)) {
+    const answer = countAnswer(n);
+    if (!stream) return json(res, 200, { ok: true, answer });
+    res.statusCode = 200;
+    res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+    res.setHeader("Cache-Control", "no-cache, no-transform");
+    if (typeof res.flushHeaders === "function") res.flushHeaders();
+    res.write("data: " + JSON.stringify({ delta: answer }) + "\n\n");
+    res.write("data: " + JSON.stringify({ done: true, answer }) + "\n\n");
+    res.end();
+    return;
+  }
+
+  if (!findProvider()) {
+    return json(res, 500, { ok: false, error: "المساعد مش متظبط: مفتاح الموديل ناقص في إعدادات Vercel." });
+  }
+
+  if (!stream) {
+    try {
+      let answer = "";
+      for await (const d of askModel({ system, history, message, stream: false })) answer += d;
+      answer = answer.trim();
+      if (!answer) throw new Error("empty");
+      return json(res, 200, { ok: true, answer });
+    } catch (e) {
+      return json(res, 502, { ok: false, error: "المساعد مش راد دلوقتي. جرّب تاني بعد لحظة." });
+    }
+  }
+
+  res.statusCode = 200;
+  res.setHeader("Content-Type", "text/event-stream; charset=utf-8");
+  res.setHeader("Cache-Control", "no-cache, no-transform");
+  res.setHeader("Connection", "keep-alive");
+  res.setHeader("X-Accel-Buffering", "no");
+  if (typeof res.flushHeaders === "function") res.flushHeaders();
+
+  const send = (o) => { try { res.write("data: " + JSON.stringify(o) + "\n\n"); } catch (e) {} };
+  let full = "";
+  try {
+    for await (const d of askModel({ system, history, message, stream: true })) {
+      full += d;
+      send({ delta: d });
+    }
+    if (!full.trim()) throw new Error("empty");
+  } catch (e) {
+    if (!full.trim()) {
+      try {
+        let answer = "";
+        for await (const d of askModel({ system, history, message, stream: false })) answer += d;
+        if (answer.trim()) { full = answer.trim(); send({ delta: full }); }
+      } catch (e2) {}
+    }
+    if (!full.trim()) send({ error: "المساعد مش راد دلوقتي. جرّب تاني بعد لحظة." });
+  }
+  if (full.trim()) send({ done: true, answer: full.trim() });
+  res.end();
+};
