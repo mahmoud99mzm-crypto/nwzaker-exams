@@ -33,27 +33,66 @@ const PLATFORM = [
 ].join("\n");
 
 /* ---------- اختيار المزوّد ---------- */
-const EXPLICIT = [
-  ["gemini", ["GEMINI_API_KEY", "GOOGLE_API_KEY", "GOOGLE_GENERATIVE_AI_API_KEY", "GOOGLE_AI_API_KEY", "GEMINI_KEY"]],
-  ["groq", ["GROQ_API_KEY"]],
-  ["openrouter", ["OPENROUTER_API_KEY"]],
-  ["openai", ["OPENAI_API_KEY"]]
-];
+function redact(t) {
+  return String(t || "")
+    .replace(/AIza[0-9A-Za-z_\-]{10,}/g, "[redacted]")
+    .replace(/gsk_[0-9A-Za-z]{6,}/g, "[redacted]")
+    .replace(/sk-[0-9A-Za-z_\-]{6,}/g, "[redacted]")
+    .slice(0, 160);
+}
 
-function findProvider() {
-  const env = process.env || {};
-  for (const [provider, names] of EXPLICIT) {
-    for (const n of names) if (env[n] && String(env[n]).length > 10) return { provider, key: String(env[n]) };
-  }
-  // مفيش اسم معروف: نشوف شكل القيمة نفسها
-  for (const v of Object.values(env)) {
-    if (typeof v !== "string") continue;
-    if (/^AIza[0-9A-Za-z_\-]{35}$/.test(v)) return { provider: "gemini", key: v };
-    if (/^gsk_[0-9A-Za-z]{20,}$/.test(v)) return { provider: "groq", key: v };
-    if (/^sk-or-v1-/.test(v)) return { provider: "openrouter", key: v };
-    if (/^sk-[A-Za-z0-9_\-]{20,}$/.test(v)) return { provider: "openai", key: v };
-  }
+function providerOfName(n) {
+  const u = String(n).toUpperCase();
+  if (u.indexOf("GEMINI") > -1 || u.indexOf("GOOGLE_GEN") > -1) return "gemini";
+  if (u === "GOOGLE_API_KEY" || u === "GOOGLE_AI_API_KEY") return "gemini";
+  if (u.indexOf("GROQ") > -1) return "groq";
+  if (u.indexOf("OPENROUTER") > -1) return "openrouter";
+  if (u.indexOf("OPENAI") > -1 || u.indexOf("OPEN_AI") > -1) return "openai";
+  if (u.indexOf("DEEPSEEK") > -1) return "deepseek";
   return null;
+}
+
+function keyCandidates() {
+  const env = process.env || {};
+  const out = [];
+  const seen = new Set();
+  function add(name, provider, value) {
+    if (typeof value !== "string") return;
+    const key = value.trim();
+    if (key.length < 12 || /\s/.test(key)) return;
+    const id = provider + ":" + key.slice(0, 6) + key.length;
+    if (seen.has(id)) return;
+    seen.add(id);
+    out.push({ name, provider, key });
+  }
+  // 1) أسماء معروفة
+  for (const n of Object.keys(env)) {
+    const p = providerOfName(n);
+    if (p) add(n, p, env[n]);
+  }
+  // 2) شكل القيمة
+  for (const n of Object.keys(env)) {
+    const v = env[n];
+    if (typeof v !== "string") continue;
+    if (/^AIza[0-9A-Za-z_\-]{35}$/.test(v)) add(n, "gemini", v);
+    else if (/^gsk_/.test(v)) add(n, "groq", v);
+    else if (/^sk-or-v1-/.test(v)) add(n, "openrouter", v);
+    else if (/^sk-/.test(v)) add(n, "openai", v);
+  }
+  // 3) أسماء عامة (KEY/TOKEN) كآخر حل — بحد أقصى 3
+  let generic = 0;
+  for (const n of Object.keys(env)) {
+    if (generic >= 3) break;
+    const v = env[n];
+    if (typeof v !== "string" || out.some((c) => c.name === n)) continue;
+    if (!/KEY|TOKEN|SECRET/i.test(n)) continue;
+    if (v.length < 20 || v.length > 200 || /\s/.test(v)) continue;
+    if (/^(sb_|eyJ)/.test(v)) continue;
+    generic++;
+    add(n, "gemini", v);
+    add(n, "openai", v);
+  }
+  return out;
 }
 
 function modelFor(provider) {
@@ -142,52 +181,67 @@ function deltaOf(provider, obj) {
   return (ch.delta && ch.delta.content) || (ch.message && ch.message.content) || "";
 }
 
+let lastTrail = [];
 async function* askModel({ system, history, message, stream }) {
-  const prov = findProvider();
-  if (!prov) {
-    const e = new Error("no-provider");
-    e.code = "NO_PROVIDER";
+  const trail = [];
+  lastTrail = trail;
+  if (typeof fetch !== "function") {
+    trail.push({ status: "NO_FETCH" });
+    const e = new Error("no fetch");
+    e.code = "NO_FETCH";
     throw e;
   }
-  const models = modelFor(prov.provider);
+  const cands = keyCandidates();
+  if (!cands.length) {
+    trail.push({ status: "NO_KEY" });
+    const e = new Error("no key");
+    e.code = "NO_KEY";
+    throw e;
+  }
   let lastErr = null;
-  for (const model of models) {
-    try {
-      const r = await callOnce({ provider: prov.provider, key: prov.key, model, system, history, message, stream });
-      if (!stream) {
-        const data = await r.json();
-        const text = deltaOf(prov.provider, data);
-        if (!text) throw new Error("empty answer");
-        yield text;
-        return;
-      }
-      const reader = r.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      let got = false;
-      while (true) {
-        const chunk = await reader.read();
-        if (chunk.done) break;
-        buf += dec.decode(chunk.value, { stream: true });
-        let i;
-        while ((i = buf.indexOf("\n")) > -1) {
-          const line = buf.slice(0, i).trim();
-          buf = buf.slice(i + 1);
-          if (!line || line.indexOf("data:") !== 0) continue;
-          const raw = line.slice(5).trim();
-          if (!raw || raw === "[DONE]") continue;
-          let obj;
-          try { obj = JSON.parse(raw); } catch (e) { continue; }
-          const d = deltaOf(prov.provider, obj);
-          if (d) { got = true; yield d; }
+  for (const cand of cands) {
+    for (const model of modelFor(cand.provider)) {
+      try {
+        const r = await callOnce({ provider: cand.provider, key: cand.key, model, system, history, message, stream });
+        if (!stream) {
+          const data = await r.json();
+          const text = deltaOf(cand.provider, data);
+          if (!text) throw new Error("empty answer");
+          trail.push({ name: cand.name, provider: cand.provider, model, status: 200 });
+          yield text;
+          return;
         }
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        let got = false;
+        while (true) {
+          const chunk = await reader.read();
+          if (chunk.done) break;
+          buf += dec.decode(chunk.value, { stream: true });
+          let i;
+          while ((i = buf.indexOf("\n")) > -1) {
+            const line = buf.slice(0, i).trim();
+            buf = buf.slice(i + 1);
+            if (!line || line.indexOf("data:") !== 0) continue;
+            const raw = line.slice(5).trim();
+            if (!raw || raw === "[DONE]") continue;
+            let obj;
+            try { obj = JSON.parse(raw); } catch (e) { continue; }
+            const d = deltaOf(cand.provider, obj);
+            if (d) { got = true; yield d; }
+          }
+        }
+        if (!got) throw new Error("empty stream");
+        trail.push({ name: cand.name, provider: cand.provider, model, status: 200 });
+        return;
+      } catch (e) {
+        lastErr = e;
+        trail.push({ name: cand.name, provider: cand.provider, model, status: e && e.status ? e.status : "ERR", msg: redact(e && e.message) });
+        if (e && e.status && [400, 401, 403, 404, 429].indexOf(e.status) > -1) continue; // جرّب المرشّح اللي بعده
+        if (!e || !e.status) continue;
+        continue;
       }
-      if (!got) throw new Error("empty stream");
-      return;
-    } catch (e) {
-      lastErr = e;
-      if (e && (e.status === 404 || e.status === 400)) continue; // موديل مش متاح: جرّب اللي بعده
-      throw e;
     }
   }
   throw lastErr || new Error("model failed");
@@ -241,9 +295,33 @@ module.exports = async function handler(req, res) {
   }
 
   if (req.method === "GET") {
+    if (/[?&]diag=1/.test(String(req.url || ""))) {
+      let answer = null, err = null;
+      try {
+        let acc = "";
+        for await (const d of askModel({ system: "رد بكلمة واحدة بس.", history: [], message: "قول تمام", stream: false })) acc += d;
+        answer = acc.trim().slice(0, 40);
+      } catch (e) {
+        err = e && e.code ? e.code : redact(e && e.message);
+      }
+      return json(res, 200, {
+        ok: !!answer,
+        answer,
+        error: err,
+        candidates: keyCandidates().map((c) => ({ name: c.name, provider: c.provider, len: c.key.length })),
+        attempts: lastTrail,
+        count: await studentCount()
+      });
+    }
     if (/[?&]ping=1/.test(String(req.url || ""))) {
-      const p = findProvider();
-      return json(res, 200, { ok: true, provider: p ? p.provider : null, model: p ? modelFor(p.provider)[0] : null, count: await studentCount() });
+      const cands = keyCandidates();
+      return json(res, 200, {
+        ok: true,
+        candidates: cands.map((c) => ({ name: c.name, provider: c.provider })),
+        provider: cands.length ? cands[0].provider : null,
+        model: cands.length ? modelFor(cands[0].provider)[0] : null,
+        count: await studentCount()
+      });
     }
     return json(res, 405, { ok: false, error: "Method not allowed" });
   }
@@ -286,8 +364,8 @@ module.exports = async function handler(req, res) {
     return;
   }
 
-  if (!findProvider()) {
-    return json(res, 500, { ok: false, error: "المساعد مش متظبط: مفتاح الموديل ناقص في إعدادات Vercel." });
+  if (!keyCandidates().length) {
+    return json(res, 500, { ok: false, code: "NO_KEY", error: "المساعد مش متظبط: مفتاح الموديل ناقص في إعدادات Vercel." });
   }
 
   if (!stream) {
