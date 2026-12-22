@@ -1,12 +1,65 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#123c35"/><stop offset="0.55" stop-color="#0f766e"/><stop offset="1" stop-color="#14b8a6"/></linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1fd1b8"/>
+      <stop offset="0.45" stop-color="#0e8a7c"/>
+      <stop offset="1" stop-color="#07211d"/>
+    </linearGradient>
+    <radialGradient id="hi" cx="0.25" cy="0.15" r="0.7">
+      <stop offset="0" stop-color="#8ff5e2" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#8ff5e2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0.6" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dff7f1"/>
+    </linearGradient>
+    <linearGradient id="head" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#2ee6c4"/>
+      <stop offset="1" stop-color="#0f9e8c"/>
+    </linearGradient>
+    <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#123f39"/>
+      <stop offset="1" stop-color="#07211d"/>
+    </linearGradient>
+    <filter id="sh" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="10" result="b"/>
+      <feOffset in="b" dy="10" result="o"/>
+      <feFlood flood-color="#03211c" flood-opacity="0.55" result="c"/>
+      <feComposite in="c" in2="o" operator="in" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glow" x="-60%" y="-60%" width="220%" height="220%">
+      <feGaussianBlur stdDeviation="10" result="g"/>
+      <feMerge><feMergeNode in="g"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
   </defs>
-  <rect width="128" height="128" rx="30" fill="url(#g)"/>
-  <path d="M64 40 C54 33 38 32 24 35 L24 88 C38 85 54 86 64 93 Z" fill="#fff"/>
-  <path d="M64 40 C74 33 90 32 104 35 L104 88 C90 85 74 86 64 93 Z" fill="#d9f3ef"/>
-  <path d="M64 40 L64 93" stroke="#0f766e" stroke-width="3" fill="none"/>
-  <circle cx="92" cy="38" r="19" fill="#f59e0b" stroke="#fff" stroke-width="5"/>
-  <path d="M82.5 38.5 L89.5 45.5 L102 31" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M34 50 H54 M34 60 H54 M34 70 H50" stroke="#0f766e" stroke-width="3.5" stroke-linecap="round" opacity=".55"/>
+
+  <rect width="512" height="512" rx="128" fill="url(#bg)"/>
+  <rect width="512" height="512" rx="128" fill="url(#hi)"/>
+  <path d="M0 300 Q120 240 250 300 T512 260 L512 512 L0 512 Z" fill="#04211c" opacity="0.35"/>
+
+  <!-- كارت مايل -->
+  <g transform="translate(150,120) rotate(-8 110 140)" filter="url(#sh)">
+    <rect x="0" y="0" width="230" height="290" rx="34" fill="url(#card)"/>
+    <path d="M0 34 A34 34 0 0 1 34 0 H196 A34 34 0 0 1 230 34 V70 H0 Z" fill="url(#head)"/>
+    <circle cx="38" cy="34" r="12" fill="#ffffff" opacity="0.95"/>
+    <rect x="62" y="26" width="112" height="15" rx="7.5" fill="#ffffff" opacity="0.9"/>
+    <rect x="30" y="102" width="170" height="20" rx="10" fill="#bfe9e1"/>
+    <rect x="30" y="140" width="170" height="20" rx="10" fill="#bfe9e1"/>
+    <rect x="30" y="178" width="120" height="20" rx="10" fill="#bfe9e1"/>
+    <rect x="30" y="222" width="86" height="30" rx="15" fill="#14b8a6"/>
+  </g>
+
+  <!-- بادج الصح -->
+  <g transform="translate(352,346)" filter="url(#glow)">
+    <circle r="80" fill="url(#badge)" stroke="#2ee6c4" stroke-width="10"/>
+    <path d="M-32 4 L-8 30 L34 -20" fill="none" stroke="#2ee6c4" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+
+  <!-- لمعات -->
+  <g fill="#a9fff0" opacity="0.9">
+    <path d="M120 96 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6 z"/>
+    <path d="M424 168 l4 11 11 4 -11 4 -4 11 -4 -11 -11 -4 11 -4 z" opacity="0.75"/>
+    <path d="M96 372 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4 z" opacity="0.6"/>
+  </g>
 </svg>
