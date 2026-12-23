@@ -129,15 +129,21 @@ function nzTranslateAuthError(e) {
 }
 
 async function nzFinishLogin(sb, session, clean, grade, mode) {
-  // الصف بيتكتب في students كل مرة الطالب يدخل، مش أول مرة بس.
-  // ignoreDuplicates كانت بتسيب صف قديم من غير صف (أو بصف قديم) زي ما هو للأبد.
+  // الصف بيتحفظ من خلال دالة على السيرفر (nz_save_me) — الطالب مش بيقدر يكتب في الجدول مباشرة.
+  // لو الدالة لسه مش متعملة، بنجرب الطريقة القديمة عشان الدخول ميقفش.
   try {
-    const up = await sb.from("students").upsert(
-      { user_id: session.user.id, name: clean, grade },
-      { onConflict: "user_id" }
-    );
-    if (up && up.error) console.warn("students row upsert failed", up.error);
-  } catch (e) { console.warn("students row upsert failed", e); }
+    const r = await sb.rpc("nz_save_me", { p_name: clean, p_grade: grade });
+    if (r && r.error) {
+      console.warn("nz_save_me failed", r.error);
+      try {
+        const up = await sb.from("students").upsert(
+          { user_id: session.user.id, name: clean, grade },
+          { onConflict: "user_id" }
+        );
+        if (up && up.error) console.warn("students row upsert failed", up.error);
+      } catch (e) { console.warn("students row upsert failed", e); }
+    }
+  } catch (e) { console.warn("nz_save_me failed", e); }
   try { localStorage.setItem(nzKnownKey(clean, grade), "1"); } catch (e) {}
   return { user: session.user, name: clean, grade, mode };
 }
@@ -214,11 +220,12 @@ window.myGrade = async () => {
   // لو الكتابة اترفضت، الصف لسه محفوظ في الحساب والصفحات بتشتغل عادي.
   if (grade && !rowGrade) {
     try {
-      const payload = { user_id: user.id, grade };
-      if (name) payload.name = name;
-      const up = await sb.from("students").upsert(payload, { onConflict: "user_id" });
-      if (up && up.error) console.warn("students grade upsert failed", up.error);
-    } catch (e) { console.warn("students grade upsert failed", e); }
+      const r = await sb.rpc("nz_save_me", { p_name: name || "طالب", p_grade: grade });
+      if (r && r.error) {
+        const up = await sb.from("students").upsert({ user_id: user.id, name: name || "طالب", grade }, { onConflict: "user_id" });
+        if (up && up.error) console.warn("students grade save failed", up.error);
+      }
+    } catch (e) { console.warn("students grade save failed", e); }
   }
   return { name, grade, source: rowGrade ? "students" : (metaGrade ? "account" : "none"), readError };
 };
@@ -236,11 +243,15 @@ window.setMyGrade = async (grade) => {
   const name = meta.full_name || meta.name || "";
   let savedInStudents = false;
   try {
-    const payload = { user_id: user.id, grade: g };
-    if (name) payload.name = name;
-    const up = await sb.from("students").upsert(payload, { onConflict: "user_id" });
-    if (up && !up.error) savedInStudents = true;
-    else if (up && up.error) console.warn("students grade save failed", up.error);
+    // الحفظ من خلال دالة على السيرفر — الطالب مش بيكتب في الجدول مباشرة
+    const r = await sb.rpc("nz_save_me", { p_name: name || "طالب", p_grade: g });
+    if (r && !r.error) savedInStudents = true;
+    else {
+      console.warn("nz_save_me failed", r && r.error);
+      const up = await sb.from("students").upsert({ user_id: user.id, name: name || "طالب", grade: g }, { onConflict: "user_id" });
+      if (up && !up.error) savedInStudents = true;
+      else if (up && up.error) console.warn("students grade save failed", up.error);
+    }
   } catch (e) { console.warn("students grade save failed", e); }
   const u = await sb.auth.updateUser({ data: { grade: g } });
   if (u && u.error) throw nzAuthError("save", "مقدرناش نحفظ صفك: " + u.error.message);
