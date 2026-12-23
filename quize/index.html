@@ -98,18 +98,21 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
 </style>
 <style>
 @media (max-width:700px){.site-header > a[href="login.html"]{display:inline-flex!important;align-items:center}}
-/* شعار المنصة واسمها أكبر — والاسم جنب الشعار على سطر واحد */
-.site-header .brand{font-size:1.55rem;display:inline-flex;align-items:center;gap:.55em;white-space:nowrap;line-height:1.15}
-/* اللوجو بقى <img> جوّه الهيدر نفسه، مش خلفية CSS، عشان يظهر مهما كان ملف الستايل */
+/* شعار المنصة واسمها أكبر — والاسم جنب الشعار على سطر واحد.
+   فيه ستايل قديم في styles.css بيخفي الاسم على الموبايل ويحط «nwzaker-exams» مكانه،
+   فكل حاجة هنا بـ!important وبمقاسات px عشان ميتأثرش بأي قاعدة قديمة. */
+.site-header .brand{font-size:1.55rem!important;display:inline-flex!important;align-items:center!important;gap:.5em!important;white-space:nowrap!important;line-height:1.15!important;letter-spacing:0!important}
 .site-header .brand::before{display:none!important;content:none!important}
-.site-header .brand .nz-logo{width:2.05em;height:2.05em;flex:none;display:block;object-fit:contain}
+.site-header .brand::after{content:none!important;display:none!important}
+.site-header .brand .nz-logo{width:40px!important;height:40px!important;flex:none!important;display:block!important;object-fit:contain!important;margin:0!important}
+.site-header .brand span{display:inline!important;font-size:1.05rem!important;opacity:.85!important}
 .site-header .brand span{font-size:1.05rem;white-space:nowrap}
 @media (max-width:700px){
-  .site-header .brand{font-size:1.05rem;gap:.45em}
-  .site-header .brand .nz-logo{width:1.9em;height:1.9em}
-  .site-header .brand span{font-size:.82rem}
+  .site-header .brand{font-size:1.02rem!important;gap:.4em!important}
+  .site-header .brand .nz-logo{width:30px!important;height:30px!important}
+  .site-header .brand span{font-size:.8rem!important}
 }
-@media (max-width:420px){.site-header .brand span{display:none}}
+@media (max-width:420px){.site-header .brand span{display:none!important}}
 </style>
 </head>
 <body>
