@@ -113,7 +113,7 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
       <a class="button button-small button-outline" href="profile.html">حسابي</a>
       <a class="button button-small button-outline" href="login.html">دخول الطالب</a>
     </nav>
-    <a class="button button-small" href="login.html" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#3b2400;font-weight:800;white-space:nowrap;box-shadow:0 6px 16px rgba(245,158,11,.35);flex:none;margin-inline-start:10px">تسجيل الدخول</a>
+    <a id="nzLoginCta" class="button button-small" href="login.html" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#3b2400;font-weight:800;white-space:nowrap;box-shadow:0 6px 16px rgba(245,158,11,.35);flex:none;margin-inline-start:10px">تسجيل الدخول</a>
   </header>
 
   <main class="page-shell">
@@ -330,5 +330,32 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
   <script src="nz-plus.js"></script>
 <script src="duhha-plus.js"></script>
 <script src="duhha-exam.js"></script>
+<script>
+/* الزرار العلوي: «تسجيل الدخول» لو مش داخل، و«حسابي» لو داخل */
+(function () {
+  var el = document.getElementById("nzLoginCta");
+  if (!el) return;
+  function paint(user) {
+    if (user) { el.textContent = "حسابي"; el.setAttribute("href", "profile.html"); }
+    else { el.textContent = "تسجيل الدخول"; el.setAttribute("href", "login.html"); }
+  }
+  var tries = 0;
+  (function wait() {
+    var sb = window.supabaseClient;
+    if (!sb || !sb.auth) {
+      if (++tries < 40) return setTimeout(wait, 100);
+      return;
+    }
+    try {
+      sb.auth.getSession().then(function (r) {
+        paint(r && r.data && r.data.session && r.data.session.user);
+      }).catch(function () {});
+      if (sb.auth.onAuthStateChange) {
+        sb.auth.onAuthStateChange(function (_e, sess) { paint(sess && sess.user); });
+      }
+    } catch (e) {}
+  })();
+})();
+</script>
 </body>
 </html>
