@@ -100,11 +100,13 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
 @media (max-width:700px){.site-header > a[href="login.html"]{display:inline-flex!important;align-items:center}}
 /* شعار المنصة واسمها أكبر — والاسم جنب الشعار على سطر واحد */
 .site-header .brand{font-size:1.55rem;display:inline-flex;align-items:center;gap:.55em;white-space:nowrap;line-height:1.15}
-.site-header .brand::before{flex:none;margin-inline-end:0;width:2em;height:2em}
+/* اللوجو بقى <img> جوّه الهيدر نفسه، مش خلفية CSS، عشان يظهر مهما كان ملف الستايل */
+.site-header .brand::before{display:none!important;content:none!important}
+.site-header .brand .nz-logo{width:2.05em;height:2.05em;flex:none;display:block;object-fit:contain}
 .site-header .brand span{font-size:1.05rem;white-space:nowrap}
 @media (max-width:700px){
   .site-header .brand{font-size:1.05rem;gap:.45em}
-  .site-header .brand::before{width:1.9em;height:1.9em}
+  .site-header .brand .nz-logo{width:1.9em;height:1.9em}
   .site-header .brand span{font-size:.82rem}
 }
 @media (max-width:420px){.site-header .brand span{display:none}}
@@ -114,13 +116,12 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
 
   <header class="site-header">
   
-    <a class="brand" href="index.html">nwzaker-exam <span>- امتحانات وفيديوهات</span></a>
+    <a class="brand" href="index.html"><img class="nz-logo" src="logo.svg" alt="شعار نزاكر" width="34" height="34">nwzaker-exam <span>- امتحانات وفيديوهات</span></a>
     <nav class="form-actions">
       
       <a class="button button-small button-outline" href="study.html">مذاكرة</a>
       <a class="button button-small button-outline" href="games.html">ألعاب</a>
       <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
-      <a id="nzAccountLink" class="button button-small button-outline" href="profile.html" style="display:none">حسابي</a>
     </nav>
     <a id="nzLoginCta" class="button button-small" href="login.html" style="background:linear-gradient(135deg,#fbbf24,#f59e0b);color:#3b2400;font-weight:800;white-space:nowrap;box-shadow:0 6px 16px rgba(245,158,11,.35);flex:none;margin-inline-start:10px">تسجيل الدخول</a>
   </header>
@@ -151,9 +152,10 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
       <div id="examList" class="exam-grid"></div>
     </section>
   </main>
-  <footer class="site-footer"> تطوير واعداد:eng.mahmoud ahmed abdelaziz </footer>
+  <footer class="site-footer">nwzaker-exam تطوير واعداد:eng.mahmoud donkol </footer>
 
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="supabase-js.min.js"></script>
+  <script>if(!window.supabase){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/scr'+'ipt>');}</script>
   <script src="supabase.js"></script>
   <script src="helpers.js"></script>
   <script src="Script.js"></script>
@@ -344,14 +346,11 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
 (function () {
   var el = document.getElementById("nzLoginCta");
   if (!el) return;
-  var acc = document.getElementById("nzAccountLink");
   function paint(user) {
     if (user) {
       el.textContent = "حسابي"; el.setAttribute("href", "profile.html");
-      if (acc) acc.style.display = "";
     } else {
       el.textContent = "تسجيل الدخول"; el.setAttribute("href", "login.html");
-      if (acc) acc.style.display = "none";
     }
   }
   var tries = 0;
