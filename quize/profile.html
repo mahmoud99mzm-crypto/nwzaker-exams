@@ -67,8 +67,11 @@
     const err = r.error || v.error || a.error;
     if (err) { msg.textContent = "تعذر تحميل البيانات: " + err.message + " (تأكد من تشغيل migration.sql)"; msg.className = "notice error"; return; }
     msg.textContent = ""; document.getElementById("content").classList.remove("hidden");
-    document.getElementById("who").textContent = user.user_metadata?.full_name || user.user_metadata?.name || "طالب";
+    // الاسم: من بيانات الحساب، ولو مش موجودة من جدول students (اللي بيتسجل وقت الدخول)
     const me = await window.myGrade();
+    const metaName = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || "";
+    const myName = String(metaName || (me && me.name) || "").trim();
+    document.getElementById("who").textContent = myName || "طالب";
     const myGradeKey = window.normGrade(me && me.grade);
     document.getElementById("email").textContent = myGradeKey ? window.gradeLabel(myGradeKey) : "لسه محددتش صفك";
 
