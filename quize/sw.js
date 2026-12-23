@@ -1,8 +1,8 @@
 /* نزاكر - service worker: يخلي الموقع يفتح من غير نت ويشتغل كتطبيق */
-const CACHE = "nz-cache-v1";
+const CACHE = "nz-cache-v2";
 const CORE = [
   "./index.html", "./study.html", "./games.html", "./videos.html", "./profile.html",
-  "./styles.css", "./extras.js", "./helpers.js", "./supabase.js", "./logo.svg",
+  "./styles.css", "./extras.js", "./helpers.js", "./supabase.js", "./supabase-js.min.js", "./logo.svg",
   "./icon-192.png", "./icon-512.png"
 ];
 
