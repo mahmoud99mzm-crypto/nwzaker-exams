@@ -57,6 +57,13 @@
 .dh-in:focus{outline:none;border-color:#14b8a6;box-shadow:0 0 0 3px rgba(20,184,166,.15)}
 .dh-send{border:0;border-radius:12px;padding:0 14px;background:#0f766e;color:#fff;font-family:inherit;font-weight:700;font-size:.9rem;cursor:pointer}
 .dh-send:disabled{opacity:.5;cursor:wait}
+.dh-gate{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center;padding:22px 14px}
+.dh-gate[hidden]{display:none}
+.dh-gate svg{width:36px;height:36px;color:#0f766e}
+.dh-gate b{font-size:.95rem;color:#14302b}
+.dh-gate p{margin:0;font-size:.82rem;color:#5b7570;line-height:1.7;max-width:250px}
+.dh-gate a{display:inline-block;margin-top:6px;background:#0f766e;color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;font-weight:700;font-size:.86rem}
+.dh-gate a:hover{background:#0b5d57}
 @media (max-width:420px){#dh-panel{left:8px;width:calc(100vw - 16px);max-height:70vh;max-height:70dvh}}
 @media (max-width:299px){#dh-label{display:none}#dh-panel{bottom:calc(88px + env(safe-area-inset-bottom))}}
 `;
@@ -124,6 +131,12 @@
     '<button type="button" class="dh-x" aria-label="اقفل الشات">&times;</button>' +
     "</div>" +
     '<div class="dh-body" id="dh-body"></div>' +
+    '<div class="dh-gate" id="dh-gate" hidden>' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>' +
+    '<b>لازم تسجل دخولك الأول</b>' +
+    '<p>المساعد متاح للطلاب المسجّلين بس. سجّل دخولك وارجع اسأل براحتك.</p>' +
+    '<a href="login.html">تسجيل الدخول</a>' +
+    "</div>" +
     '<div class="dh-chips" id="dh-chips"></div>' +
     '<form class="dh-foot" id="dh-form">' +
     '<input class="dh-in" id="dh-in" type="text" placeholder="اكتب سؤالك هنا..." autocomplete="off" enterkeyhint="send" aria-label="سؤالك">' +
@@ -333,6 +346,43 @@
   var formEl = panel.querySelector("#dh-form");
   var inputEl = panel.querySelector("#dh-in");
   var sendEl = panel.querySelector("#dh-send");
+  var gateEl = panel.querySelector("#dh-gate");
+  var formEl0 = panel.querySelector("#dh-form");
+  var authed = null; // null = لسه مش عارفين، true = داخل، false = مش داخل
+
+  function paintAuth() {
+    var gated = authed === false;
+    if (gateEl) gateEl.hidden = !gated;
+    if (chipsEl) chipsEl.style.display = gated ? "none" : "";
+    if (bodyEl) bodyEl.style.display = gated ? "none" : "";
+    if (inputEl) inputEl.placeholder = gated ? "سجّل دخولك الأول عشان تسأل..." : "اكتب سؤالك هنا...";
+  }
+
+  function greet() {
+    if (started) return;
+    started = true;
+    bubble("أهلاً، أنا دحيح. اسألني في أي حاجة في المنهج، أو اكتبلي المسألة وأنا أحلها معاك خطوة بخطوة.", "bot");
+    addChips();
+  }
+
+  function checkAuth() {
+    var sb = window.supabaseClient;
+    if (!sb || !sb.auth) { authed = null; paintAuth(); return; }
+    try {
+      sb.auth.getSession().then(function (r) {
+        authed = !!(r && r.data && r.data.session && r.data.session.user);
+        paintAuth();
+        if (authed && panel.classList.contains("dh-open")) greet();
+      }).catch(function () { authed = null; paintAuth(); });
+      if (sb.auth.onAuthStateChange) {
+        sb.auth.onAuthStateChange(function (_evt, sess) {
+          authed = !!(sess && sess.user);
+          paintAuth();
+          if (authed && panel.classList.contains("dh-open")) greet();
+        });
+      }
+    } catch (e) { authed = null; paintAuth(); }
+  }
   var closeEl = panel.querySelector(".dh-x");
 
   var history = [];
@@ -378,6 +428,12 @@
 
   function send(text) {
     if (busy) return;
+    if (authed === false) {
+      paintAuth();
+      inputEl.value = "";
+      if (gateEl) gateEl.scrollIntoView({ block: "nearest" });
+      return;
+    }
     var q = String(text || "").trim();
     if (!q) return;
     bubble(q, "me");
@@ -485,11 +541,9 @@
     requestAnimationFrame(placePanel);
     setTimeout(placePanel, 120);
     btn.setAttribute("aria-expanded", "true");
-    if (!started) {
-      started = true;
-      bubble("أهلاً، أنا دحيح. اسألني في أي حاجة في المنهج، أو اكتبلي المسألة وأنا أحلها معاك خطوة بخطوة.", "bot");
-      addChips();
-    }
+    checkAuth();
+    paintAuth();
+    if (authed !== false) greet();
     setTimeout(ensureVisible, 60);
     setTimeout(ensureVisible, 260);
     setTimeout(function () { inputEl.focus(); }, 120);
@@ -541,4 +595,10 @@
     e.preventDefault();
     send(inputEl.value);
   });
+
+  // اعرف حالة الدخول بدري، وجرّب تاني بعد ما Supabase يتحمّل
+  checkAuth();
+  setTimeout(checkAuth, 700);
+  setTimeout(checkAuth, 1800);
+  window.addEventListener("load", checkAuth);
 })();
