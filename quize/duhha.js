@@ -6,16 +6,10 @@
   var API = "/api/duhha";
   // Duhha photo. Same picture is the logo on his Duhha site, so try that first,
   // then the same file next to index.html, then duhha.*, then the drawn robot.
+  // صورة المساعد: أيقونة نزاكر (كتاب ونجمة) — ملف واحد جوّه الموقع.
   var FACES = [
-    "https://mahmoud-ai-three.vercel.app/fhmha-logo.png",
-    "/quize/fhmha-logo.png",
-    "/quize/fhmha-logo.jpg",
-    "/quize/fhmha-logo.jpeg",
-    "/quize/fhmha-logo.webp",
-    "/quize/duhha.png",
-    "/quize/duhha.jpg",
-    "/quize/duhha.jpeg",
-    "/quize/duhha.webp",
+    "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImJnMiIgeDE9IjAiIHkxPSIwIiB4Mj0iMSIgeTI9IjEiPgogICAgICA8c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMwYTNhMzQiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNGI4YTYiLz4KICAgIDwvbGluZWFyR3JhZGllbnQ+CiAgPC9kZWZzPgogIDxjaXJjbGUgY3g9IjI1NiIgY3k9IjI1NiIgcj0iMjU2IiBmaWxsPSJ1cmwoI2JnMikiLz4KICA8IS0tINmD2KrYp9ioINmF2YHYqtmI2K0g2YXYqNiz2ZHYtyAtLT4KICA8cGF0aCBkPSJNMjU2IDE5MCBDMjI2IDE2MCAxNzYgMTUwIDEzMiAxNTYgTDEzMiAzNTAgQzE3NiAzNDQgMjI2IDM1NCAyNTYgMzg0IFoiIGZpbGw9IiNmZmZmZmYiIG9wYWNpdHk9IjAuOTYiLz4KICA8cGF0aCBkPSJNMjU2IDE5MCBDMjg2IDE2MCAzMzYgMTUwIDM4MCAxNTYgTDM4MCAzNTAgQzMzNiAzNDQgMjg2IDM1NCAyNTYgMzg0IFoiIGZpbGw9IiNmZmZmZmYiIG9wYWNpdHk9IjAuODIiLz4KICA8cGF0aCBkPSJNMjU2IDE5MCBMMjU2IDM4NCIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjEwIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz4KICA8cGF0aCBkPSJNMTY0IDIxNCBDMTk2IDIxMCAyMjQgMjE2IDI0NCAyMzIiIHN0cm9rZT0iIzBmNzY2ZSIgc3Ryb2tlLW9wYWNpdHk9IjAuNTUiIHN0cm9rZS13aWR0aD0iOSIgc3Ryb2tlLWxpbmVjYXA9InJvdW5kIiBmaWxsPSJub25lIi8+CiAgPHBhdGggZD0iTTE2NCAyNTQgQzE5NiAyNTAgMjI0IDI1NiAyNDQgMjcyIiBzdHJva2U9IiMwZjc2NmUiIHN0cm9rZS1vcGFjaXR5PSIwLjU1IiBzdHJva2Utd2lkdGg9IjkiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgZmlsbD0ibm9uZSIvPgogIDxwYXRoIGQ9Ik0zNDggMjE0IEMzMTYgMjEwIDI4OCAyMTYgMjY4IDIzMiIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utb3BhY2l0eT0iMC4zNSIgc3Ryb2tlLXdpZHRoPSI5IiBzdHJva2UtbGluZWNhcD0icm91bmQiIGZpbGw9Im5vbmUiLz4KICA8IS0tINi02LHYp9ix2KkgLS0+CiAgPHBhdGggZD0iTTM3MiAxNTAgbDEwIDI0IDI2IDQgLTE5IDE4IDUgMjYgLTIyIC0xMiAtMjIgMTIgNSAtMjYgLTE5IC0xOCAyNiAtNCB6IiBmaWxsPSIjZmJiZjI0Ii8+Cjwvc3ZnPgo=",
+    "/quize/bot-avatar.svg",
   ];
 
   var ROBOT =
@@ -30,17 +24,17 @@
 
   var css = `
 #dh-wrap{position:fixed;left:8px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:99990;display:flex;flex-direction:column;align-items:center;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;will-change:left,top}
-#dh-btn{width:58px;height:58px;padding:0;border:0;border-radius:50%;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#8b5cf6,#6366f1 55%,#22d3ee);box-shadow:0 10px 26px rgba(99,102,241,.45);transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent;touch-action:none}
+#dh-btn{width:58px;height:58px;padding:0;border:0;border-radius:50%;overflow:hidden;cursor:pointer;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#0a3a34,#14b8a6);box-shadow:0 10px 26px rgba(99,102,241,.45);transition:transform .15s ease,box-shadow .15s ease;-webkit-tap-highlight-color:transparent;touch-action:none}
 #dh-btn:hover{transform:translateY(-2px)}
 #dh-btn:active{transform:scale(.96)}
 #dh-btn svg{width:32px;height:32px;display:block}
-.dh-face{width:100%;height:100%;object-fit:cover;object-position:50% 40%;border-radius:50%;display:block;transform:scale(2.4);transform-origin:50% 12%}
+.dh-face{width:100%;height:100%;object-fit:cover;object-position:50% 50%;border-radius:50%;display:block}
 #dh-label{font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;font-size:11px;font-weight:700;line-height:1;padding:5px 9px;border-radius:999px;background:#123c35;color:#fff;box-shadow:0 4px 12px rgba(18,60,53,.28);white-space:nowrap;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none}
 #dh-btn[aria-expanded="true"]{box-shadow:0 0 0 3px rgba(139,92,246,.3),0 10px 26px rgba(99,102,241,.45)}
 #dh-panel{position:fixed;left:12px;bottom:calc(108px + env(safe-area-inset-bottom));width:min(370px,calc(100vw - 24px));max-height:min(72vh,560px);z-index:99991;display:none;flex-direction:column;background:#fff;border:1px solid #e1ebe8;border-radius:18px;box-shadow:0 18px 50px rgba(18,60,53,.28);overflow:hidden;direction:rtl;text-align:right;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif}
 #dh-panel.dh-open{display:flex}
 .dh-head{display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#123c35,#0f766e);color:#fff}
-.dh-av{width:34px;height:34px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#8b5cf6,#6366f1 55%,#22d3ee);display:flex;align-items:center;justify-content:center;flex:none}
+.dh-av{width:34px;height:34px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#0a3a34,#14b8a6);display:flex;align-items:center;justify-content:center;flex:none}
 .dh-av svg{width:22px;height:22px;display:block}
 .dh-t b{font-size:.98rem;font-weight:800;display:block;line-height:1.25}
 .dh-t small{font-size:.72rem;opacity:.85;display:block}
