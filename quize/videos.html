@@ -27,14 +27,25 @@
   <script src="supabase.js"></script>
   <script src="helpers.js"></script>
   <script>
-  (async () => {
-    const msg = document.getElementById("msg"), grid = document.getElementById("grid");
-    const sb = window.supabaseClient;
+  (function () {
+  const msg = document.getElementById("msg"), grid = document.getElementById("grid");
+  const sb = window.supabaseClient;
+
+  // بنستنى الجلسة والصف: بعد التسجيل بتبقى لسه بتترجع من الشبكة،
+  // وده كان بيخلي الصفحة تعرض حاجة غلط لحد ما الطالب يعمل ريفريش.
+  async function paint() {
+    if (!sb) return;
     const { data: sess } = await sb.auth.getSession();
-    const uid = sess?.session?.user?.id;
+    const uid = sess && sess.session && sess.session.user && sess.session.user.id;
     if (!uid) { msg.innerHTML = 'سجّل دخولك بالاسم والصف عشان تشوف فيديوهات صفك. <a href="login.html">دخول الطالب</a>'; return; }
-    const me = await window.myGrade();
-    const grade = window.normGrade(me && me.grade);
+
+    let me = null, grade = null;
+    for (let i = 0; i < 4 && !grade; i++) {
+      try { me = await window.myGrade(); } catch (e) { me = null; }
+      grade = window.normGrade(me && me.grade);
+      if (!grade) await new Promise((r) => setTimeout(r, 400));
+    }
+    grid.innerHTML = "";
     // من غير صف معروف مفيش عرض لكل الفيديوهات: بنطلب من الطالب يختار صفه
     if (!grade) {
       msg.className = "notice";
@@ -65,6 +76,14 @@
       });
       grid.append(card);
     });
+  }
+
+  paint();
+  try {
+    if (sb && sb.auth && sb.auth.onAuthStateChange) {
+      sb.auth.onAuthStateChange(function () { paint(); });
+    }
+  } catch (e) {}
   })();
   </script>
   <script src="extras.js" defer></script>
