@@ -489,3 +489,25 @@
     (document.head || document.documentElement).appendChild(s);
   } catch (e) {}
 })();
+
+/* إخفاء الآلة الحاسبة أثناء الامتحان فقط */
+(function () {
+  try {
+    var st = document.createElement('style');
+    st.textContent = 'body.nz-in-exam .nz-calc-btn,body.nz-in-exam .nz-calc{display:none!important}';
+    document.head.appendChild(st);
+    function sync() {
+      var q = document.getElementById('quizContent');
+      var on = !!(q && !q.classList.contains('hidden'));
+      document.body.classList.toggle('nz-in-exam', on);
+    }
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', sync);
+    } else { sync(); }
+    var q = document.getElementById('quizContent');
+    if (q && window.MutationObserver) {
+      new MutationObserver(sync).observe(q, { attributes: true, attributeFilter: ['class'] });
+    }
+    window.addEventListener('hashchange', sync);
+  } catch (e) {}
+})();
