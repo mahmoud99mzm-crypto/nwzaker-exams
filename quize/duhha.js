@@ -33,11 +33,12 @@
 #dh-btn[aria-expanded="true"]{box-shadow:0 0 0 3px rgba(139,92,246,.3),0 10px 26px rgba(99,102,241,.45)}
 #dh-panel{position:fixed;left:12px;bottom:calc(108px + env(safe-area-inset-bottom));width:min(370px,calc(100vw - 24px));max-height:min(72vh,560px);z-index:99991;display:none;flex-direction:column;background:#fff;border:1px solid #e1ebe8;border-radius:18px;box-shadow:0 18px 50px rgba(18,60,53,.28);overflow:hidden;direction:rtl;text-align:right;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif}
 #dh-panel.dh-open{display:flex}
-.dh-head{display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#123c35,#0f766e);color:#fff}
+.dh-head{display:flex;align-items:center;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#123c35,#0f766e);color:#fff;flex-wrap:nowrap}
 .dh-av{width:34px;height:34px;border-radius:50%;overflow:hidden;background:linear-gradient(135deg,#0a3a34,#14b8a6);display:flex;align-items:center;justify-content:center;flex:none}
 .dh-av svg{width:22px;height:22px;display:block}
-.dh-t b{font-size:.98rem;font-weight:800;display:block;line-height:1.25}
-.dh-t small{font-size:.72rem;opacity:.85;display:block}
+.dh-t{flex:1 1 auto;min-width:0;overflow:hidden}
+.dh-t b{font-size:.98rem;font-weight:800;display:block;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dh-t small{font-size:.72rem;opacity:.85;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .dh-x{margin-inline-start:auto;background:rgba(255,255,255,.16);border:0;color:#fff;width:30px;height:30px;border-radius:9px;font-size:20px;line-height:1;cursor:pointer;flex:none;font-family:inherit}
 .dh-body{flex:1;overflow-y:auto;padding:12px;background:#f7fbfa;display:flex;flex-direction:column;gap:8px;min-height:130px;-webkit-overflow-scrolling:touch}
 .dh-msg{max-width:86%;padding:8px 12px;border-radius:14px;font-size:.9rem;line-height:1.7;white-space:pre-wrap;overflow-wrap:break-word}
@@ -64,8 +65,10 @@
 .dh-gate p{margin:0;font-size:.82rem;color:#5b7570;line-height:1.7;max-width:250px}
 .dh-gate a{display:inline-block;margin-top:6px;background:#0f766e;color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;font-weight:700;font-size:.86rem}
 .dh-gate a:hover{background:#0b5d57}
-.dh-count{margin-inline-start:auto;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;font-size:12px;font-weight:800;line-height:1;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;letter-spacing:.5px;flex:none;direction:ltr;unicode-bidi:isolate}
-.dh-count.dh-full{background:#fbbf24;color:#14302b}
+.dh-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 12px;background:#eef7f5;border-bottom:1px solid #dbeae7;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;font-size:.72rem;font-weight:700;color:#0f766e}
+.dh-count{direction:ltr;unicode-bidi:isolate;font-weight:800;background:#0f766e;color:#fff;padding:3px 10px;border-radius:999px;font-size:.72rem;letter-spacing:.4px}
+.dh-bar.dh-full .dh-count{background:#fbbf24;color:#14302b}
+@media (max-width:400px){.dh-t small{display:none}}
 @media (max-width:420px){#dh-panel{left:8px;width:calc(100vw - 16px);max-height:70vh;max-height:70dvh}}
 @media (max-width:299px){#dh-label{display:none}#dh-panel{bottom:calc(88px + env(safe-area-inset-bottom))}}
 `;
@@ -130,9 +133,9 @@
     '<div class="dh-head">' +
     '<span class="dh-av"></span>' +
     '<span class="dh-t"><b>دحيح</b><small>اسألني في أي حاجة في المنهج</small></span>' +
-    '<span class="dh-count" id="dh-count" dir="ltr" aria-label="عدد أسئلتك النهاردة">0 / 12</span>' +
     '<button type="button" class="dh-x" aria-label="اقفل الشات">&times;</button>' +
     "</div>" +
+    '<div class="dh-bar" id="dh-bar"><span>أسئلتك النهاردة</span><b class="dh-count" id="dh-count" dir="ltr">0 / 12</b></div>' +
     '<div class="dh-body" id="dh-body"></div>' +
     '<div class="dh-gate" id="dh-gate" hidden>' +
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.2" fill="currentColor" stroke="none"/></svg>' +
@@ -362,7 +365,7 @@
     usedToday = used;
     if (!countEl) return;
     countEl.textContent = used + " / " + lim;
-    countEl.classList.toggle("dh-full", used >= lim);
+    if (countEl.parentNode) countEl.parentNode.classList.toggle("dh-full", used >= lim);
   }
 
   // بيقرا العدد الحالي من غير ما يزوّده (عشان العداد يبان صح أول ما يفتح)
