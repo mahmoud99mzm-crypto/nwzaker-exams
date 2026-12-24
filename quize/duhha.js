@@ -64,6 +64,8 @@
 .dh-gate p{margin:0;font-size:.82rem;color:#5b7570;line-height:1.7;max-width:250px}
 .dh-gate a{display:inline-block;margin-top:6px;background:#0f766e;color:#fff;text-decoration:none;padding:10px 20px;border-radius:999px;font-weight:700;font-size:.86rem}
 .dh-gate a:hover{background:#0b5d57}
+.dh-count{margin-inline-start:auto;font-family:"Cairo","Segoe UI",Tahoma,Arial,sans-serif;font-size:12px;font-weight:800;line-height:1;padding:5px 9px;border-radius:999px;background:rgba(255,255,255,.18);color:#fff;letter-spacing:.5px;flex:none;direction:ltr;unicode-bidi:isolate}
+.dh-count.dh-full{background:#fbbf24;color:#14302b}
 @media (max-width:420px){#dh-panel{left:8px;width:calc(100vw - 16px);max-height:70vh;max-height:70dvh}}
 @media (max-width:299px){#dh-label{display:none}#dh-panel{bottom:calc(88px + env(safe-area-inset-bottom))}}
 `;
@@ -128,6 +130,7 @@
     '<div class="dh-head">' +
     '<span class="dh-av"></span>' +
     '<span class="dh-t"><b>دحيح</b><small>اسألني في أي حاجة في المنهج</small></span>' +
+    '<span class="dh-count" id="dh-count" dir="ltr" aria-label="عدد أسئلتك النهاردة">0 / 12</span>' +
     '<button type="button" class="dh-x" aria-label="اقفل الشات">&times;</button>' +
     "</div>" +
     '<div class="dh-body" id="dh-body"></div>' +
@@ -349,6 +352,47 @@
   var gateEl = panel.querySelector("#dh-gate");
   var formEl0 = panel.querySelector("#dh-form");
   var authed = null; // null = لسه مش عارفين، true = داخل، false = مش داخل
+  var countEl = panel.querySelector("#dh-count");
+  var DAY_LIMIT = 12;   // عدد أسئلة الطالب في اليوم
+  var usedToday = null;
+
+  function paintCount(used, lim) {
+    lim = lim || DAY_LIMIT;
+    used = Math.max(0, Math.min(used || 0, lim));
+    usedToday = used;
+    if (!countEl) return;
+    countEl.textContent = used + " / " + lim;
+    countEl.classList.toggle("dh-full", used >= lim);
+  }
+
+  // بيقرا العدد الحالي من غير ما يزوّده (عشان العداد يبان صح أول ما يفتح)
+  function peekCount() {
+    var sb = window.supabaseClient;
+    if (!sb || !sb.rpc) return;
+    try {
+      sb.rpc("nz_duhha_take", { p_limit: DAY_LIMIT, p_peek: true }).then(function (r) {
+        if (!r || r.error || !r.data) return;
+        var row = Array.isArray(r.data) ? r.data[0] : r.data;
+        if (row) paintCount(row.used, row.lim);
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  // بياخد سؤال من رصيد اليوم. لو الدالة مش موجودة في الداتا بيز، بيسيب الطالب يكمل.
+  function takeOne() {
+    var sb = window.supabaseClient;
+    if (!sb || !sb.rpc) return Promise.resolve(true);
+    try {
+      return sb.rpc("nz_duhha_take", { p_limit: DAY_LIMIT }).then(function (r) {
+        if (!r || r.error || !r.data) return true;
+        var row = Array.isArray(r.data) ? r.data[0] : r.data;
+        if (!row) return true;
+        var lim = row.lim || DAY_LIMIT;
+        paintCount(row.used || 0, lim);
+        return !!row.allowed;
+      }).catch(function () { return true; });
+    } catch (e) { return Promise.resolve(true); }
+  }
 
   function paintAuth() {
     var gated = authed === false;
@@ -372,6 +416,7 @@
       sb.auth.getSession().then(function (r) {
         authed = !!(r && r.data && r.data.session && r.data.session.user);
         paintAuth();
+        if (authed) peekCount();
         if (authed && panel.classList.contains("dh-open")) greet();
       }).catch(function () { authed = null; paintAuth(); });
       if (sb.auth.onAuthStateChange) {
@@ -436,6 +481,17 @@
     }
     var q = String(text || "").trim();
     if (!q) return;
+    inputEl.value = "";
+    takeOne().then(function (ok) {
+      if (!ok) {
+        bubble("خلصت الـ" + DAY_LIMIT + " سؤال بتوع النهاردة. ارجع بكرة الصبح وأنا معاك.", "bot", true);
+        return;
+      }
+      doSend(q);
+    });
+  }
+
+  function doSend(q) {
     bubble(q, "me");
     chipsEl.innerHTML = "";
     inputEl.value = "";
@@ -543,7 +599,7 @@
     btn.setAttribute("aria-expanded", "true");
     checkAuth();
     paintAuth();
-    if (authed !== false) greet();
+    if (authed !== false) { greet(); peekCount(); }
     setTimeout(ensureVisible, 60);
     setTimeout(ensureVisible, 260);
     setTimeout(function () { inputEl.focus(); }, 120);
