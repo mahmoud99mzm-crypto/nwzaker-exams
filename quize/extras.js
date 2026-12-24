@@ -287,13 +287,18 @@
         var s = await sb.auth.getSession(); var u = s.data && s.data.session && s.data.session.user; if (!u) return;
         var today = cairoDate(), key = "daily:" + u.id, st = window.nzData.load(key, {});
         if (st.date === today && st.done) { addDailyPill(null, st); return; }
-        var me = window.myGrade ? await window.myGrade() : null, grade = (me && me.grade) || "x";
-        // سؤال اليوم بقى بييجي من السيرفر، من غير الإجابة الصحيحة
-        var r = await sb.rpc("nz_daily_question", { p_grade: grade, p_day: today });
+        var me = window.myGrade ? await window.myGrade() : null, grade = (me && me.grade) || null;
+        // مفيش صف معروف؟ منعرضش سؤال اليوم خالص بدل ما نعرض سؤال صف تاني
+        if (!grade) return;
+        // سؤال اليوم من السيرفر، ومحدد بصف الطالب نفسه
+        var r = await sb.rpc("nz_daily_question_v2", { p_grade: grade, p_day: today });
         var q = (!r.error && r.data && r.data.id) ? r.data : null;
         if (!q) {
-          // الدالة لسه مش متعملة في الداتابيز؟ نجيب بالطريقة القديمة لحد ما تتشغل
-          var old = await sb.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option, explanation").order("created_at", { ascending: true });
+          // لو الدالة الجديدة لسه مش متعملة: نجيب من امتحانات صفه هو بس
+          var ex = await sb.from("exams").select("id").in("grade", [grade, "all"]);
+          var ids = (ex && !ex.error && Array.isArray(ex.data)) ? ex.data.map(function (e) { return e.id; }) : [];
+          if (!ids.length) return;
+          var old = await sb.from("questions").select("question_text, option_a, option_b, option_c, option_d, correct_option, explanation, exam_id").in("exam_id", ids);
           if (old.error || !old.data) return;
           var pool = old.data.filter(function (x) { return x.question_text && ["a", "b", "c", "d"].indexOf(String(x.correct_option).toLowerCase()) > -1 && window.nzData.optionTexts(x).length >= 2; });
           if (!pool.length) return;
