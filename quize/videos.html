@@ -7,6 +7,17 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<style>
+  .vid-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+  .vid-chip{font:inherit;font-size:14px;padding:7px 14px;border-radius:999px;border:1px solid rgba(14,138,124,.35);background:#fff;color:#0e8a7c;cursor:pointer;text-decoration:none;display:inline-flex;gap:6px;align-items:center;line-height:1}
+  .vid-chip b{font-weight:700;opacity:.6;font-size:12px}
+  .vid-section{margin:0 0 34px;scroll-margin-top:80px}
+  .vid-subject{display:flex;align-items:center;gap:10px;font-size:20px;margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid rgba(14,138,124,.18)}
+  .vid-subject:before{content:"";width:6px;height:22px;border-radius:3px;background:#0e8a7c;display:inline-block;flex:none}
+  .vid-subject span{font-size:13px;font-weight:400;color:#6b7b78}
+  .video-card .thumb .play{bottom:10px;left:10px;transform:none;padding:7px 14px;font-size:13px;line-height:1;white-space:nowrap;border-radius:999px;background:rgba(14,138,124,.92)}
+  @media (max-width:600px){ .vid-subject{font-size:17px} .vid-chip{font-size:13px;padding:6px 12px} }
+</style>
 </head>
 <body>
   <header class="site-header">
@@ -21,6 +32,7 @@
   <main class="page-shell">
     <div class="section-heading"><h1>فيديوهات الشرح</h1><span id="count" class="muted"></span></div>
     <p id="msg" class="notice" role="status">جاري التحميل...</p>
+    <div id="chips" class="vid-chips"></div>
     <div id="grid" class="video-grid"></div>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -28,54 +40,134 @@
   <script src="helpers.js"></script>
   <script>
   (function () {
-  const msg = document.getElementById("msg"), grid = document.getElementById("grid");
+  const msg = document.getElementById("msg"), grid = document.getElementById("grid"), chips = document.getElementById("chips");
   const sb = window.supabaseClient;
 
-  // بنستنى الجلسة والصف: بعد التسجيل بتبقى لسه بتترجع من الشبكة،
-  // وده كان بيخلي الصفحة تعرض حاجة غلط لحد ما الطالب يعمل ريفريش.
+  // ترتيب المواد: بنحسب كلمات مفتاحية في العنوان ونحط الفيديو في المادة اللي جمعت أعلى نتيجة
+  const SUBJECTS = [
+    ["عربي",    ["عربي","عربية","نحو","نصوص","قراءة","املاء","تعبير","بلاغة","ادب","شعر"]],
+    ["علوم",    ["علوم","ساينس","science","فيزياء","كيمياء","احياء"]],
+    ["رياضيات", ["رياضيات","رياضه","ماث","math","جبر","هندسه","هندسة","حساب","تفاضل","تكامل","احصاء","ضرب","قسمه","جمع","طرح","اعداد","كسور","وحدات","بيانات","معادله","معادلات","محيط","مساحه","زوايا","مثلث","تناسب","نسبه","وقت"]],
+    ["دراسات",  ["دراسات","تاريخ","جغرافيا"]],
+    ["إنجليزي", ["انجليزي","انجليزيه","english","انجلش"]],
+    ["دين",     ["دين","دينيه","اسلاميه","اسلامي","قران","تفسير","حديث","سيره"]],
+    ["كمبيوتر", ["كمبيوتر","تكنولوجيا","برمجه","برمجة","حاسب","ict"]]
+  ];
+  // الكلمات القوية وزنها ١٠ والضعيفة ١، عشان كلمة زي "وقت" متغلبش كلمة "علوم"
+  const STRONG = {};
+  ["عربي","عربية","علوم","ساينس","science","فيزياء","كيمياء","احياء","رياضيات","رياضه","ماث","math","دراسات","تاريخ","جغرافيا","انجليزي","انجليزيه","english","دين","قران","تفسير","حديث","كمبيوتر","تكنولوجيا","برمجه","برمجة"].forEach(function (k) { STRONG[k] = 1; });
+
+  function norm(t) {
+    return String(t == null ? "" : t).normalize("NFKC")
+      .replace(/[\u064B-\u0652\u0640]/g, "")
+      .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/اعدادي/g, " ")          // "إعدادي" مش "أعداد"
+      .replace(/\s+/g, " ").trim().toLowerCase();
+  }
+  const SUBJ_NORM = SUBJECTS.map(function (s) { return [s[0], s[1].map(norm)]; });
+
+  function subjectOf(title) {
+    const t = norm(title);
+    let best = "فيديوهات تانية", bestScore = 0;
+    for (let i = 0; i < SUBJ_NORM.length; i++) {
+      const kws = SUBJ_NORM[i][1];
+      let sc = 0;
+      for (let j = 0; j < kws.length; j++) {
+        if (t.indexOf(kws[j]) > -1) sc += (STRONG[kws[j]] ? 10 : 1);
+      }
+      if (sc > bestScore) { bestScore = sc; best = SUBJ_NORM[i][0]; }
+    }
+    return best;
+  }
+
+  let running = false, pending = false;
   async function paint() {
     if (!sb) return;
-    const { data: sess } = await sb.auth.getSession();
-    const uid = sess && sess.session && sess.session.user && sess.session.user.id;
-    if (!uid) { msg.innerHTML = 'سجّل دخولك بالاسم والصف عشان تشوف فيديوهات صفك. <a href="login.html">دخول الطالب</a>'; return; }
+    if (running) { pending = true; return; }
+    running = true;
+    try {
+      const { data: sess } = await sb.auth.getSession();
+      const uid = sess && sess.session && sess.session.user && sess.session.user.id;
+      if (!uid) { msg.innerHTML = 'سجّل دخولك بالاسم والصف عشان تشوف فيديوهات صفك. <a href="login.html">دخول الطالب</a>'; running = false; return; }
 
-    let me = null, grade = null;
-    for (let i = 0; i < 4 && !grade; i++) {
-      try { me = await window.myGrade(); } catch (e) { me = null; }
-      grade = window.normGrade(me && me.grade);
-      if (!grade) await new Promise((r) => setTimeout(r, 400));
-    }
-    grid.innerHTML = "";
-    // من غير صف معروف مفيش عرض لكل الفيديوهات: بنطلب من الطالب يختار صفه
-    if (!grade) {
-      msg.className = "notice";
-      msg.innerHTML = 'لسه مش عارفين صفك، فمش بنعرضلك فيديوهات. اختار صفك من <a href="profile.html">حسابي</a> وهتلاقي فيديوهات صفك هنا.';
-      document.getElementById("count").textContent = "";
-      return;
-    }
-    document.querySelector("h1").textContent = "فيديوهات " + window.gradeLabel(grade);
-    const { data, error } = await sb.from("videos").select("*").in("grade", [grade, "all"]).order("created_at", { ascending: false });
-    if (error) { msg.textContent = "تعذر تحميل الفيديوهات: " + error.message; msg.className = "notice error"; return; }
-    if (!data.length) { msg.textContent = "لسه مفيش فيديوهات لـ " + window.gradeLabel(grade) + "."; return; }
-    msg.textContent = "";
-    document.getElementById("count").textContent = data.length + " فيديو";
-    data.forEach((v) => {
-      const id = youtubeId(v.youtube_url);
-      const card = document.createElement("article");
-      card.className = "card video-card";
-      card.innerHTML = `<h3>${esc(v.title)}</h3>` +
-        (id ? `<div class="thumb"><img class="thumb-img" loading="lazy" alt="" src="https://img.youtube.com/vi/${id}/hqdefault.jpg"  onerror='https://img.youtube.com/vi/${id}/mqdefault.jpg'"><button class="button play" type="button">▶ تشغيل الفيديو</button></div>` : `<p class="error">رابط غير صالح</p>`) +
-        (v.description ? `<p class="muted">${esc(v.description)}</p>` : "");
-      const btn = card.querySelector(".play");
-      if (btn) btn.addEventListener("click", async () => {
-        card.querySelector(".thumb").innerHTML = `<iframe src="https://www.youtube.com/embed/${id}?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
-        if (uid) {
-          await sb.from("video_views").insert({ user_id: uid, video_id: v.id });
-          logActivity("watch_video", v.title);
-        }
+      let me = null, grade = null;
+      for (let i = 0; i < 4 && !grade; i++) {
+        try { me = await window.myGrade(); } catch (e) { me = null; }
+        grade = window.normGrade(me && me.grade);
+        if (!grade) await new Promise((r) => setTimeout(r, 400));
+      }
+      grid.innerHTML = "";
+      chips.innerHTML = "";
+      if (!grade) {
+        msg.className = "notice";
+        msg.innerHTML = 'لسه مش عارفين صفك، فمش بنعرضلك فيديوهات. اختار صفك من <a href="profile.html">حسابي</a> وهتلاقي فيديوهات صفك هنا.';
+        document.getElementById("count").textContent = "";
+        running = false;
+        return;
+      }
+      document.querySelector("h1").textContent = "فيديوهات " + window.gradeLabel(grade);
+      const { data, error } = await sb.from("videos").select("*").in("grade", [grade, "all"]).order("created_at", { ascending: false });
+      if (error) { msg.textContent = "تعذر تحميل الفيديوهات: " + error.message; msg.className = "notice error"; running = false; return; }
+      if (!data.length) { msg.textContent = "لسه مفيش فيديوهات لـ " + window.gradeLabel(grade) + "."; running = false; return; }
+      msg.textContent = "";
+      document.getElementById("count").textContent = data.length + " فيديو في " + "مواد";
+
+      // تجميع
+      const groups = new Map();
+      data.forEach(function (v) {
+        const s = subjectOf(v.title);
+        if (!groups.has(s)) groups.set(s, []);
+        groups.get(s).push(v);
       });
-      grid.append(card);
-    });
+      const order = SUBJECTS.map(function (s) { return s[0]; }).concat(["فيديوهات تانية"]);
+      const ordered = order.filter(function (s) { return groups.has(s); });
+
+      ordered.forEach(function (subj, idx) {
+        const items = groups.get(subj);
+        const anchorId = "subj-" + idx;
+
+        const chip = document.createElement("a");
+        chip.className = "vid-chip";
+        chip.href = "#" + anchorId;
+        chip.innerHTML = esc(subj) + " <b>" + items.length + "</b>";
+        chips.append(chip);
+
+        const section = document.createElement("section");
+        section.className = "vid-section";
+        section.id = anchorId;
+        const h = document.createElement("h2");
+        h.className = "vid-subject";
+        h.innerHTML = esc(subj) + " <span>" + items.length + " فيديو</span>";
+        section.append(h);
+
+        const g = document.createElement("div");
+        g.className = "video-grid";
+
+        items.forEach(function (v) {
+          const id = youtubeId(v.youtube_url);
+          const card = document.createElement("article");
+          card.className = "card video-card";
+          card.innerHTML = "<h3>" + esc(v.title) + "</h3>" +
+            (id ? '<div class="thumb"><img class="thumb-img" loading="lazy" alt="" src="https://img.youtube.com/vi/' + id + '/hqdefault.jpg" onerror="this.onerror=null;this.src=\'https://img.youtube.com/vi/' + id + '/mqdefault.jpg\'"><button class="button play" type="button">▶ تشغيل</button></div>' : '<p class="error">رابط غير صالح</p>') +
+            (v.description ? '<p class="muted">' + esc(v.description) + "</p>" : "");
+          const btn = card.querySelector(".play");
+          if (btn) btn.addEventListener("click", async function () {
+            card.querySelector(".thumb").innerHTML = '<iframe src="https://www.youtube.com/embed/' + id + '?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+            if (uid) {
+              await sb.from("video_views").insert({ user_id: uid, video_id: v.id });
+              logActivity("watch_video", v.title);
+            }
+          });
+          g.append(card);
+        });
+
+        section.append(g);
+        grid.append(section);
+      });
+    } finally {
+      running = false;
+      if (pending) { pending = false; paint(); }
+    }
   }
 
   paint();
