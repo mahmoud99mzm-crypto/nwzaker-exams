@@ -123,6 +123,31 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
 }
 @media (max-width:420px){.site-header .brand span{display:none!important}}
 </style>
+<style>
+.hero canvas#nzHeroFx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:0;opacity:.95}
+.nz-search{margin:0 0 14px}
+.nz-search input{width:100%;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:15px;color:inherit;box-shadow:0 2px 10px rgba(18,60,53,.06)}
+.nz-search input:focus{outline:none;border-color:#0e8a7c;box-shadow:0 0 0 3px rgba(14,138,124,.15)}
+.nz-vres{margin:18px 0 0}
+.nz-vres h3{margin:0 0 12px;font-size:1.1rem;display:flex;align-items:center;gap:8px}
+.nz-vres h3:before{content:"";width:5px;height:18px;border-radius:3px;background:#0e8a7c;display:inline-block}
+.nz-vrow{display:flex;gap:12px;align-items:center;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--card);margin-bottom:10px;text-decoration:none;color:inherit}
+.nz-vrow img{width:112px;height:63px;object-fit:cover;border-radius:9px;flex:none;background:#0e8a7c22}
+.nz-vrow span{font-size:14px;line-height:1.5}
+.nz-vrow:hover{border-color:#0e8a7c}
+.nz-search-empty{margin:8px 0 0;color:var(--muted)}
+@keyframes nzRise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.exam-card{animation:nzRise .5s ease backwards}
+.exam-card:nth-child(2){animation-delay:.05s}
+.exam-card:nth-child(3){animation-delay:.1s}
+.exam-card:nth-child(4){animation-delay:.15s}
+.exam-card:nth-child(5){animation-delay:.2s}
+.exam-card:nth-child(6){animation-delay:.25s}
+.exam-card:nth-child(7){animation-delay:.3s}
+.exam-card:nth-child(8){animation-delay:.35s}
+@media (prefers-reduced-motion: reduce){.exam-card{animation:none}}
+@media (prefers-reduced-motion: reduce){.hero canvas#nzHeroFx{display:none}}
+</style>
 </head>
 <body>
 
@@ -140,6 +165,7 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
 
   <main class="page-shell">
     <section class="hero">
+      <canvas id="nzHeroFx" aria-hidden="true"></canvas>
       
       <p class="eyebrow">اختبر معلوماتك</p>
       <h1>جاهز تبدأ امتحانك؟</h1>
@@ -160,11 +186,14 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
         <h2 id="examsTitle">الامتحانات المتاحة</h2>
         <span id="examCount" class="muted"></span>
       </div>
+      <div class="nz-search"><input id="nzExamSearch" type="search" autocomplete="off" placeholder="دوّر على امتحان بالاسم…"></div>
       <p id="statusMessage" class="notice" role="status">جاري تحميل الامتحانات...</p>
+      <p id="nzSearchEmpty" class="nz-search-empty" style="display:none">مفيش امتحان بالاسم ده.</p>
       <div id="examList" class="exam-grid"></div>
+      <div id="nzVideoResults" class="nz-vres" style="display:none"></div>
     </section>
   </main>
-  <footer class="site-footer"> تطوير واعداد:eng.Mahmoud  </footer>
+  <footer class="site-footer">تطوير وإعداد: eng. Mahmoud Donkol</footer>
 
   <script src="supabase-js.min.js"></script>
   <script>if(!window.supabase){document.write('<scr'+'ipt src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"><\/scr'+'ipt>');}</script>
@@ -381,6 +410,124 @@ html.nz-dark .nztt-empty{border-color:var(--line)}
       }
     } catch (e) {}
   })();
+})();
+</script>
+<script>
+(function(){
+  var c = document.getElementById('nzHeroFx');
+  if(!c || !c.getContext) return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  var ctx = c.getContext('2d');
+  var W=0,H=0,pts=[],raf=null;
+  function resize(){
+    var r = c.parentElement.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio||1, 2);
+    W = Math.max(1, Math.round(r.width)); H = Math.max(1, Math.round(r.height));
+    c.width = Math.round(W*dpr); c.height = Math.round(H*dpr);
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    var n = Math.round(Math.min(70, Math.max(22, (W*H)/16000)));
+    pts = [];
+    for(var i=0;i<n;i++) pts.push({x:Math.random()*W, y:Math.random()*H, vx:(Math.random()-.5)*0.28, vy:(Math.random()-.5)*0.28, r:1+Math.random()*1.7});
+  }
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    var i,j,a,b,dx,dy,d2,o;
+    for(i=0;i<pts.length;i++){
+      var p=pts[i];
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0||p.x>W) p.vx*=-1;
+      if(p.y<0||p.y>H) p.vy*=-1;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.2832);
+      ctx.fillStyle='rgba(255,255,255,.5)'; ctx.fill();
+    }
+    for(i=0;i<pts.length;i++){
+      for(j=i+1;j<pts.length;j++){
+        a=pts[i]; b=pts[j];
+        dx=a.x-b.x; dy=a.y-b.y; d2=dx*dx+dy*dy;
+        if(d2<12000){
+          o=(1-d2/12000)*0.26;
+          ctx.strokeStyle='rgba(255,255,255,'+o.toFixed(3)+')';
+          ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+        }
+      }
+    }
+    raf=requestAnimationFrame(draw);
+  }
+  resize(); draw();
+  window.addEventListener('resize', function(){ cancelAnimationFrame(raf); resize(); draw(); });
+})();
+</script>
+
+<script>
+(function(){
+  function norm(t){
+    return String(t==null?"":t).normalize("NFKC")
+      .replace(/[\u064B-\u0652\u0640]/g,"")
+      .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
+      .replace(/\s+/g," ").trim().toLowerCase();
+  }
+  var input = document.getElementById("nzExamSearch");
+  var list = document.getElementById("examList");
+  var empty = document.getElementById("nzSearchEmpty");
+  var vbox = document.getElementById("nzVideoResults");
+  if(!input || !list) return;
+
+  var vids = null;
+  function loadVideos(){
+    if (vids) return Promise.resolve(vids);
+    var sb = window.supabaseClient;
+    if (!sb) { vids = []; return Promise.resolve(vids); }
+    return (async function(){
+      try{
+        var grade = null;
+        try { if (window.myGrade) { var me = await window.myGrade(); grade = window.normGrade ? window.normGrade(me && me.grade) : null; } } catch(e){}
+        var q = sb.from("videos").select("id,title,grade,youtube_url");
+        if (grade) q = q.in("grade", [grade, "all"]);
+        var r = await q;
+        vids = (r && r.data) || [];
+      } catch(e){ vids = []; }
+      return vids;
+    })();
+  }
+  function ytId(u){ var m = String(u||"").match(/(?:v=|youtu\.be\/|embed\/)([A-Za-z0-9_-]{11})/); return m ? m[1] : null; }
+  function renderVideos(q){
+    if (!vbox) return;
+    if (!q || !vids || !vids.length) { vbox.style.display = "none"; vbox.innerHTML = ""; return; }
+    var hits = vids.filter(function(v){ return norm(v.title).indexOf(q) > -1; }).slice(0, 6);
+    if (!hits.length) { vbox.style.display = "none"; vbox.innerHTML = ""; return; }
+    var html = '<h3>فيديوهات (' + hits.length + ')</h3>';
+    hits.forEach(function(v){
+      var id = ytId(v.youtube_url);
+      html += '<a class="nz-vrow" href="videos.html">' +
+        (id ? '<img loading="lazy" alt="" src="https://img.youtube.com/vi/' + id + '/mqdefault.jpg">' : '') +
+        '<span>' + String(v.title || "") + '</span></a>';
+    });
+    vbox.innerHTML = html;
+    vbox.style.display = "";
+  }
+  function apply(){
+    var q = norm(input.value);
+    var cards = list.querySelectorAll(".exam-card");
+    var shown = 0;
+    for (var i=0;i<cards.length;i++){
+      var c = cards[i];
+      var h = c.querySelector("h3");
+      var hit = !q || norm(h ? h.textContent : "").indexOf(q) > -1;
+      c.style.display = hit ? "" : "none";
+      if (hit) shown++;
+    }
+    var secs = list.querySelectorAll(".subject-sec");
+    for (var j=0;j<secs.length;j++){
+      var any = secs[j].querySelector('.exam-card:not([style*="display: none"])');
+      secs[j].style.display = any ? "" : "none";
+    }
+    if (empty) empty.style.display = (q && shown === 0 && !(vbox && vbox.style.display !== "none")) ? "" : "none";
+    if (q) { loadVideos().then(function(){ renderVideos(q); }); }
+    else if (vbox) { vbox.style.display = "none"; vbox.innerHTML = ""; }
+  }
+  input.addEventListener("input", apply);
+  new MutationObserver(apply).observe(list, { childList: true });
 })();
 </script>
 </body>

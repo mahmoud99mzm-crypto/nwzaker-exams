@@ -8,6 +8,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <style>
+  .vid-search{margin:0 0 16px}
+  .vid-search input{width:100%;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:15px;color:inherit;box-shadow:0 2px 10px rgba(18,60,53,.06)}
+  .vid-search input:focus{outline:none;border-color:#0e8a7c;box-shadow:0 0 0 3px rgba(14,138,124,.15)}
   .vid-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
   .vid-chip{font:inherit;font-size:14px;padding:7px 14px;border-radius:999px;border:1px solid rgba(14,138,124,.35);background:#fff;color:#0e8a7c;cursor:pointer;text-decoration:none;display:inline-flex;gap:6px;align-items:center;line-height:1}
   .vid-chip b{font-weight:700;opacity:.6;font-size:12px}
@@ -32,8 +35,10 @@
   <main class="page-shell">
     <div class="section-heading"><h1>فيديوهات الشرح</h1><span id="count" class="muted"></span></div>
     <p id="msg" class="notice" role="status">جاري التحميل...</p>
+    <div class="vid-search"><input id="nzVidSearch" type="search" autocomplete="off" placeholder="دوّر على فيديو بالاسم…"></div>
     <div id="chips" class="vid-chips"></div>
-    <div id="grid" class="video-grid"></div>
+    <div id="grid"></div>
+    <p id="nzVidEmpty" class="muted" style="display:none">مفيش فيديو بالاسم ده.</p>
   </main>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase.js"></script>
@@ -110,7 +115,7 @@
       if (error) { msg.textContent = "تعذر تحميل الفيديوهات: " + error.message; msg.className = "notice error"; running = false; return; }
       if (!data.length) { msg.textContent = "لسه مفيش فيديوهات لـ " + window.gradeLabel(grade) + "."; running = false; return; }
       msg.textContent = "";
-      document.getElementById("count").textContent = data.length + " فيديو في " + "مواد";
+      document.getElementById("count").textContent = data.length + " فيديو";
 
       // تجميع
       const groups = new Map();
@@ -179,5 +184,40 @@
   })();
   </script>
   <script src="extras.js" defer></script>
+<script>
+(function(){
+  function norm(t){
+    return String(t==null?"":t).normalize("NFKC")
+      .replace(/[\u064B-\u0652\u0640]/g,"")
+      .replace(/[أإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه")
+      .replace(/\s+/g," ").trim().toLowerCase();
+  }
+  var input = document.getElementById("nzVidSearch");
+  var grid = document.getElementById("grid");
+  var empty = document.getElementById("nzVidEmpty");
+  var chips = document.getElementById("chips");
+  if(!input || !grid) return;
+  function apply(){
+    var q = norm(input.value);
+    var cards = grid.querySelectorAll(".video-card");
+    var shown = 0;
+    for (var i=0;i<cards.length;i++){
+      var h = cards[i].querySelector("h3");
+      var hit = !q || norm(h ? h.textContent : "").indexOf(q) > -1;
+      cards[i].style.display = hit ? "" : "none";
+      if (hit) shown++;
+    }
+    var secs = grid.querySelectorAll(".vid-section");
+    for (var j=0;j<secs.length;j++){
+      var any = secs[j].querySelector('.video-card:not([style*="display: none"])');
+      secs[j].style.display = any ? "" : "none";
+    }
+    if (empty) empty.style.display = (q && shown === 0) ? "" : "none";
+    if (chips) chips.style.display = q ? "none" : "";
+  }
+  input.addEventListener("input", apply);
+  new MutationObserver(apply).observe(grid, { childList: true });
+})();
+</script>
 </body>
 </html>
