@@ -273,8 +273,9 @@
     }
     new MutationObserver(group).observe(list, { childList: true }); group();
     (async function () { try { var sb = window.supabaseClient; if (!sb) return; var s = await sb.auth.getSession(); var u = s.data && s.data.session && s.data.session.user; if (!u) return;
-      var r = await sb.from("exam_results").select("score,total").eq("user_id", u.id); if (r.error || !r.data) return;
-      $("#nzS2").textContent = r.data.length; var tot = 0, sc = 0; r.data.forEach(function (x) { tot += +x.total || 0; sc += +x.score || 0; }); $("#nzS3").textContent = tot ? Math.round(sc / tot * 100) + "%" : "-"; } catch (e) {} })();
+      var r = await sb.from("exam_results").select("exam_id,score,total").eq("user_id", u.id); if (r.error || !r.data) return;
+      var seen = {}; r.data.forEach(function (x) { seen[String(x.exam_id)] = 1; });
+      $("#nzS2").textContent = Object.keys(seen).length; var tot = 0, sc = 0; r.data.forEach(function (x) { tot += +x.total || 0; sc += +x.score || 0; }); $("#nzS3").textContent = tot ? Math.round(sc / tot * 100) + "%" : "-"; } catch (e) {} })();
   }
   // ---- سؤال اليوم (للصف، نفس السؤال لكل طلاب الصف في اليوم) ----
   function cairoDate() { try { return new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" }); } catch (e) { return new Date().toISOString().slice(0, 10); } }
@@ -510,4 +511,180 @@
     }
     window.addEventListener('hashchange', sync);
   } catch (e) {}
+})();
+
+
+/* ===== بحث شامل في المنصة: زرار صغير في الهيدر + خانة بحث بتدوّر على أي حاجة =====
+   بيشتغل لوحده على أي صفحة فيها هيدر. مبيغيّرش أي منطق تاني في الموقع. */
+(function () {
+  if (window.__nzsSearch) return; window.__nzsSearch = 1;
+  var p = location.pathname;
+  if (/questions\.html|login\.html|admin\.html|result\.html|review\.html/.test(p)) return;
+  var nav = document.querySelector("header.site-header nav.form-actions") || document.querySelector("header.site-header nav");
+  if (!nav) return;
+
+  var CSS = [
+    ".nzs-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:999px;border:1.5px solid var(--line,#e1ebe8);background:#fff;color:var(--brand,#0f766e);cursor:pointer;flex:0 0 auto;transition:border-color .15s,background .15s}",
+    ".nzs-btn:hover{border-color:var(--brand2,#14b8a6);background:#f0fdfa}",
+    ".nzs-ov{position:fixed;inset:0;z-index:2147482000;background:rgba(6,24,22,.55);display:none;align-items:flex-start;justify-content:center;padding:60px 12px 20px}",
+    ".nzs-ov.on{display:flex}",
+    ".nzs-sheet{width:100%;max-width:560px;background:var(--card,#fff);border-radius:20px;box-shadow:0 24px 60px rgba(6,40,36,.28);overflow:hidden;animation:nzsIn .16s ease both}",
+    "@keyframes nzsIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}",
+    ".nzs-top{display:flex;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line,#e1ebe8)}",
+    ".nzs-top .nzs-ico{flex:0 0 auto;color:var(--brand,#0f766e);display:inline-flex}",
+    ".nzs-in{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:1rem;color:var(--ink,#14302b);padding:6px 0}",
+    ".nzs-x{border:0;background:#eef5f3;color:#5f7a74;width:30px;height:30px;border-radius:999px;font-size:18px;line-height:1;cursor:pointer;flex:0 0 auto}",
+    ".nzs-res{max-height:min(60vh,440px);overflow:auto;padding:4px 0 8px}",
+    ".nzs-sec{display:flex;align-items:center;justify-content:space-between;padding:10px 16px 5px;font-size:.78rem;font-weight:800;color:var(--muted,#5f7a74)}",
+    ".nzs-sec em{font-style:normal;font-weight:700;background:#e6f4f1;color:#0f766e;border-radius:999px;padding:1px 8px}",
+    ".nzs-r{display:flex;flex-direction:column;gap:2px;padding:9px 16px;text-decoration:none;color:inherit;border-right:3px solid transparent}",
+    ".nzs-r:hover,.nzs-r.on{background:#f0faf8;border-right-color:var(--brand2,#14b8a6)}",
+    ".nzs-t{font-weight:700;font-size:.97rem;color:var(--ink,#14302b);line-height:1.5}",
+    ".nzs-m{font-size:.78rem;color:var(--muted,#5f7a74)}",
+    ".nzs-empty{padding:26px 16px;text-align:center;color:var(--muted,#5f7a74);font-size:.95rem}",
+    ".nzs-foot{padding:8px 16px 12px;font-size:.75rem;color:var(--muted,#5f7a74);border-top:1px solid var(--line,#e1ebe8)}",
+    ".nz-search,.vid-search{display:none!important}",
+    "html.nz-dark .nzs-btn{background:#12211f;border-color:#24413d;color:#5eead4}",
+    "html.nz-dark .nzs-sheet{background:#0f2321}",
+    "html.nz-dark .nzs-t{color:#e6f4f1}",
+    "html.nz-dark .nzs-r:hover,html.nz-dark .nzs-r.on{background:#122e2a}",
+    "html.nz-dark .nzs-sec em{background:#123a35;color:#5eead4}",
+    "html.nz-dark .nzs-x{background:#17302c;color:#9dbcb6}",
+    "@media (max-width:640px){header.site-header{position:relative}.nzs-btn{position:absolute;inset-inline-end:14px;top:11px}}"
+  ].join("");
+  var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
+
+  var ICON = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.7-3.7"></path></svg>';
+
+  var btn = document.createElement("button");
+  btn.type = "button"; btn.className = "nzs-btn"; btn.setAttribute("aria-label", "بحث");
+  btn.innerHTML = ICON;
+  nav.appendChild(btn);
+
+  var ov = document.createElement("div");
+  ov.className = "nzs-ov";
+  ov.innerHTML = '<div class="nzs-sheet" role="dialog" aria-modal="true" aria-label="بحث">' +
+    '<div class="nzs-top"><span class="nzs-ico">' + ICON + '</span>' +
+    '<input class="nzs-in" type="search" autocomplete="off" placeholder="دوّر على أي حاجة: امتحان، فيديو، صفحة…">' +
+    '<button class="nzs-x" type="button" aria-label="إغلاق">×</button></div>' +
+    '<div class="nzs-res"></div></div>';
+  document.body.appendChild(ov);
+  var input = ov.querySelector(".nzs-in"), res = ov.querySelector(".nzs-res");
+
+  function norm(t) {
+    return String(t == null ? "" : t).normalize("NFKC")
+      .replace(/[\u064B-\u0652\u0640]/g, "")
+      .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/\s+/g, " ").trim().toLowerCase();
+  }
+  var SUBJ = [["رياضيات", ["رياضيات", "حساب", "جبر", "هندسة", "math"]],
+              ["دراسات اجتماعية", ["دراسات", "اجتماع", "تاريخ", "جغرافيا"]],
+              ["علوم", ["علوم", "science"]],
+              ["لغة عربية", ["عربي", "عربية", "نحو", "قراءة", "إملاء"]],
+              ["لغة إنجليزية", ["انجليزي", "إنجليزي", "english"]],
+              ["فرنساوي", ["فرنساوي", "francais"]],
+              ["دين", ["دين", "تربية دينية"]]];
+  function subjectOf(t) {
+    t = String(t || "").toLowerCase();
+    for (var i = 0; i < SUBJ.length; i++) for (var j = 0; j < SUBJ[i][1].length; j++) if (t.indexOf(SUBJ[i][1][j]) > -1) return SUBJ[i][0];
+    return "";
+  }
+  function gl(k) { try { return window.gradeLabel ? window.gradeLabel(k) : (k || ""); } catch (e) { return k || ""; } }
+
+  var PAGES = [
+    ["الامتحانات", "index.html", "امتحانات امتحان الرئيسية home exams"],
+    ["الفيديوهات", "videos.html", "فيديو فيديوهات شرح videos"],
+    ["مذاكرة", "study.html", "مذاكرة بطاقات ملخص مراجعة study"],
+    ["ألعاب", "games.html", "العاب ألعاب لعب games"],
+    ["جدولي", "timetable.html", "جدول جدولي الحصص timetable"],
+    ["حسابي", "profile.html", "حسابي ملفي درجاتي نتايجي profile"],
+    ["تسجيل الدخول", "login.html", "دخول تسجيل login"]
+  ];
+
+  var data = null, loading = null;
+  function load() {
+    if (loading) return loading;
+    var sb = window.supabaseClient;
+    data = { exams: [], videos: [] };
+    if (!sb) { loading = Promise.resolve(data); return loading; }
+    loading = (async function () {
+      try { var r = await sb.from("exams").select("id,title,grade").limit(500); data.exams = (r && r.data) || []; } catch (e) {}
+      try { var r2 = await sb.from("videos").select("id,title,grade").limit(500); data.videos = (r2 && r2.data) || []; } catch (e) {}
+      return data;
+    })();
+    return loading;
+  }
+
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]; }); }
+
+  function paint(q) {
+    var nq = norm(q), html = "", total = 0;
+    function sec(name, rows) {
+      if (!rows.length) return;
+      total += rows.length;
+      html += '<div class="nzs-sec"><span>' + name + '</span><em>' + rows.length + '</em></div>';
+      rows.forEach(function (r) {
+        html += '<a class="nzs-r" href="' + r[1] + '"><span class="nzs-t">' + esc(r[0]) + '</span>' +
+                (r[2] ? '<span class="nzs-m">' + esc(r[2]) + '</span>' : '') + '</a>';
+      });
+    }
+    if (!nq) {
+      sec("الصفحات", PAGES.map(function (x) { return [x[0], x[1], ""]; }));
+      res.innerHTML = html + '<div class="nzs-foot">اكتب اسم امتحان أو فيديو أو مادة أو صفحة.</div>';
+      return;
+    }
+    var pages = PAGES.filter(function (x) { return norm(x[0] + " " + x[2]).indexOf(nq) > -1; })
+                     .map(function (x) { return [x[0], x[1], "صفحة"]; }).slice(0, 4);
+    var ex = [], vd = [];
+    (data.exams || []).forEach(function (e) {
+      var g = gl(e.grade), s = subjectOf(e.title);
+      if (norm([e.title, g, s].join(" ")).indexOf(nq) > -1) {
+        ex.push([e.title || "امتحان", "questions.html?exam_id=" + encodeURIComponent(e.id), [g, s].filter(Boolean).join(" · ")]);
+      }
+    });
+    (data.videos || []).forEach(function (v) {
+      var g = gl(v.grade), s = subjectOf(v.title);
+      if (norm([v.title, g, s].join(" ")).indexOf(nq) > -1) {
+        vd.push([v.title || "فيديو", "videos.html?q=" + encodeURIComponent(v.title || ""), [g, s].filter(Boolean).join(" · ")]);
+      }
+    });
+    sec("صفحات", pages);
+    sec("امتحانات", ex.slice(0, 8));
+    sec("فيديوهات", vd.slice(0, 6));
+    if (!total) { res.innerHTML = '<div class="nzs-empty">مفيش حاجة بالاسم ده.</div>'; return; }
+    res.innerHTML = html + '<div class="nzs-foot">' + total + ' نتيجة</div>';
+  }
+
+  var tmr = null;
+  input.addEventListener("input", function () {
+    clearTimeout(tmr);
+    tmr = setTimeout(function () { load().then(function () { paint(input.value); }); }, 90);
+  });
+  input.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { var a = res.querySelector(".nzs-r"); if (a) { e.preventDefault(); a.click(); } }
+  });
+
+  function open() { ov.classList.add("on"); paint(input.value); load().then(function () { if (input.value) paint(input.value); }); setTimeout(function () { try { input.focus(); } catch (e) {} }, 60); }
+  function close() { ov.classList.remove("on"); }
+  btn.addEventListener("click", open);
+  ov.querySelector(".nzs-x").addEventListener("click", close);
+  ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+  document.addEventListener("keydown", function (e) { if ((e.ctrlKey || e.metaKey) && e.key === "k") { e.preventDefault(); open(); } });
+
+  // فيديو جاي من نتيجة بحث: يفلتر صفحة الفيديوهات ويروح على الكارت
+  var qp = null;
+  try { qp = new URLSearchParams(location.search).get("q"); } catch (e) {}
+  if (qp && document.querySelectorAll(".video-card").length >= 0 && /videos\.html/.test(p)) {
+    var tries = 0;
+    var iv = setInterval(function () {
+      var cards = document.querySelectorAll(".video-card");
+      if (!cards.length) { if (++tries > 40) clearInterval(iv); return; }
+      clearInterval(iv);
+      var vi = document.getElementById("nzVidSearch");
+      if (vi) { vi.value = qp; vi.dispatchEvent(new Event("input", { bubbles: true })); }
+      var first = document.querySelector('.video-card:not([style*="display: none"])') || cards[0];
+      if (first) { try { first.scrollIntoView({ block: "center" }); } catch (e) { first.scrollIntoView(); } }
+    }, 250);
+  }
 })();
