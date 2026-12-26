@@ -446,3 +446,9 @@ body{overflow-x:clip}
 .site-header .brand::before,
 .quiz-top .brand::before{width:28px;height:28px;background-image:url(logo.svg)}
 @media(max-width:700px){.site-header .brand::before,.quiz-top .brand::before{width:24px;height:24px}}
+.video-card .thumb .play{
+  bottom:10px;left:10px;transform:none;
+  padding:7px 14px;font-size:13px;line-height:1;
+  white-space:nowrap;border-radius:999px;
+  background:rgba(14,138,124,.92);
+}
