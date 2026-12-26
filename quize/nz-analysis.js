@@ -44,17 +44,43 @@
   function sb() { return window.supabaseClient || null; }
 
   // ===== ١) الزرار في الهيدر =====
+  var CHART = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/></svg>';
+
   function addNav() {
     try {
-      if (/analysis\.html/.test(location.pathname)) return;
       if (/questions\.html|login\.html|admin\.html/.test(location.pathname)) return;
+      var cur = (location.pathname.split("/").pop() || "index.html");
+      if (cur === "analysis.html") return;
+
+      // ١) شريط التنقّل اللي تحت (الموبايل)
+      var bottom = document.querySelector(".nz-bottom");
+      if (bottom && !bottom.querySelector(".nza-bnav")) {
+        var a2 = document.createElement("a");
+        a2.className = "nza-bnav";
+        a2.href = PAGE;
+        a2.innerHTML = CHART + "<span>تحليلي</span>";
+        var last = bottom.querySelector('a[href="profile.html"]');
+        if (last) bottom.insertBefore(a2, last); else bottom.appendChild(a2);
+      }
+
+      // ٢) هيدر الديسكتوب
       var nav = document.querySelector("header.site-header nav.form-actions");
-      if (!nav || nav.querySelector(".nza-nav")) return;
-      var a = document.createElement("a");
-      a.className = "button button-small button-outline nza-nav";
-      a.href = PAGE;
-      a.textContent = "تحليلي";
-      nav.appendChild(a);
+      if (nav && !nav.querySelector(".nza-nav")) {
+        var a = document.createElement("a");
+        a.className = "button button-small button-outline nza-nav";
+        a.href = PAGE;
+        a.textContent = "تحليلي";
+        nav.appendChild(a);
+      }
+
+      // ٣) الرئيسية: زرار واضح جنب إحصائيات الهيرو
+      var stats = document.querySelector(".hero-stats");
+      if (stats && !document.querySelector(".nza-herobtn")) {
+        var wrap = document.createElement("div");
+        wrap.className = "nza-herobtn";
+        wrap.innerHTML = '<a href="' + PAGE + '">' + CHART + '<span>تحليلي: اعرف أخطاءك وخطة مذاكرتك</span></a>';
+        stats.parentNode.insertBefore(wrap, stats.nextSibling);
+      }
     } catch (e) {}
   }
 
@@ -189,6 +215,10 @@
   // ===== ٥) الرسم =====
   var CSS = [
     ".nza-wrap{display:flex;flex-direction:column;gap:18px;max-width:980px;margin:0 auto}",
+    ".nza-herobtn{margin:-6px 0 16px}",
+    ".nza-herobtn a{display:flex;align-items:center;gap:10px;justify-content:center;padding:13px 16px;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#fbbf24);color:#3b2400;font-weight:800;text-decoration:none;box-shadow:0 8px 22px rgba(245,158,11,.28)}",
+    ".nza-herobtn a:active{transform:scale(.99)}",
+    ".nza-empty .button{margin-top:14px}",
     ".nza-hero{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff;border-radius:var(--r,18px);padding:18px;box-shadow:var(--shadow,0 6px 20px rgba(18,60,53,.1))}",
     ".nza-stat b{display:block;font-size:1.35rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
     ".nza-stat span{font-size:.82rem;opacity:.92}",
@@ -242,8 +272,8 @@
       '</div>';
 
     if (!data.solved) {
-      html += '<div class="nza-card nza-empty"><b>لسه مفيش حاجة أحللها.</b><br>حل امتحان واحد على الأقل وأنا أوريك أخطاؤك فين بالظبط.' +
-        '<br><a class="button button-small" href="index.html">روح للامتحانات</a></div></div>';
+      html += '<div class="nza-card nza-empty"><b>لسه مفيش حاجة أحللها.</b><br>حل امتحان واحد وأنا أوريك: أضعف مادة عندك، والأسئلة اللي بتغلط فيها، وخطة مذاكرة على مقاسك.' +
+        '<br><a class="button button-small" href="index.html">يلا نحل امتحان</a></div></div>';
       root.innerHTML = html;
       return;
     }
@@ -284,6 +314,7 @@
 
   // ===== ٦) التشغيل =====
   function boot() {
+    style();
     addNav();
     var root = $("#nzAn");
     if (!root) return;

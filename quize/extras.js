@@ -564,7 +564,7 @@
     "html.nz-dark .nzs-r:hover,html.nz-dark .nzs-r.on{background:#122e2a}",
     "html.nz-dark .nzs-sec em{background:#123a35;color:#5eead4}",
     "html.nz-dark .nzs-x{background:#17302c;color:#9dbcb6}",
-    "@media (max-width:640px){header.site-header{position:relative}.nzs-btn{position:absolute;inset-inline-end:14px;top:11px}}"
+    "@media (max-width:640px){.nzs-btn{width:32px;height:32px;border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.14);color:#fff}}"
   ].join("");
   var st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
 
