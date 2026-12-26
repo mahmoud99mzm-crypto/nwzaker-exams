@@ -535,7 +535,8 @@
   var p = location.pathname;
   if (/questions\.html|login\.html|admin\.html|result\.html|review\.html/.test(p)) return;
   var nav = document.querySelector("header.site-header nav.form-actions") || document.querySelector("header.site-header nav");
-  if (!nav) return;
+  var hdr = document.querySelector("header.site-header");
+  if (!hdr && !nav) return;
 
   var CSS = [
     ".nzs-btn{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border-radius:999px;border:1.5px solid var(--line,#e1ebe8);background:#fff;color:var(--brand,#0f766e);cursor:pointer;flex:0 0 auto;transition:border-color .15s,background .15s}",
@@ -573,7 +574,7 @@
   var btn = document.createElement("button");
   btn.type = "button"; btn.className = "nzs-btn"; btn.setAttribute("aria-label", "بحث");
   btn.innerHTML = ICON;
-  nav.appendChild(btn);
+  (hdr || nav).appendChild(btn);
 
   var ov = document.createElement("div");
   ov.className = "nzs-ov";

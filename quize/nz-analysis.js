@@ -59,8 +59,8 @@
         a2.className = "nza-bnav";
         a2.href = PAGE;
         a2.innerHTML = CHART + "<span>تحليلي</span>";
-        var last = bottom.querySelector('a[href="profile.html"]');
-        if (last) bottom.insertBefore(a2, last); else bottom.appendChild(a2);
+        var first = bottom.querySelector("a");
+        if (first && first.nextSibling) bottom.insertBefore(a2, first.nextSibling); else bottom.appendChild(a2);
       }
 
       // ٢) هيدر الديسكتوب
@@ -73,14 +73,6 @@
         nav.appendChild(a);
       }
 
-      // ٣) الرئيسية: زرار واضح جنب إحصائيات الهيرو
-      var stats = document.querySelector(".hero-stats");
-      if (stats && !document.querySelector(".nza-herobtn")) {
-        var wrap = document.createElement("div");
-        wrap.className = "nza-herobtn";
-        wrap.innerHTML = '<a href="' + PAGE + '">' + CHART + '<span>تحليلي: اعرف أخطاءك وخطة مذاكرتك</span></a>';
-        stats.parentNode.insertBefore(wrap, stats.nextSibling);
-      }
     } catch (e) {}
   }
 
