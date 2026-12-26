@@ -491,6 +491,20 @@
   } catch (e) {}
 })();
 
+/* ---- «تحليلي»: تحليل الأخطاء وخطة المذاكرة ----
+   ملف مستقل: nz-analysis.js. بيتحمّل هنا عشان الزرار يظهر في كل الصفحات. */
+(function () {
+  try {
+    if (window.__nzAnalysisLoader) return;
+    window.__nzAnalysisLoader = true;
+    var s = document.createElement("script");
+    s.src = "nz-analysis.js";
+    s.defer = true;
+    s.onerror = function () { console.warn("nz-analysis.js مش موجود جنب الصفحة"); };
+    (document.head || document.documentElement).appendChild(s);
+  } catch (e) {}
+})();
+
 /* إخفاء الآلة الحاسبة أثناء الامتحان فقط */
 (function () {
   try {
