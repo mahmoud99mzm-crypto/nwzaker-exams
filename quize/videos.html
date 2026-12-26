@@ -64,7 +64,7 @@
       const card = document.createElement("article");
       card.className = "card video-card";
       card.innerHTML = `<h3>${esc(v.title)}</h3>` +
-        (id ? `<div class="thumb"><img class="thumb-img" loading="lazy" alt="" src="https://img.youtube.com/vi/${id}/hqdefault.jpg"  onerror="'https://i.ytimg.com/vi/${id}/mqdefault.jpg'"><button class="button play" type="button">▶ تشغيل الفيديو</button></div>` : `<p class="error">رابط غير صالح</p>`) +
+        (id ? `<div class="thumb"><img class="thumb-img" loading="lazy" alt="" src="https://img.youtube.com/vi/${id}/hqdefault.jpg"  onerror='https://img.youtube.com/vi/${id}/mqdefault.jpg'"><button class="button play" type="button">▶ تشغيل الفيديو</button></div>` : `<p class="error">رابط غير صالح</p>`) +
         (v.description ? `<p class="muted">${esc(v.description)}</p>` : "");
       const btn = card.querySelector(".play");
       if (btn) btn.addEventListener("click", async () => {
