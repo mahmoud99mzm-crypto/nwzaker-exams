@@ -33,7 +33,12 @@ document.addEventListener("DOMContentLoaded", async () => {
   data.forEach((e) => {
     const card = document.createElement("article");
     card.className = "exam-card";
-    card.innerHTML = `<h3>${esc(e.title || "امتحان بدون عنوان")}</h3><p>${esc(e.description || "اختبر معلوماتك وابدأ الامتحان.")}</p><span class="pill">${e.duration_minutes || 0} دقيقة</span><a class="button" href="questions.html?exam_id=${encodeURIComponent(e.id)}">ابدأ الامتحان</a>`;
+    let savedAttempt = null;
+    try { const raw = localStorage.getItem("nz_attempt_" + String(e.id)); if (raw) savedAttempt = JSON.parse(raw); } catch (err) { savedAttempt = null; }
+    const startBtn = savedAttempt
+      ? `<a class="button" href="questions.html?exam_id=${encodeURIComponent(e.id)}&review=1">راجع إجاباتك</a><span class="pill" style="margin-inline-start:8px">آخر نتيجة: ${savedAttempt.score}/${savedAttempt.total}</span>`
+      : `<a class="button" href="questions.html?exam_id=${encodeURIComponent(e.id)}">ابدأ الامتحان</a>`;
+    card.innerHTML = `<h3>${esc(e.title || "امتحان بدون عنوان")}</h3><p>${esc(e.description || "اختبر معلوماتك وابدأ الامتحان.")}</p><span class="pill">${e.duration_minutes || 0} دقيقة</span>` + startBtn;
     list.append(card);
   });
 });

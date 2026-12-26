@@ -1,5 +1,24 @@
 document.addEventListener("DOMContentLoaded", () => {
 let examId = new URLSearchParams(window.location.search).get("exam_id");
+
+// ---- حفظ آخر محاولة على الجهاز، عشان نقدر نراجعها بعدين ----
+function nzAttemptKey(id) { return "nz_attempt_" + String(id); }
+function nzSaveAttempt(grade) {
+  try {
+    localStorage.setItem(nzAttemptKey(examId), JSON.stringify({
+      ts: Date.now(),
+      title: (titleEl && titleEl.textContent) || "",
+      score: score,
+      total: questions.length,
+      questions: questions,
+      grade: grade
+    }));
+  } catch (e) { console.warn("could not save attempt", e); }
+}
+function nzLoadAttempt(id) {
+  try { var raw = localStorage.getItem(nzAttemptKey(id)); return raw ? JSON.parse(raw) : null; }
+  catch (e) { return null; }
+}
 const statusMessageEl = document.getElementById("statusMessage");
 const quizContentEl = document.getElementById("quizContent");
 const examPickerEl = document.getElementById("examPicker");
@@ -256,6 +275,7 @@ async function finishExam() {
   score = grade.score;
   resultBoxEl.textContent = `نتيجتك: ${score} من ${grade.total || questions.length}`;
   renderReview(grade);
+  nzSaveAttempt(grade);
   saveResult(grade);
   nextBtnEl.textContent = "العودة للامتحانات";
   nextBtnEl.disabled = false;
@@ -473,6 +493,38 @@ async function signOutStudent() {
 
 logoutBtn.addEventListener("click", signOutStudent);
 pickerLogoutBtn.addEventListener("click", signOutStudent);
+
+// وضع المراجعة: questions.html?exam_id=X&review=1
+  if (new URLSearchParams(window.location.search).get("review") === "1") {
+    var savedAttempt = nzLoadAttempt(examId);
+    studentAuthForm.classList.add("hidden");
+    examPickerEl.classList.add("hidden");
+    quizContentEl.classList.remove("hidden");
+    var headEl = document.querySelector(".exam-panel-head");
+    if (headEl) headEl.remove();
+    if (statusMessageEl) statusMessageEl.style.display = "none";
+    var progEl = document.getElementById("progress"); if (progEl) progEl.style.display = "none";
+    var timeEl = document.getElementById("timer"); if (timeEl) timeEl.style.display = "none";
+    questionEl.textContent = "";
+    questionEl.style.display = "none";
+    optionsBoxEl.replaceChildren();
+    optionsBoxEl.style.display = "none";
+    if (nextBtnEl) nextBtnEl.classList.add("hidden");
+    if (prevBtnEl) prevBtnEl.classList.add("hidden");
+    titleEl.textContent = savedAttempt ? (savedAttempt.title || "مراجعة الامتحان") : "مراجعة الامتحان";
+    if (!savedAttempt) {
+      resultBoxEl.className = "notice error";
+      resultBoxEl.textContent = "مفيش مراجعة محفوظة للامتحان ده على الجهاز ده. حل الامتحان الأول وهتلاقي مراجعته هنا.";
+      return;
+    }
+    questions = savedAttempt.questions || [];
+    answers = [];
+    score = savedAttempt.score || 0;
+    resultBoxEl.className = "result-score";
+    resultBoxEl.textContent = "نتيجتك: " + (savedAttempt.score || 0) + " من " + (savedAttempt.total || questions.length);
+    renderReview(savedAttempt.grade || {});
+    return;
+  }
 
 if (!window.supabaseClient) {
   showAuthForm();
