@@ -432,7 +432,7 @@ body{overflow-x:clip}
 /* ===== اسم الموقع في الهيدر ===== */
 .site-header .brand{font-size:0!important;line-height:1}
 .site-header .brand span{display:none!important}
-.site-header .brand::after{content:"nwzaker-exams";font-size:1rem;font-weight:800;letter-spacing:.2px;color:inherit}
+.site-header .brand::after{content:"mozakarti";font-size:1rem;font-weight:800;letter-spacing:.2px;color:inherit}
 @media(max-width:700px){.site-header .brand::after{font-size:.95rem}}
 
 /* ===== صور الفيديوهات ===== */
