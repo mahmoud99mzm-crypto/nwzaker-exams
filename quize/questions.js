@@ -247,7 +247,7 @@ async function saveResult(grade) {
     if (!uid) return;
     // النتيجة بتتحسب وتتحفظ على السيرفر جوه دالة التصحيح.
     // لو الدالة لسه مش متعملة في الداتابيز، بنحفظ من المتصفح زي الأول لحد ما تتشغل.
-    if (!(grade && grade.server)) {
+    if (!(grade && grade.server && grade.saved)) {
       await window.supabaseClient.from("exam_results").insert({
         user_id: uid, exam_id: String(examId), exam_title: titleEl.textContent, score, total: questions.length
       });
@@ -276,7 +276,7 @@ async function finishExam() {
   resultBoxEl.textContent = `نتيجتك: ${score} من ${grade.total || questions.length}`;
   renderReview(grade);
   nzSaveAttempt(grade);
-  saveResult(grade);
+  await saveResult(grade);
   nextBtnEl.textContent = "العودة للامتحانات";
   nextBtnEl.disabled = false;
   nextBtnEl.addEventListener("click", () => { window.location.href = "index.html"; }, { once: true });
