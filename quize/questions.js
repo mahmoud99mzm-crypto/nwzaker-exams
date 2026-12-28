@@ -354,13 +354,20 @@ async function loadExam() {
   }
 }
 
-async function afterLogin() {
+// صفحة الدخول بس هي اللي بنحوّل منها للرئيسية بعد الدخول
+function isLoginPage() {
+  return /(^|\/)login(\.html)?\/?$/i.test(window.location.pathname);
+}
+
+async function afterLogin(stayHere) {
   logoutBtn.classList.remove("hidden");
   const me = await window.myGrade();
   const w = document.getElementById("welcomeLine");
   if (w && me) w.textContent = `أهلًا ${me.name || ""} - ${window.gradeLabel(me.grade)}. دي امتحانات صفك بس.`;
-  if (examId) await loadExam();
-  else await loadAvailableExams();
+  if (examId) { await loadExam(); return; }
+  // بعد الدخول من صفحة الدخول: الرئيسية، عشان سطر الترحيب باسمه يظهر على طول
+  if (!stayHere && isLoginPage()) { window.location.replace("index.html"); return; }
+  await loadAvailableExams();
 }
 
 // زرار إظهار/إخفاء الرقم السري
@@ -450,9 +457,14 @@ studentAuthForm.addEventListener("submit", async (event) => {
       : "تم تسجيل الدخول.";
     showStatus(okMessage, "success");
     if (pinInput) pinInput.value = "";
-    await afterLogin();
+    const isNewAccount = mode !== "returning";
+    await afterLogin(isNewAccount);
     // رسالة أول مرة مهمة، بنعرضها تاني بعد ما قايمة الامتحانات تتحمل
-    if (mode !== "returning") showStatus(okMessage, "success");
+    if (isNewAccount) {
+      showStatus(okMessage, "success");
+      // حساب جديد: بنسيبله ٦ ثواني يقرا رسالة الرقم السري، وبعدها الرئيسية
+      window.setTimeout(() => window.location.replace("index.html"), 6000);
+    }
   } catch (error) {
     console.error("Student login failed:", error);
     const code = (error && error.code) || "";

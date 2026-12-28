@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>المادة — مذاكرتي</title>
+<meta name="description" content="منصة مذاكرتي: امتحانات بتتصحح في ثانية، وفيديوهات شرح وملخصات لكل صف. اختار صفك ومادتك وابدأ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nz-theme.css">
+</head>
+<body class="nz pg-sub">
+<header class="site-header"><div class="wrap hdr">
+  <a class="brand" href="index.html"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>امتحانات وفيديوهات</small></span></a>
+  <nav class="main-nav">
+    <a href="index.html">الرئيسية</a>
+    <a class="on" href="study.html">مذاكرة</a>
+    <a href="games.html">ألعاب</a>
+    <a href="leaderboard.html">المتصدرين</a>
+    <a href="analysis.html">تحليلي</a>
+    <a href="about.html">عن الموقع</a>
+  </nav>
+  <div class="hdr-actions">
+    <a id="nzLoginCta" class="btn-account" href="login.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>تسجيل الدخول</span></a>
+  </div>
+</div></header>
+
+<main class="shell">
+  <nav class="crumb"><a href="index.html">الرئيسية</a><span>/</span><b id="crumbName">المادة</b></nav>
+
+  <section class="sub-hero c-teal" id="subHero">
+    <span class="sc-pattern" aria-hidden="true"></span>
+    <span class="sh-ico" aria-hidden="true" id="heroIco"></span>
+    <div class="sh-copy">
+      <span class="sh-badge" id="heroBadge">…</span>
+      <h1 id="heroName">المادة</h1>
+      <p id="heroDesc">امتحانات، فيديوهات شرح، وملخصات في مكان واحد.</p>
+    </div>
+  </section>
+
+  <div class="gradebar" role="group" aria-label="الصف">
+    <span class="gb-l">صفك</span>
+    <div class="gb-chips" id="chips"></div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn on" data-p="exams">امتحانات <b id="cExams">0</b></button>
+    <button class="tab-btn" data-p="videos"><span class="tab-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>فيديوهات شرح <b id="cVideos">0</b></button>
+    <button class="tab-btn" data-p="sums"><span class="tab-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>ملخصات <b id="cSums">0</b></button>
+  </div>
+
+  <section class="gate" id="gate">
+    <div class="gate-card">
+      <span class="gate-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>
+      <h3>سجل دخولك عشان تشوف محتوى صفك</h3>
+      <p>الامتحانات وفيديوهات الشرح والملخصات بتفتح للطلبة المسجلين بس، وكل طالب بيشوف محتوى صفه هو.</p>
+      <a class="btn primary gate-btn" href="login.html">تسجيل الدخول</a>
+      <span class="gate-alt">معندكش حساب؟ اعمل حساب جديد من <a href="login.html">صفحة الدخول</a></span>
+    </div>
+  </section>
+
+  <section class="panel on" id="p-exams"><div class="grid" id="examsGrid"></div></section>
+  <section class="panel" id="p-videos"><div class="vgrid" id="videosGrid"></div></section>
+  <section class="panel" id="p-sums"><div class="slist" id="sumsList"></div></section>
+</main>
+
+<footer class="site-footer"><div class="wrap">تطوير وإعداد: eng. Mahmoud Donkol</div></footer>
+
+<nav class="tabbar" aria-label="التنقل">
+  <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+  <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>مذاكرة</span></a>
+  <a class="tab" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
+  <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6"/></svg><span>المتصدرين</span></a>
+  <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+</nav>
+
+<script src="supabase-js.min.js"></script>
+<script src="supabase.js"></script>
+<script src="helpers.js"></script>
+<script src="nz-exams.js"></script>
+<script src="nz-subjects.js"></script>
+<script src="nz-subject.js"></script>
+</body>
+</html>

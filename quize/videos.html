@@ -20,6 +20,15 @@
   .vid-subject span{font-size:13px;font-weight:400;color:#6b7b78}
   .video-card .thumb .play{bottom:10px;left:10px;transform:none;padding:7px 14px;font-size:13px;line-height:1;white-space:nowrap;border-radius:999px;background:rgba(14,138,124,.92)}
   @media (max-width:600px){ .vid-subject{font-size:17px} .vid-chip{font-size:13px;padding:6px 12px} }
+  /* فيديو مرفوع كملف + ملخص الدرس */
+  .nz-vwrap{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center}
+  .nz-vfile{width:100%;height:100%;display:block;background:#000;border-radius:12px}
+  .nz-sums{display:flex;flex-direction:column;gap:8px;margin-top:2px}
+  .nz-sum-link{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:#eaf7f4;border:1px solid rgba(14,138,124,.35);color:#0e8a7c;font-weight:700;font-size:14px;text-decoration:none;width:fit-content;line-height:1}
+  .nz-sum-link:hover{background:#d9f3ef}
+  .nz-sum-text{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fafdfc}
+  .nz-sum-text summary{cursor:pointer;font-weight:700;color:#0e8a7c;font-size:14px}
+  .nz-sum-text div{margin-top:8px;font-size:14px;line-height:1.85;max-height:320px;overflow:auto}
 </style>
 </head>
 <body>
@@ -83,6 +92,28 @@
       if (sc > bestScore) { bestScore = sc; best = SUBJ_NORM[i][0]; }
     }
     return best;
+  }
+
+  // رابط الملف المرفوع: مسار جوه bucket «videos» أو رابط كامل لو المستخدم لزق رابط
+  function fileUrl(p) {
+    if (!p) return "";
+    if (/^https?:\/\//i.test(p)) return p;
+    try {
+      const r = sb.storage.from("videos").getPublicUrl(p);
+      return (r && r.data && r.data.publicUrl) || "";
+    } catch (e) { return ""; }
+  }
+  // الملخص: ملف (لينك يفتح/يحمّل) و/أو نص مقروء — أي واحد فيهم لوحده يظهر
+  function summaryHtml(v) {
+    const sp = v.summary_path || v.summary_url || "";
+    let html = "";
+    if (sp) {
+      const ext = String(sp).split(".").pop().toLowerCase();
+      const tag = ext === "pdf" ? " (PDF)" : " (ملف)";
+      html += '<a class="nz-sum-link" href="' + esc(fileUrl(sp)) + '" target="_blank" rel="noopener">ملخص الدرس' + tag + '</a>';
+    }
+    if (v.summary_text) html += '<details class="nz-sum-text"><summary>ملخص الدرس</summary><div>' + esc(v.summary_text).replace(/\r?\n/g, "<br>") + '</div></details>';
+    return html ? '<div class="nz-sums">' + html + '</div>' : "";
   }
 
   let running = false, pending = false;
@@ -150,11 +181,19 @@
 
         items.forEach(function (v) {
           const id = youtubeId(v.youtube_url);
+          const vpath = v.video_path || v.video_url || "";
           const card = document.createElement("article");
           card.className = "card video-card";
-          card.innerHTML = "<h3>" + esc(v.title) + "</h3>" +
-            (id ? '<div class="thumb"><img class="thumb-img" loading="lazy" alt="" src="https://img.youtube.com/vi/' + id + '/hqdefault.jpg" onerror="this.onerror=null;this.src=\'https://img.youtube.com/vi/' + id + '/mqdefault.jpg\'"><button class="button play" type="button">▶ تشغيل</button></div>' : '<p class="error">رابط غير صالح</p>') +
-            (v.description ? '<p class="muted">' + esc(v.description) + "</p>" : "");
+          // الفيديو والملخص مستقلين: بنعرض اللي موجود بس
+          let media = "";
+          if (vpath) {
+            media = '<div class="nz-vwrap"><video class="nz-vfile" controls preload="metadata" playsinline src="' + esc(fileUrl(vpath)) + '"></video></div>';
+          } else if (id) {
+            media = '<div class="thumb"><img class="thumb-img" loading="lazy" alt="" src="https://img.youtube.com/vi/' + id + '/hqdefault.jpg" onerror="this.onerror=null;this.src=\'https://img.youtube.com/vi/' + id + '/mqdefault.jpg\'"><button class="button play" type="button">▶ تشغيل</button></div>';
+          }
+          card.innerHTML = "<h3>" + esc(v.title) + "</h3>" + media +
+            (v.description ? '<p class="muted">' + esc(v.description) + "</p>" : "") +
+            summaryHtml(v);
           const btn = card.querySelector(".play");
           if (btn) btn.addEventListener("click", async function () {
             card.querySelector(".thumb").innerHTML = '<iframe src="https://www.youtube.com/embed/' + id + '?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
@@ -163,6 +202,15 @@
               logActivity("watch_video", v.title);
             }
           });
+          const vid = card.querySelector(".nz-vfile");
+          if (vid) vid.addEventListener("play", async function () {
+            if (vid.dataset.seen) return;
+            vid.dataset.seen = "1";
+            if (uid) {
+              await sb.from("video_views").insert({ user_id: uid, video_id: v.id });
+              logActivity("watch_video", v.title);
+            }
+          }, { once: false });
           g.append(card);
         });
 

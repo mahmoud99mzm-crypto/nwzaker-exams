@@ -372,7 +372,14 @@ async function loadVideos() {
   data.forEach((v) => {
     const c = document.createElement("article");
     c.className = "exam-card";
-    c.innerHTML = `<h3>${esc(v.title)}</h3><p>${esc(v.youtube_url)}</p><div class="field"><label>الصف</label><select data-a="vgrade">${gradeOptions(true, v.grade || "all")}</select></div><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
+    const yt = youtubeId(v.youtube_url);
+    const kinds = [];
+    const KIND = 'display:inline-block;background:#d9f3ef;color:#0f766e;border-radius:999px;padding:2px 12px;font-size:.85rem;font-weight:700';
+    if (v.video_path) kinds.push('<span style="' + KIND + '">🎬 فيديو مرفوع</span>');
+    else if (yt) kinds.push('<span style="' + KIND + '">▶ يوتيوب</span>');
+    if (v.summary_path || v.summary_text) kinds.push('<span style="' + KIND + '">ملخص</span>');
+    if (!kinds.length) kinds.push('<span style="' + KIND + '">فاضي</span>');
+    c.innerHTML = `<h3>${esc(v.title)}</h3><p style="display:flex;gap:6px;flex-wrap:wrap;margin:0">${kinds.join("")}</p><p class="muted" style="font-size:.85rem;word-break:break-all;margin:0">${esc(v.video_path || v.youtube_url || "")}</p><div class="field"><label>الصف</label><select data-a="vgrade">${gradeOptions(true, v.grade || "all")}</select></div><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
     c.querySelector("[data-a=vgrade]").onchange = async (ev) => {
       const { error } = await sb.from("videos").update({ grade: ev.target.value }).eq("id", v.id);
       error ? gmsg(error.message, "error") : gmsg("تم تغيير صف الفيديو.", "success");
@@ -380,7 +387,11 @@ async function loadVideos() {
     c.querySelector("button").onclick = async () => {
       if (!confirm("حذف الفيديو؟")) return;
       const { error } = await sb.from("videos").delete().eq("id", v.id);
-      error ? gmsg(error.message, "error") : loadVideos();
+      if (error) return gmsg(error.message, "error");
+      // نمسح الملفات من التخزين كمان عشان المساحة ماتتحجزش على الفاضي
+      const paths = [v.video_path, v.summary_path].filter(Boolean);
+      if (paths.length) { try { await sb.storage.from("videos").remove(paths); } catch (e) {} }
+      gmsg("اتمسح.", "success"); loadVideos();
     };
     $("videoList").append(c);
   });
@@ -507,5 +518,6 @@ $("refreshStudents").addEventListener("click", loadStudents);
 </script>
 <script src="admin-nz-announcements.js"></script>
 <script src="admin-nz-extras.js"></script>
+<script src="admin-nz-videos.js"></script>
 </body>
 </html>
