@@ -1,0 +1,31 @@
+/* ===== nz-install.css — كارت «ثبّت التطبيق» والزرار الصغير =====
+   الكارت بيستخدم نفس كلاسات كارت الإشعارات (nz-push.css) عشان يطلع متطابق. */
+[hidden]{display:none !important}
+
+.nz-install-card .nzpush-ico{background:rgba(255,194,71,.14);color:#a9720a;border-color:rgba(255,194,71,.32)}
+html.nz-dark .nz-install-card .nzpush-ico{background:rgba(255,194,71,.16);color:#ffc247;border-color:rgba(255,194,71,.34)}
+
+/* الزرار الصغير على الرئيسية — نفس شكل أزرار الهيرو بس أصغر */
+.nz-install-mini{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:13px;font-weight:900;padding:9px 15px;border-radius:12px;
+  background:rgba(52,224,196,.14);color:#0b3b33;border:1px solid rgba(52,224,196,.42);
+  cursor:pointer;text-decoration:none;line-height:1;
+}
+.nz-install-mini:hover{background:rgba(52,224,196,.24)}
+.nz-install-mini svg{width:16px;height:16px}
+html.nz-dark .nz-install-mini{background:rgba(52,224,196,.16);color:#bff6ea;border-color:rgba(52,224,196,.4)}
+html.nz-dark .nz-install-mini:hover{background:rgba(52,224,196,.26)}
+
+@media (max-width:560px){
+  .nz-install-mini{font-size:12.5px;padding:8px 12px}
+}
+
+/* على الرئيسية: نسخة صغيرة جانب أزرار الهيرو، مش زرار بعرض الصفحة */
+.nz .hero-cta .nz-install-mini,body .hero-cta .nz-install-mini{
+  flex:0 0 auto;width:auto;align-self:flex-start;
+  padding:8px 14px;font-size:12.5px;font-weight:800;border-radius:11px;
+}
+@media (max-width:560px){
+  .nz .hero-cta .nz-install-mini,body .hero-cta .nz-install-mini{flex:0 0 auto;width:auto;font-size:12px;padding:7px 12px}
+}

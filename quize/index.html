@@ -10,6 +10,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="nz-theme.css">
+<link rel="stylesheet" href="nz-install.css">
+<script src="nz-install.js"></script>
 </head>
 <body class="nz">
 <header class="site-header"><div class="wrap hdr">
@@ -37,7 +39,7 @@
           <p class="hello"><span id="nzHello">أهلاً بيك</span></p>
           <h1>جاهز تبدأ <span class="hl">امتحانك</span>؟</h1>
           <p class="lede">اختار مادتك وصفك، وهتلاقي امتحانات وفيديوهات شرح وملخصات في مكان واحد.</p>
-          <div class="hero-cta"><a class="btn primary" href="#examsTitle">ابدأ امتحان</a><a class="btn ghost" href="#railTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg> اختار مادتك</a></div>
+          <div class="hero-cta"><a class="btn primary" href="#examsTitle">ابدأ امتحان</a><a class="btn ghost" href="#railTitle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg> اختار مادتك</a><button id="nzInstallMini" class="btn ghost nz-install-mini hidden" type="button" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 7v7m0 0l-2.5-2.5M12 14l2.5-2.5"/></svg>ثبّت التطبيق</button></div>
         </div>
         <div class="hero-stats">
           <div class="stat"><span class="stat-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6l1 2h3v16H5V5h3z"/><path d="M9 12l2 2 4-4"/></svg></span><b id="statExams">—</b><span class="stat-l">امتحان متاح</span></div>
