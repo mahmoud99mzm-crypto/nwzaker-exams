@@ -23,14 +23,6 @@
     } catch (e) {}
     return false;
   }
-  function installedNow() {
-    try { if (window.nzInstall && window.nzInstall.installed) return !!window.nzInstall.installed(); } catch (e) {}
-    try {
-      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
-      if (navigator.standalone === true) return true;
-    } catch (e) {}
-    return false;
-  }
   function permission() {
     try { return ("Notification" in window) ? Notification.permission : "unsupported"; }
     catch (e) { return "unsupported"; }
@@ -238,8 +230,8 @@
       if (!st.supported) {
         line = "المتصفح ده مش بيدعم الإشعارات. جرّب Chrome على أندرويد، أو Safari على الآيفون بعد ما تضيف الموقع للشاشة.";
       } else if (st.ios && !st.standalone) {
-        line = "على الآيفون الإشعارات بتشتغل بعد ما تثبّت التطبيق على الشاشة الرئيسية.";
-        helpHtml = 'الخطوات في كارت <b>«ثبّت التطبيق»</b> اللي فوق. بعد التثبيت، افتح نزاكر من الأيقونة وارجع هنا وشغّل الإشعارات.';
+        line = "على الآيفون الإشعارات بتشتغل بس بعد ما تضيف الموقع للشاشة الرئيسية.";
+        helpHtml = '<b>خطوتين بس:</b><ol><li>افتح الموقع في Safari، ودوس زر المشاركة <b>↥</b> تحت.</li><li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b>، وبعدها افتح نزاكر من الأيقونة اللي على الشاشة وشغّل الإشعارات من هنا.</li></ol>';
       } else if (!st.signedIn) {
         line = "سجّل دخولك الأول عشان نربط الإشعارات بحسابك.";
       } else if (st.permission === "denied") {
@@ -254,12 +246,6 @@
         // للمطوّر: التفاصيل في الكونسول. للطالب: سطر بسيط.
         line = "الإشعارات لسه مش جاهزة. جرّب تاني بعد شوية، أو كلّم المطوّر.";
         try { console.warn("nz-push: مفتاح الإشعارات مش راجع من السيرفر — اتأكد إن دالة push-send منشورة، وجداول nz_push_keys و nz_push_subs متعملة (الخطوات في INSTALL.md)."); } catch (e) {}
-      }
-      // التطبيق متثبت: على الآيفون الإشعارات بقت متاحة بعد التثبيت
-      if (st.configured && installedNow() && !st.subscribed && st.supported && st.signedIn && st.permission !== "denied") {
-        line = st.ios
-          ? "التطبيق متثبت — الإشعارات بقت متاحة على الآيفون. شغّلها دلوقتي."
-          : "التطبيق متثبت — شغّل الإشعارات عشان توصلك التنبيهات.";
       }
       if (stateEl) stateEl.textContent = line;
       help(helpHtml);
@@ -302,7 +288,6 @@
     });
 
     window.nzPush.onChange(function () { paint(); });
-    window.addEventListener("nz-install-change", function () { paint(); });
     await paint();
   }
 
