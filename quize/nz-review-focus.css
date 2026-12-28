@@ -1,0 +1,59 @@
+/* ===== nz-review-focus.css — «أكتر حاجة محتاج تذاكرها» في صفحة تحليلي =====
+   بيتحمّل بعد nz-review.css. بيضيف قسم واحد فوق الأيام، من نفس ألوان الصفحة. */
+
+.nzrev-focus{
+  margin:18px 0 6px;padding:16px 18px;border-radius:20px;
+  background:linear-gradient(135deg,#06201c 0%,#0a2f29 62%,#0d4238 100%);
+  border:1px solid rgba(52,224,196,.22);
+  box-shadow:0 26px 50px -42px rgba(6,32,28,.95);
+  color:#e8f5f1;
+}
+.nzrev-focus-main{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.nzrev-focus-ico{
+  width:44px;height:44px;border-radius:14px;flex:none;display:grid;place-items:center;
+  background:rgba(52,224,196,.14);color:#34e0c4;border:1px solid rgba(52,224,196,.28);
+}
+.nzrev-focus-txt{flex:1;min-width:180px}
+.nzrev-focus-txt small{display:block;font-size:11.5px;font-weight:800;letter-spacing:.2px;color:#8ff0e0;margin-bottom:3px}
+.nzrev-focus-txt b{display:block;font-size:17px;font-weight:900;color:#fff;line-height:1.4}
+.nzrev-focus-meta{display:block;margin-top:4px;font-size:12px;font-weight:700;color:#9dc0b8}
+.nzrev-focus-btn{
+  flex:none;display:inline-flex;align-items:center;gap:6px;
+  background:#ffc247;color:#3b2400;font-weight:900;font-size:13.5px;
+  padding:10px 18px;border-radius:12px;text-decoration:none;border:0;cursor:pointer;
+}
+.nzrev-focus-btn:hover{filter:brightness(1.05)}
+.nzrev-focus-list{list-style:none;margin:14px 0 0;padding:12px 0 0;border-top:1px solid rgba(52,224,196,.16);display:grid;gap:8px}
+.nzrev-focus-list li{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}
+.nzrev-focus-rank{
+  width:22px;height:22px;border-radius:8px;flex:none;display:grid;place-items:center;
+  background:rgba(52,224,196,.12);color:#8ff0e0;font-size:11.5px;font-weight:900;border:1px solid rgba(52,224,196,.24)
+}
+.nzrev-focus-name{flex:1;min-width:140px;font-weight:800;color:#e8f5f1}
+.nzrev-focus-pill{font-size:11.5px;font-weight:800;color:#06201c;background:#34e0c4;border-radius:99px;padding:3px 10px;white-space:nowrap}
+.nzrev-focus-link{font-size:12px;font-weight:900;color:#ffc247;text-decoration:none;white-space:nowrap;border-bottom:1px dashed rgba(255,194,71,.5);padding-bottom:1px}
+.nzrev-focus-link:hover{color:#ffd479}
+
+@media (max-width:560px){
+  .nzrev-focus{padding:14px;border-radius:18px}
+  .nzrev-focus-txt b{font-size:15.5px}
+  .nzrev-focus-btn{width:100%;justify-content:center;padding:11px 14px}
+  /* الصفوف على الموبايل: الاسم لوحده في سطر، والعداد والزرار تحت */
+  .nzrev-focus-list li{
+    display:grid;grid-template-columns:22px 1fr auto;
+    grid-template-areas:"rank name name" "rank pill link";
+    align-items:center;gap:7px 8px;
+  }
+  .nzrev-focus-rank{grid-area:rank;align-self:start}
+  .nzrev-focus-name{grid-area:name;min-width:0;font-size:12.5px;line-height:1.5}
+  .nzrev-focus-pill{grid-area:pill;justify-self:start}
+  .nzrev-focus-link{
+    grid-area:link;justify-self:end;font-size:11.5px;padding:3px 10px;border-radius:99px;
+    border:1px solid rgba(255,194,71,.55);border-bottom:1px solid rgba(255,194,71,.55);
+  }
+}
+
+/* الدارك مود: الزرار واللينك يفضلوا واضحين على الكارت الغامق */
+html.nz-dark .nzrev-focus-link,
+html.nz-dark .nzrev-focus-list .nzrev-focus-link{color:#ffcf6b;border-color:rgba(255,207,107,.75);opacity:1}
+html.nz-dark .nzrev-focus-link:hover{color:#ffe0a0}

@@ -105,6 +105,22 @@
       out.sort(function (a, b) { return a.day < b.day ? 1 : a.day > b.day ? -1 : 0; });
       return out;
     },
+    // تجميع الأخطاء على حسب الامتحان: الأكتر أخطاء الأول
+    byExam: function (items) {
+      var map = {}, out = [];
+      (items || []).forEach(function (r) {
+        var k = String(r.exam_id == null ? "" : r.exam_id);
+        if (!map[k]) { map[k] = { exam_id: r.exam_id, title: r.exam_title || "", grade: r.exam_grade || "", count: 0 }; out.push(map[k]); }
+        map[k].count += 1;
+        if (!map[k].title && r.exam_title) map[k].title = r.exam_title;
+        if (!map[k].grade && r.exam_grade) map[k].grade = r.exam_grade;
+      });
+      out.sort(function (a, b) {
+        if (b.count !== a.count) return b.count - a.count;
+        try { return String(a.title).localeCompare(String(b.title), "ar"); } catch (e) { return 0; }
+      });
+      return out;
+    },
     count: function (rows) { return (rows || []).length; }
   };
 
@@ -151,8 +167,8 @@
       });
       var titles = {};
       if (examIds.length) {
-        var er = await c.from("exams").select("id, title").in("id", examIds);
-        ((er && er.data) || []).forEach(function (e) { titles[e.id] = e.title; });
+        var er = await c.from("exams").select("id, title, grade").in("id", examIds);
+        ((er && er.data) || []).forEach(function (e) { titles[e.id] = { title: e.title, grade: e.grade }; });
       }
 
       // السؤال اللي اتحذف من قاعدة البيانات بيتشال من العرض والعدّاد
@@ -165,7 +181,8 @@
           last_seen: r.last_seen,
           day: dayKey(r.last_seen),
           exam_id: q.exam_id,
-          exam_title: titles[q.exam_id] || "",
+          exam_title: (titles[q.exam_id] && titles[q.exam_id].title) || "",
+          exam_grade: (titles[q.exam_id] && titles[q.exam_id].grade) || "",
           question_text: q.question_text,
           options: { a: q.option_a, b: q.option_b, c: q.option_c, d: q.option_d }
         };
@@ -380,6 +397,26 @@
         '</div></section>');
     }
 
+    function focusHtml(exams) {
+      if (!exams || !exams.length) return "";
+      var top = exams[0];
+      var g = top.grade ? (window.gradeLabel ? window.gradeLabel(top.grade) : top.grade) : "";
+      function href(x) { return "study.html" + (x.exam_id != null && x.title ? "?exam=" + encodeURIComponent(x.exam_id) : ""); }
+      var main = '<div class="nzrev-focus-main">' +
+        '<span class="nzrev-focus-ico"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></span>' +
+        '<div class="nzrev-focus-txt"><small>أكتر حاجة محتاج تذاكرها</small>' +
+        '<b>' + esc(top.title || "امتحان محذوف") + '</b>' +
+        '<span class="nzrev-focus-meta">' + top.count + (top.count === 1 ? " سؤال غلط" : " أسئلة غلط") + (g ? " · " + esc(g) : "") + '</span></div>' +
+        '<a class="nzrev-focus-btn" href="' + href(top) + '">ذاكر دي</a></div>';
+      var rest = exams.length > 1 ? '<ul class="nzrev-focus-list">' + exams.slice(1).map(function (x, i) {
+        return '<li><span class="nzrev-focus-rank">' + (i + 2) + '</span>' +
+          '<span class="nzrev-focus-name">' + esc(x.title || "امتحان محذوف") + '</span>' +
+          '<span class="nzrev-focus-pill">' + x.count + ' سؤال</span>' +
+          '<a class="nzrev-focus-link" href="' + href(x) + '">ذاكر دي</a></li>';
+      }).join("") + '</ul>' : "";
+      return '<section class="nzrev-focus" aria-label="أكتر حاجة محتاج تذاكرها">' + main + rest + '</section>';
+    }
+
     function renderHome() {
       var total = state.items.length;
       var groups = state.groups;
@@ -409,7 +446,7 @@
           '</article>';
       }).join("");
 
-      shell(head + '<div class="nzrev-days">' + list + '</div>');
+      shell(head + focusHtml(core.byExam(state.items)) + '<div class="nzrev-days">' + list + '</div>');
       var all = $("#nzrevStartAll");
       if (all) all.addEventListener("click", function () { start(state.items.slice()); });
       $$(".nzrev-day-btn", app).forEach(function (b) {

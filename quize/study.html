@@ -64,6 +64,9 @@
   if (!exams.length) { msg.textContent = "لسه مفيش امتحانات لـ " + window.gradeLabel(grade) + "."; return; }
   msg.textContent = ""; $("app").classList.remove("hidden");
   $("examSel").innerHTML = exams.map((e) => `<option value="${esc(e.id)}">${esc(e.title || "امتحان")}</option>`).join("");
+  // ?exam=<id> — تفتح على امتحان معيّن جاي من صفحة تحليلي
+  const wanted = new URLSearchParams(location.search).get("exam");
+  if (wanted && exams.some((e) => String(e.id) === String(wanted))) $("examSel").value = wanted;
   const key = () => "study:" + user.id + ":" + curId;
   function render() {
     const q = qs[idx]; $("fc").classList.remove("flip");
