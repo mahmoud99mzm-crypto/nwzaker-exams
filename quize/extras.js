@@ -324,11 +324,11 @@
     var ov = document.createElement("div"); ov.className = "daily-ov"; ov.setAttribute("role", "dialog"); ov.setAttribute("aria-modal", "true");
     var card = document.createElement("div"); card.className = "daily-card";
     card.innerHTML = '<div class="daily-top"><span class="daily-badge">🎯 سؤال اليوم</span><button type="button" class="daily-skip" aria-label="تخطي">تخطي ×</button></div><h2 class="daily-q"></h2><div class="daily-opts"></div><div class="daily-res"></div>';
-    $(".daily-q", card).textContent = q.question_text;
+    $(".daily-q", card).innerHTML = (window.nzBidi || window.esc)(q.question_text);
     var box = $(".daily-opts", card), res = $(".daily-res", card), locked = false;
     function close() { ov.remove(); document.body.style.overflow = ""; }
     function skip() { try { sessionStorage.setItem("nz:dskip", today); } catch (e) {} close(); addDailyPill(q, { uid: key.split(":")[1] }); }
-    letters.forEach(function (k) { var t = q["option_" + k]; if (!t) return; var b = document.createElement("button"); b.type = "button"; b.textContent = t; b.dataset.k = k;
+    letters.forEach(function (k) { var t = q["option_" + k]; if (!t) return; var b = document.createElement("button"); b.type = "button"; b.innerHTML = (window.nzBidi || window.esc)(t); b.dataset.k = k;
       b.addEventListener("click", function () {
         if (locked) return;
         locked = true;

@@ -620,3 +620,116 @@ body.nz{
     width:calc(100vw - 16px)!important;
   }
 }
+
+/* ===== أسهم التنقل بين المواد (فوق حواف صف الكروت زي البانر) ===== */
+.rail-tools{display:flex;align-items:center;gap:10px}
+.rail-stage{position:relative}
+.rail-btn{
+  width:42px;height:42px;padding:0;border-radius:50%;cursor:pointer;
+  display:grid;place-items:center;flex:none;
+  background:#06201c;color:#fff;border:1px solid rgba(255,255,255,.5);
+  box-shadow:0 0 0 2px rgba(255,255,255,.92),0 8px 20px rgba(6,32,28,.35);
+  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+  transition:background .15s ease,color .15s ease,opacity .15s ease,transform .12s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.rail-btn svg{width:18px;height:18px;display:block}
+.rail-btn:hover:not(:disabled){background:#34e0c4;color:#06201c;border-color:#34e0c4}
+.rail-btn:active:not(:disabled){transform:translateY(-50%) scale(.94)}
+.rail-btn:disabled{opacity:.30;cursor:default;box-shadow:none}
+.rail-stage.no-nav .rail-btn{display:none}
+.rail-btn.prev,.rail-btn.next{position:absolute;top:50%;transform:translateY(-50%);z-index:6}
+.rail-btn.prev{right:8px}
+.rail-btn.next{left:8px}
+#railPrev svg{transform:scaleX(-1)}
+
+/* سهم قبل/بعد في صفحة المادة */
+.subpager{display:flex;align-items:stretch;gap:10px;margin:14px 0 4px}
+.sp-btn{
+  flex:1 1 0;min-width:0;display:flex;align-items:center;gap:10px;
+  padding:10px 14px;border-radius:14px;text-decoration:none;
+  background:#fff;border:1.5px solid #d6e5e1;color:#08201c;
+  box-shadow:0 3px 10px rgba(6,32,28,.05);
+  transition:border-color .15s ease,box-shadow .15s ease,transform .12s ease;
+}
+.sp-btn:hover{border-color:#34e0c4;box-shadow:0 6px 18px rgba(6,32,28,.10)}
+.sp-btn:active{transform:scale(.99)}
+.sp-btn.next{justify-content:flex-end;text-align:left}
+.sp-btn .sp-ico{width:18px;height:18px;flex:none;color:#0f766e}
+#spPrev .sp-ico{transform:scaleX(-1)}
+.sp-t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.sp-btn.next .sp-t{align-items:flex-end}
+.sp-t small{font-size:11px;font-weight:700;color:#6d8a85}
+.sp-t b{font-size:14px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+@media (max-width:640px){
+  .rail-btn{width:38px;height:38px}
+  .rail-btn svg{width:16px;height:16px}
+  .rail-btn.prev{right:4px}
+  .rail-btn.next{left:4px}
+  .rail-tools{gap:6px}
+  .sp-btn{padding:8px 10px;gap:7px}
+  .sp-t b{font-size:12.5px}
+  .sp-t small{font-size:10px}
+  .sp-btn .sp-ico{width:15px;height:15px}
+}
+
+/* ================= الوضع الداكن (الصفحات الجديدة) ================= */
+html.nz-dark .nz{
+  --ink:#e8f5f1; --muted:#8fb0a9; --line:#1d3630; --bg:#0a1412;
+  color:#e8f5f1;
+  background:radial-gradient(800px 340px at 88% -4%,rgba(52,224,196,.08) 0,rgba(52,224,196,0) 60%),#0a1412;
+}
+html.nz-dark .nz .site-header{background:rgba(10,20,18,.9);border-bottom:1px solid #1d3630}
+html.nz-dark .nz .brand-txt b{color:#e8f5f1}
+html.nz-dark .nz .main-nav{background:#0f1f1c;border-color:#1d3630;box-shadow:none}
+html.nz-dark .nz .main-nav a{color:#9dc0b8}
+html.nz-dark .nz .main-nav a:hover{background:#132a26;color:#e8f5f1}
+html.nz-dark .nz .main-nav a.on{background:#34e0c4;color:#06201c}
+html.nz-dark .nz .icon-btn{background:#0f1f1c;border-color:#1d3630;color:#cfe8e2}
+html.nz-dark .nz .quick{background:#0f1f1c;border-color:#1d3630}
+html.nz-dark .nz .qitem:hover{background:#132a26}
+html.nz-dark .nz .sec-head h2,html.nz-dark .nz .rail-head h2{color:#e8f5f1}
+html.nz-dark .nz .search input{background:#0f1f1c;border-color:#1d3630;color:#e8f5f1}
+html.nz-dark .nz .search .s-ico{color:#8ff0e0}
+html.nz-dark .nz .sub-head h3{color:#e8f5f1}
+html.nz-dark .nz .sub-head em{background:rgba(52,224,196,.12);color:#8ff0e0;border-color:#2a4a43}
+html.nz-dark .nz .ecard{background:#0f1f1c;border-color:#1d3630}
+html.nz-dark .nz .ecard-ico{background:#132a26;color:#8ff0e0}
+html.nz-dark .nz .ecard h4{color:#e8f5f1}
+html.nz-dark .nz .ecard p{color:#8fb0a9}
+html.nz-dark .nz .ecard-time{background:#132a26;color:#9dc0b8}
+html.nz-dark .nz .ecard-btn{color:#8ff0e0;border-bottom-color:#ffc247}
+html.nz-dark .nz .scard,html.nz-dark .nz .vcard,html.nz-dark .nz .scard2,html.nz-dark .nz .type{
+  background:#0f1f1c;border-color:#1d3630;box-shadow:none}
+html.nz-dark .nz .sc-body h3,html.nz-dark .nz .ty-txt b,html.nz-dark .nz .ty-num,
+html.nz-dark .nz .v-body h4,html.nz-dark .nz .s-body2 h4,html.nz-dark .nz .s-open{color:#e8f5f1}
+html.nz-dark .nz .sc-btn{background:#132a26;border-color:#24413d;color:#d7ebe6}
+html.nz-dark .nz .sc-body h3{color:#e8f5f1}
+html.nz-dark .nz .sc-body p{color:#9dc0b8;opacity:1}
+html.nz-dark .nz .sc-btn{color:#8ff0e0}
+html.nz-dark .nz .sc-btn:hover{background:#34e0c4;color:#06201c;border-color:#34e0c4}
+html.nz-dark .nz .more a{background:#0f1f1c;border-color:#1d3630;color:#9dc0b8}
+html.nz-dark .nz .tab-btn{background:#0f1f1c;border-color:#1d3630;color:#9dc0b8}
+html.nz-dark .nz .tab-btn b{background:#132a26;color:#9dc0b8}
+html.nz-dark .nz .tab-btn.on{background:#34e0c4;border-color:#34e0c4;color:#06201c}
+html.nz-dark .nz .tab-btn.on b{background:rgba(6,32,28,.18);color:#06201c}
+html.nz-dark .nz .gchip{background:#0f1f1c;border-color:#1d3630;color:#9dc0b8}
+html.nz-dark .nz .gchip.on{background:#34e0c4;border-color:#34e0c4;color:#06201c}
+html.nz-dark .nz .empty{background:#0f1f1c;border-color:#1d3630;color:#8fb0a9}
+html.nz-dark .nz .gate-card{background:linear-gradient(180deg,#0f1f1c,#0c1916);border-color:#1d3630}
+html.nz-dark .nz .duh-card{background:#0f1f1c;border-color:#1d3630}
+html.nz-dark .nz .duh-id b{color:#e8f5f1}
+html.nz-dark .nz .duh-quota{background:rgba(52,224,196,.14);color:#8ff0e0}
+html.nz-dark .nz .duh-say{background:#132a26;border-color:#24413d;color:#d7ebe6}
+html.nz-dark .nz .duh-foot,html.nz-dark .nz .duh-id small{color:#8fb0a9}
+html.nz-dark .nz .site-footer{color:#7f9e98}
+html.nz-dark .nz .tabbar{background:rgba(10,20,18,.96);border-top:1px solid #1d3630}
+html.nz-dark .nz .tabbar .tab{color:#8fb0a9}
+html.nz-dark .nz .tabbar .tab.on{color:#06201c;background:#34e0c4}
+html.nz-dark .nz .bnav{background:rgba(15,31,28,.9);border-color:#2a4a43;color:#e8f5f1}
+html.nz-dark .nz .dots i{background:#1d3630}
+html.nz-dark .nz .dots i.on{background:#34e0c4}
+html.nz-dark .sp-btn{background:#0f1f1c;border-color:#24413d;color:#e8f5f1;box-shadow:none}
+html.nz-dark .sp-btn:hover{border-color:#34e0c4}
+html.nz-dark .sp-t small{color:#8fb0a9}
+html.nz-dark .sp-btn .sp-ico{color:#34e0c4}

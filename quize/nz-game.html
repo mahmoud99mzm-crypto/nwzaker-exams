@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>تحدي دحيح - mozakarti</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="nz-header.css">
+<link rel="stylesheet" href="nz-legacy.css">
+<style>
+/* ===== تحدي دحيح — لعبة الفهم ===== */
+.dhg{--mint:#34e0c4;--amber:#ffc247;--deep:#06201c}
+.dhg *{box-sizing:border-box}
+.dhg{max-width:800px;margin:0 auto}
+
+.dhg-hud{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 12px}
+.dhg-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 11px;font-size:12.5px;font-weight:800;color:#0b2a26}
+.dhg-chip b{font-size:14px;font-variant-numeric:tabular-nums}
+.dhg-chip.good{background:#eafffb;border-color:#bfeee6;color:#0a5a50}
+.dhg-chip.fire{background:#fff8ea;border-color:#ffe6b0;color:#8a6b1f}
+.dhg-dots{display:flex;gap:5px;margin-inline-start:auto}
+.dhg-dots i{width:8px;height:8px;border-radius:99px;background:#dfeae7;transition:all .3s}
+.dhg-dots i.on{background:var(--mint);width:22px}
+.dhg-dots i.ok{background:#22c55e}
+.dhg-dots i.no{background:#ef4444}
+
+/* حلقة الوقت */
+.dhg-timer{margin-inline-start:auto;position:relative;width:46px;height:46px;flex:none}
+.dhg-timer svg{width:46px;height:46px;transform:rotate(-90deg)}
+.dhg-timer .tk{fill:none;stroke:#e6f0ee;stroke-width:5}
+.dhg-timer .tv{fill:none;stroke:var(--mint);stroke-width:5;stroke-linecap:round;transition:stroke-dashoffset .25s linear,stroke .3s}
+.dhg-timer b{position:absolute;inset:0;display:grid;place-items:center;font-size:12.5px;font-weight:900;color:#0b2a26;font-variant-numeric:tabular-nums}
+.dhg-timer.low .tv{stroke:#ef4444}
+.dhg-timer.low b{color:#b91c1c}
+.dhg-timer.low{animation:dhPulse .8s ease-in-out infinite}
+
+/* دحيح */
+.dhg-stage{display:grid;grid-template-columns:112px 1fr;gap:12px;align-items:start;margin:0 0 14px}
+.dhg-duh{position:relative;display:grid;place-items:center}
+.dhg-face{width:104px;height:104px;display:block;animation:dhFloat 4s ease-in-out infinite;transition:transform .25s}
+.dhg-duh.think .dhg-face{animation:dhThink 1.6s ease-in-out infinite}
+.dhg-duh.happy .dhg-face{animation:dhJump .6s cubic-bezier(.3,1.6,.5,1) 2}
+.dhg-duh.oops .dhg-face{animation:dhShake .45s ease-in-out}
+.dhg-duh.cheer .dhg-face{animation:dhSpin .9s ease-in-out}
+.dhg-face .dh-pupil{transition:transform .12s ease-out}
+.dhg-face .dh-lid{transform:translateY(-9px);transition:transform .12s}
+.dhg-duh.blink .dh-lid{transform:translateY(0)}
+.dhg-face .dh-mouth{transition:d .2s}
+.dhg-duh.happy .dh-mouth{d:path("M48 68 Q60 84 72 68")}
+.dhg-spark{position:absolute;inset:0;pointer-events:none}
+.dhg-spark i{position:absolute;top:46%;left:50%;width:7px;height:7px;border-radius:2px;opacity:0;background:var(--amber)}
+.dhg-duh.happy .dhg-spark i,.dhg-duh.cheer .dhg-spark i{animation:dhSpark .8s ease-out forwards}
+.dhg-spark i:nth-child(1){--dx:-46px;--dy:-34px;animation-delay:0s;background:var(--mint)}
+.dhg-spark i:nth-child(2){--dx:42px;--dy:-40px;animation-delay:.05s}
+.dhg-spark i:nth-child(3){--dx:-30px;--dy:34px;animation-delay:.1s;background:#22c55e}
+.dhg-spark i:nth-child(4){--dx:36px;--dy:30px;animation-delay:.15s;background:var(--mint)}
+.dhg-spark i:nth-child(5){--dx:0;--dy:-52px;animation-delay:.08s}
+.dhg-spark i:nth-child(6){--dx:-56px;--dy:4px;animation-delay:.12s;background:#22c55e}
+
+.dhg-say{position:relative;background:#f6fbfa;border:1px solid #e3efec;border-radius:16px;padding:12px 14px;font-size:13.5px;line-height:1.75;font-weight:700;color:#08201c;min-height:56px;display:flex;align-items:center}
+.dhg-say::before{content:"";position:absolute;top:18px;inset-inline-start:-7px;width:12px;height:12px;background:#f6fbfa;border-inline-start:1px solid #e3efec;border-block-end:1px solid #e3efec;transform:rotate(45deg)}
+.dhg-say b{color:#0a5a50}
+.dhg-say .dhg-tag{display:inline-block;background:var(--amber);color:#08201c;border-radius:8px;padding:1px 7px;font-size:11px;font-weight:900;margin-inline-end:6px}
+.dhg-say.pop{animation:dhPop .35s ease-out}
+
+/* كارت السؤال */
+.dhg-card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 10px 26px -18px rgba(6,32,28,.4);animation:dhIn .4s cubic-bezier(.2,.9,.3,1.2)}
+.dhg-card.out{animation:dhOut .28s ease-in forwards}
+.dhg-qmeta{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-size:11.5px;font-weight:800;color:#6d8a85}
+.dhg-qmeta span{background:#eafffb;color:#0a5a50;border-radius:8px;padding:3px 8px}
+.dhg-q{font-size:19px;line-height:1.7;font-weight:900;color:#08201c;margin:0 0 14px}
+.dhg-opts{display:grid;gap:9px}
+.dhg-opt{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;text-align:right;font:inherit;font-size:15px;font-weight:700;line-height:1.6;padding:13px 14px;border-radius:14px;border:2px solid #d9ebe7;background:#fff;color:#0f2a26;cursor:pointer;transition:transform .12s,border-color .15s,background .15s,box-shadow .15s}
+.dhg-opt:hover{border-color:var(--mint);background:#f7fdfc}
+.dhg-opt:active{transform:scale(.985)}
+.dhg-opt>span:last-child{flex:1;text-align:right;min-width:0}
+.dhg-opt .k{width:26px;height:26px;flex:none;display:grid;place-items:center;border-radius:9px;background:#eef6f4;color:#3f5f59;font-size:12.5px;font-weight:900}
+.dhg-opt.right{border-color:#22c55e;background:#e9fbf0;color:#14532d}
+.dhg-opt.right .k{background:#22c55e;color:#fff}
+.dhg-opt.wrong{border-color:#ef4444;background:#fdecec;color:#7f1d1d;animation:dhShake .4s}
+.dhg-opt.wrong .k{background:#ef4444;color:#fff}
+.dhg-opt.dim{opacity:.5}
+.dhg-opt.pick{border-color:var(--amber);background:#fff9ec}
+
+.dhg-judge{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.dhg-judge button{font:inherit;font-size:15px;font-weight:900;padding:14px;border-radius:14px;border:2px solid #d9ebe7;background:#fff;cursor:pointer;transition:transform .12s,border-color .15s}
+.dhg-judge button:active{transform:scale(.97)}
+.dhg-judge .yes{border-color:#86efac;color:#15803d}
+.dhg-judge .no{border-color:#fca5a5;color:#b91c1c}
+
+.dhg-why{margin:12px 0 0;background:#fff8ea;border:1px solid #ffe6b0;border-radius:14px;padding:11px 13px;font-size:13px;line-height:1.8;font-weight:700;color:#6b5312;animation:dhIn .3s ease-out}
+.dhg-next{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:12px}
+.dhg-next .button{margin:0}
+
+.dhg-end{text-align:center;background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px 18px;animation:dhIn .45s cubic-bezier(.2,.9,.3,1.2)}
+.dhg-end .big{font-size:44px;font-weight:900;color:#0a5a50;line-height:1.1;font-variant-numeric:tabular-nums}
+.dhg-end p{font-size:13.5px;color:#4b6b65;font-weight:700;line-height:1.8;margin:6px 0 16px}
+.dhg-end .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.dhg-end .row .button{margin:0}
+
+.dhg-load{display:grid;gap:10px}
+.dhg-load i{display:block;height:14px;border-radius:8px;background:linear-gradient(90deg,#eef4f2,#f8fcfb,#eef4f2);background-size:200% 100%;animation:dhSkel 1.2s linear infinite}
+
+/* كونفيتي داخلي */
+.dhg-conf{position:fixed;inset:0;pointer-events:none;z-index:70}
+
+@keyframes dhFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes dhThink{0%,100%{transform:rotate(-3deg) translateY(0)}50%{transform:rotate(3deg) translateY(-4px)}}
+@keyframes dhJump{0%{transform:translateY(0) scale(1)}35%{transform:translateY(-16px) scale(1.06)}70%{transform:translateY(0) scale(.97)}100%{transform:translateY(0) scale(1)}}
+@keyframes dhShake{0%,100%{transform:translateX(0)}20%{transform:translateX(-7px) rotate(-3deg)}60%{transform:translateX(6px) rotate(3deg)}}
+@keyframes dhSpin{0%{transform:rotate(0) scale(1)}50%{transform:rotate(12deg) scale(1.1)}100%{transform:rotate(0) scale(1)}}
+@keyframes dhSpark{0%{opacity:1;transform:translate(0,0) scale(1)}100%{opacity:0;transform:translate(var(--dx),var(--dy)) scale(.3)}}
+@keyframes dhPop{0%{transform:scale(.94);opacity:.4}100%{transform:scale(1);opacity:1}}
+@keyframes dhIn{0%{opacity:0;transform:translateY(10px) scale(.98)}100%{opacity:1;transform:none}}
+@keyframes dhOut{0%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px) scale(.98)}}
+@keyframes dhPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+@keyframes dhSkel{0%{background-position:0 0}100%{background-position:-200% 0}}
+
+@media (max-width:520px){
+  .dhg-stage{grid-template-columns:88px 1fr;gap:10px}
+  .dhg-face{width:84px;height:84px}
+  .dhg-say{font-size:12.5px;padding:10px 12px;min-height:52px}
+  .dhg-q{font-size:17px}
+  .dhg-opt{font-size:14px;padding:12px}
+}
+html.no-anim *,html.no-anim *::before,html.no-anim *::after{animation:none!important;transition:none!important}
+html.no-fade .dhg-card,html.no-fade .dhg-end,html.no-fade .dhg-say{animation:none!important;opacity:1!important;transform:none!important}
+@media (prefers-reduced-motion:reduce){
+  .dhg-face,.dhg-duh *,.dhg-spark i{animation:none!important}
+}
+
+/* الوضع الداكن */
+html.nz-dark .dhg-chip{background:#0f1f1c;border-color:#1d3630;color:#cfe8e2}
+html.nz-dark .dhg-chip.good{background:#0f3b37;border-color:#17695f;color:#8ff0e0}
+html.nz-dark .dhg-chip.fire{background:#3b2f08;border-color:#7a5d10;color:#fde68a}
+html.nz-dark .dhg-dots i{background:#1d3630}
+html.nz-dark .dhg-dots i.on{background:var(--mint)}
+html.nz-dark .dhg-timer .tk{stroke:#1d3630}
+html.nz-dark .dhg-timer b{color:#e8f5f1}
+html.nz-dark .dhg-say{background:#0f2321;border-color:#1d3630;color:#e8f5f1}
+html.nz-dark .dhg-say::before{background:#0f2321;border-color:#1d3630}
+html.nz-dark .dhg-say b{color:#8ff0e0}
+html.nz-dark .dhg-card{background:#0f1f1c;border-color:#1d3630;box-shadow:none}
+html.nz-dark .dhg-q{color:#e8f5f1}
+html.nz-dark .dhg-qmeta{color:#8fb0a9}
+html.nz-dark .dhg-qmeta span{background:#0f3b37;color:#8ff0e0}
+html.nz-dark .dhg-opt{background:#10201f;border-color:#24413d;color:#d7ebe6}
+html.nz-dark .dhg-opt:hover{border-color:var(--mint);background:#132a26}
+html.nz-dark .dhg-opt>span:last-child{flex:1;text-align:right;min-width:0}
+.dhg-opt .k{background:#132a26;color:#9dc0b8}
+html.nz-dark .dhg-opt.right{background:#0f2e1b;border-color:#22c55e;color:#dcfce7}
+html.nz-dark .dhg-opt.wrong{background:#341314;border-color:#ef4444;color:#fecaca}
+html.nz-dark .dhg-opt.pick{background:#3b2f08;border-color:var(--amber);color:#fde68a}
+html.nz-dark .dhg-judge button{background:#10201f;border-color:#24413d;color:#d7ebe6}
+html.nz-dark .dhg-judge .yes{border-color:#22c55e;color:#86efac}
+html.nz-dark .dhg-judge .no{border-color:#ef4444;color:#fca5a5}
+html.nz-dark .dhg-why{background:#33290a;border-color:#7a5d10;color:#fde68a}
+html.nz-dark .dhg-end{background:#0f1f1c;border-color:#1d3630}
+html.nz-dark .dhg-end .big{color:#8ff0e0}
+html.nz-dark .dhg-end p{color:#9dc0b8}
+html.nz-dark .dhg-load i{background:linear-gradient(90deg,#12241f,#173029,#12241f);background-size:200% 100%}
+</style>
+</head>
+<body class="nz-page">
+
+<header class="site-header">
+  <div class="hdr">
+    <a class="brand" href="index.html" aria-label="mozakarti — الرئيسية"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>امتحانات وفيديوهات</small></span></a>
+    <nav class="main-nav">
+      <a href="index.html">الرئيسية</a>
+      <a href="study.html">بطاقات المراجعة</a>
+      <a class="on" href="games.html">ألعاب</a>
+      <a href="leaderboard.html">المتصدرين</a>
+      <a href="review.html">تحليلي</a>
+      <a href="about.html">عن الموقع</a>
+    </nav>
+    <div class="hdr-actions">
+      <a class="button button-outline btn-account" href="profile.html"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>حسابي</span></a>
+    </div>
+  </div>
+</header>
+
+<main class="page-shell">
+  <div class="page-title">
+    <span class="qi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg></span>
+    <div><h1>تحدي دحيح</h1><p>فهم مش حفظ — دحيح بيلعب معاك وبيعلّق على كل إجابة</p></div>
+  </div>
+
+  <p id="msg" class="notice" role="status">جاري التحميل...</p>
+  <section id="app" class="dhg hidden" aria-live="polite">
+    <div class="dhg-hud">
+      <span class="dhg-chip good">نقاط <b id="dhScore">0</b></span>
+      <span class="dhg-chip fire">🔥 <b id="dhStreak">0</b></span>
+      <div class="dhg-dots" id="dhDots"></div>
+      <div class="dhg-timer" id="dhTimer">
+        <svg viewBox="0 0 46 46"><circle class="tk" cx="23" cy="23" r="19"/><circle class="tv" id="dhRing" cx="23" cy="23" r="19" stroke-dasharray="119.4" stroke-dashoffset="0"/></svg>
+        <b id="dhSecs">30</b>
+      </div>
+    </div>
+
+    <div class="dhg-stage">
+      <div class="dhg-duh" id="dhDuh">
+        <svg class="dhg-face" viewBox="0 0 120 120" aria-hidden="true">
+          <defs><linearGradient id="dhG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0f5b51"/><stop offset="1" stop-color="#06201c"/></linearGradient></defs>
+          <circle cx="60" cy="60" r="57" fill="url(#dhG)"/>
+          <circle cx="60" cy="60" r="57" fill="none" stroke="#34e0c4" stroke-width="2" opacity=".55"/>
+          <line x1="60" y1="30" x2="60" y2="15" stroke="#34e0c4" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="60" cy="12" r="5.5" fill="#ffc247"/>
+          <rect x="24" y="30" width="72" height="58" rx="21" fill="#082924" stroke="#34e0c4" stroke-width="3"/>
+          <ellipse cx="46" cy="55" rx="8.5" ry="9.5" fill="#fff"/><ellipse cx="74" cy="55" rx="8.5" ry="9.5" fill="#fff"/>
+          <g class="dh-pupil"><circle cx="47" cy="57" r="4.4" fill="#06201c"/><circle cx="75" cy="57" r="4.4" fill="#06201c"/></g>
+          <g class="dh-lid"><ellipse cx="46" cy="46" rx="9" ry="9.5" fill="#082924"/><ellipse cx="74" cy="46" rx="9" ry="9.5" fill="#082924"/></g>
+          <path class="dh-mouth" d="M49 71 Q60 80 71 71" stroke="#ffc247" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <circle cx="33" cy="66" r="4" fill="#ffc247" opacity=".35"/><circle cx="87" cy="66" r="4" fill="#ffc247" opacity=".35"/>
+          <path d="M31 92h58a6 6 0 0 1 0 12H31a6 6 0 0 1 0-12z" fill="#fff" opacity=".92"/>
+          <path d="M60 92v12" stroke="#34e0c4" stroke-width="3"/>
+        </svg>
+        <span class="dhg-spark"><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </div>
+      <div class="dhg-say" id="dhSay">يلا بينا نلعب. جاوب على قد ما تفهم، وأنا وراك.</div>
+    </div>
+
+    <div id="dhStage"></div>
+  </section>
+</main>
+
+<nav class="tabbar" aria-label="تنقل سريع">
+  <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg><span>الرئيسية</span></a>
+  <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h7v15H4z"/><path d="M13 5h7v15h-7z"/></svg><span>بطاقات</span></a>
+  <a class="tab on" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
+  <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 21h8"/><path d="M12 17v4"/><path d="M7 4h10v5a5 5 0 0 1-10 0z"/></svg><span>المتصدرين</span></a>
+  <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg><span>حسابي</span></a>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase.js"></script>
+<script src="helpers.js"></script>
+<script src="extras.js"></script>
+<script>
+(async () => {
+  const $ = (id) => document.getElementById(id);
+  // الأرقام والكسور في صفحة RTL بتتقلب (٣/٤ تظهر ٤/٣) — بنعزلها LTR
+  const fmt = window.nzBidi || function (t) {
+    return window.esc(t).replace(/([\u0660-\u0669\u06F0-\u06F9\d]+)\s*([\/\\])\s*([\u0660-\u0669\u06F0-\u06F9\d]+)/g,
+      function (m, a, sl, b) { return '<bdi dir="ltr">' + a + '/' + b + '</bdi>'; });
+  };
+  const msg = $("msg"), app = $("app"), stage = $("dhStage");
+  const D = window.nzData;
+  if (!D) { msg.textContent = "محتاج ملف extras.js جنب الصفحة."; msg.className = "notice error"; return; }
+
+  /* ---------- دحيح بيتكلم ---------- */
+  const face = document.querySelector(".dhg-face");
+  const duh = $("dhDuh"), say = $("dhSay");
+  const MOODS = ["idle", "think", "happy", "oops", "cheer"];
+  let moodTimer = 0, typeTimer = 0;
+  function mood(m, ms) {
+    duh.classList.remove(...MOODS); duh.classList.add(m);
+    clearTimeout(moodTimer);
+    if (ms) moodTimer = setTimeout(() => { duh.classList.remove(...MOODS); duh.classList.add("idle"); }, ms);
+  }
+  function talk(html, m, ms) {
+    say.innerHTML = html; say.classList.remove("pop"); void say.offsetWidth; say.classList.add("pop");
+    if (m) mood(m, ms || 1800);
+  }
+  // رمشة كل شوية
+  setInterval(() => { duh.classList.add("blink"); setTimeout(() => duh.classList.remove("blink"), 130); }, 3400);
+  // عين دحيح بتتابع الطالب
+  function look(x, y) {
+    const r = face.getBoundingClientRect();
+    const dx = Math.max(-3.4, Math.min(3.4, (x - (r.left + r.width / 2)) / 26));
+    const dy = Math.max(-3, Math.min(3, (y - (r.top + r.height * 0.45)) / 26));
+    face.querySelectorAll(".dh-pupil").forEach((g) => { g.style.transform = "translate(" + dx + "px," + dy + "px)"; });
+  }
+  window.addEventListener("pointermove", (e) => look(e.clientX, e.clientY), { passive: true });
+  window.addEventListener("touchmove", (e) => { const t = e.touches[0]; if (t) look(t.clientX, t.clientY); }, { passive: true });
+
+  /* ---------- بيانات ---------- */
+  const user = await D.requireLogin(msg); if (!user) return;
+  const me = await window.myGrade();
+  const grade = window.normGrade(me && me.grade);
+  if (!grade) { msg.innerHTML = 'لسه مش عارفين صفك. اختار صفك من <a href="profile.html">حسابي</a> وبعدين ارجع العب.'; return; }
+
+  let pool = [];
+  try {
+    const r = await window.supabaseClient.from("exams").select("id, title").in("grade", [grade, "all"]).order("created_at", { ascending: false });
+    if (r.error) throw r.error;
+    const exams = (r.data || []).slice(0, 6);
+    for (const e of exams) { try { pool = pool.concat(await D.questions(e.id)); } catch (x) {} }
+  } catch (e) { msg.textContent = "تعذر تحميل الأسئلة: " + e.message; msg.className = "notice error"; return; }
+
+  const uniq = [], seen = {};
+  pool.forEach((q) => { const k = String(q.question_text || "").trim(); if (k && !seen[k]) { seen[k] = 1; uniq.push(q); } });
+  // أسئلة الفهم الأول (اللي فيها «ليه/إزاي/السبب/يعني…»)، وبعدها الباقي
+  const WHY = ["ليه", "لماذا", "إزاي", "ازاي", "كيف", "السبب", "يعني", "امتى", "متى", "لو ", "أيه الفرق", "ايه الفرق", "علشان", "بسبب"];
+  const isWhy = (q) => WHY.some((w) => String(q.question_text).indexOf(w) > -1);
+  const why = D.shuffle(uniq.filter(isWhy)), rest = D.shuffle(uniq.filter((q) => !isWhy(q)));
+  const picks = why.concat(rest).slice(0, 8);
+
+  if (picks.length < 3) {
+    msg.innerHTML = 'مفيش أسئلة كفاية على ' + window.gradeLabel(grade) + ' دلوقتي. جرّب امتحان من <a href="index.html">الرئيسية</a>.';
+    return;
+  }
+  msg.textContent = ""; msg.style.display = "none"; app.classList.remove("hidden");
+
+  /* ---------- الحالة ---------- */
+  const ROUND_SECS = 30, TOTAL = picks.length;
+  let i = 0, score = 0, streak = 0, best = 0, right = 0, locked = false;
+  let left = ROUND_SECS, tick = null, judgeMode = false;
+  const C = 119.4;
+  const AUTO = /[?&]auto=1/.test(location.search);
+  if (/[?&]dark=1/.test(location.search)) document.documentElement.classList.add("nz-dark");
+  if (/[?&]noanim=1/.test(location.search)) document.documentElement.classList.add("no-anim");
+  if (/[?&]nofade=1/.test(location.search)) document.documentElement.classList.add("no-fade");
+
+  $("dhDots").innerHTML = picks.map(() => "<i></i>").join("");
+  const dots = [...$("dhDots").children];
+
+  function setTimer(sec) {
+    left = sec;
+    $("dhSecs").textContent = Math.max(0, Math.ceil(sec));
+    const p = Math.max(0, Math.min(1, sec / ROUND_SECS));
+    $("dhRing").style.strokeDashoffset = String(C * (1 - p));
+    $("dhTimer").classList.toggle("low", sec <= 8);
+  }
+  function startTimer() {
+    stopTimer(); setTimer(ROUND_SECS);
+    tick = setInterval(() => { setTimer(left - 0.25); if (left <= 0) { stopTimer(); timeUp(); } }, 250);
+  }
+  function stopTimer() { if (tick) { clearInterval(tick); tick = null; } }
+
+  const PRAISE = ["جدع! 👏", "برافو عليك، دي بالفهم مش بالحفظ", "أيوه كده، إنت فاهمها صح", "حلو أوي! كمّل كده", "ده بالظبط اللي أنا بحبه 🎯"];
+  const SOFT = ["معلش، بص معايا ليه كده", "قريب… ركّز في الفرق بينهم", "غلط بس مش مشكلة، الفهم بييجي بالغلط", "استنى، خد نفسك وأنا أشرحلك"];
+  const CHEER = ["قافل! 🔥", "ثلاثة ورا بعض! إنت نار", "إيه الجدع ده! استمر", "محدش بيوقفك النهاردة 🚀"];
+
+  function confetti() {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const c = document.createElement("canvas"); c.className = "dhg-conf";
+    document.body.appendChild(c);
+    const x = c.getContext("2d"), W = c.width = innerWidth, H = c.height = innerHeight;
+    const cols = ["#34e0c4", "#ffc247", "#22c55e", "#8ff0e0"];
+    const ps = Array.from({ length: 90 }, () => ({ x: Math.random() * W, y: -20 - Math.random() * 120, r: 3 + Math.random() * 5, c: cols[(Math.random() * 4) | 0], vy: 2 + Math.random() * 3.5, vx: -1.6 + Math.random() * 3.2, a: Math.random() * 6 }));
+    const t0 = performance.now();
+    (function f(now) {
+      x.clearRect(0, 0, W, H);
+      ps.forEach((p) => { p.x += p.vx; p.y += p.vy; p.a += 0.14; x.fillStyle = p.c; x.save(); x.translate(p.x, p.y); x.rotate(p.a); x.fillRect(-p.r / 2, -p.r / 2, p.r, p.r * 1.5); x.restore(); });
+      if (now - t0 < 2200) requestAnimationFrame(f); else c.remove();
+    })(t0);
+  }
+
+  function scoreUp(n) { $("dhScore").textContent = score; $("dhStreak").textContent = streak; }
+
+  /* ---------- الدور ---------- */
+  function render() {
+    if (i >= TOTAL) return finish();
+    locked = false; judgeMode = false;
+    const q = picks[i];
+    const opts = D.shuffle(D.optionTexts(q));
+    dots.forEach((d, n) => { d.classList.toggle("on", n === i); });
+    talk(i === 0 ? "أول سؤال. فكر كويس قبل ما تختار، خد وقتك." : "يلا السؤال اللي بعده 👇", "think", 1200);
+    const card = document.createElement("div"); card.className = "dhg-card";
+    card.innerHTML =
+      '<div class="dhg-qmeta"><span>سؤال ' + (i + 1) + ' من ' + TOTAL + '</span><span>فهم</span></div>' +
+      '<p class="dhg-q">' + fmt(q.question_text) + '</p>' +
+      '<div class="dhg-opts">' + opts.map((o, n) => '<button type="button" class="dhg-opt" data-t="' + window.esc(o) + '"><span class="k">' + ["أ", "ب", "ج", "د"][n] + '</span><span>' + fmt(o) + '</span></button>').join("") + '</div>';
+    stage.innerHTML = ""; stage.appendChild(card);
+    card.querySelectorAll(".dhg-opt").forEach((b) => b.addEventListener("click", () => answer(q, b)));
+    startTimer();
+    if (AUTO) setTimeout(() => { const b = [...card.querySelectorAll(".dhg-opt")].find((x) => x.dataset.t === D.answerText(q)) || card.querySelector(".dhg-opt"); if (b && !locked) b.click(); }, 1400);
+  }
+
+  function answer(q, btn) {
+    if (locked) return; locked = true; stopTimer();
+    const rightText = D.answerText(q), ok = btn.dataset.t === rightText;
+    const card = btn.closest(".dhg-card");
+    card.querySelectorAll(".dhg-opt").forEach((b) => {
+      if (b.dataset.t === rightText) b.classList.add("right");
+      else if (b === btn) b.classList.add("wrong");
+      else b.classList.add("dim");
+    });
+    judge(ok, q, card, btn.dataset.t);
+  }
+
+  function judge(ok, q, card, chosen) {
+    if (ok) {
+      right++; streak++; best = Math.max(best, streak);
+      score += 10 + Math.min(streak - 1, 4) * 2;
+      dots[i].classList.add("ok");
+      mood(streak >= 3 ? "cheer" : "happy", 1600);
+      talk('<span class="dhg-tag">دحيح</span>' + (streak >= 3 ? CHEER[(Math.random() * CHEER.length) | 0] : PRAISE[(Math.random() * PRAISE.length) | 0]), streak >= 3 ? "cheer" : "happy", 1800);
+      if (streak >= 3) confetti();
+    } else {
+      streak = 0; dots[i].classList.add("no");
+      mood("oops", 1500);
+      talk('<span class="dhg-tag">دحيح</span>' + SOFT[(Math.random() * SOFT.length) | 0] + '. <b>' + fmt(D.answerText(q)) + '</b>', "oops", 2400);
+    }
+    scoreUp();
+    const why = q.explanation || q.explain || q.why || "";
+    if (why) card.insertAdjacentHTML("beforeend", '<div class="dhg-why"><b>ليه؟</b> ' + window.esc(why) + '</div>');
+    const next = document.createElement("div"); next.className = "dhg-next";
+    next.innerHTML = '<button type="button" class="button" id="dhNext">السؤال اللي بعده</button><span class="dhg-chip">' + (ok ? "صح ✓" : "غلط ✗") + '</span>';
+    card.appendChild(next);
+    $("dhNext").addEventListener("click", () => { i++; goNext(card); });
+    if (AUTO) setTimeout(() => { const n = $("dhNext"); if (n) n.click(); }, 2200);
+  }
+
+  function timeUp() {
+    if (locked) return; locked = true;
+    const q = picks[i];
+    dots[i].classList.add("no");
+    talk("الوقت خلص. مش مشكلة، السؤال اللي بعده.", "oops", 1600);
+    stage.innerHTML = '<div class="dhg-card"><p class="dhg-q">خلص الوقت على السؤال ده.</p><p style="font-weight:700;color:#4b6b65">الإجابة الصح: <b>' + fmt(D.answerText(q)) + '</b></p><div class="dhg-next"><button type="button" class="button" id="dhNext">السؤال اللي بعده</button></div></div>';
+    $("dhNext").addEventListener("click", () => { i++; render(); });
+  }
+
+  function goNext(card) { card.classList.add("out"); setTimeout(render, 220); }
+
+  /* ---------- دور دحيح: بيجاوب وهو بيلعب معاك ---------- */
+  function duhTurn() {
+    locked = true; judgeMode = true; stopTimer(); setTimer(ROUND_SECS);
+    const q = picks[i], rightText = D.answerText(q), opts = D.optionTexts(q);
+    const willBeRight = Math.random() < 0.72;
+    const pick = willBeRight ? rightText : (opts.filter((o) => o !== rightText)[0] || rightText);
+    dots.forEach((d, n) => d.classList.toggle("on", n === i));
+    talk('<span class="dhg-tag">دور دحيح</span>أنا هحل السؤال ده، وإنت قوللي: صح ولا غلط؟', "think");
+    const card = document.createElement("div"); card.className = "dhg-card";
+    card.innerHTML =
+      '<div class="dhg-qmeta"><span>سؤال ' + (i + 1) + ' من ' + TOTAL + '</span><span>دور دحيح 🤖</span></div>' +
+      '<p class="dhg-q">' + fmt(q.question_text) + '</p>' +
+      '<div class="dhg-opts">' + opts.map((o) => '<button type="button" class="dhg-opt' + (o === pick ? " pick" : " dim") + '" disabled><span class="k">' + (o === pick ? "✓" : "·") + '</span><span>' + fmt(o) + '</span></button>').join("") + '</div>' +
+      '<p class="dhg-why" style="background:#eafffb;border-color:#bfeee6;color:#0a5a50"><b>دحيح بيقول:</b> أنا شايف إن دي الإجابة، لأن السؤال بيقيس الفهم مش الحفظ.</p>' +
+      '<div class="dhg-judge"><button type="button" class="yes" id="dhYes">دحيح صح ✓</button><button type="button" class="no" id="dhNo">دحيح غلط ✗</button></div>';
+    stage.innerHTML = ""; stage.appendChild(card);
+    const decide = (saidRight) => {
+      const ok = saidRight === willBeRight;
+      if (ok) { right++; streak++; best = Math.max(best, streak); score += 12; dots[i].classList.add("ok"); mood("happy", 1400); talk("عينك قوية! " + (willBeRight ? "دحيح كان صح فعلاً" : "ودحيح غلط فعلاً، خدت بالك"), "happy", 1600); }
+      else { streak = 0; dots[i].classList.add("no"); mood("oops", 1400); talk("لأ، " + (willBeRight ? "دحيح كان صح" : "دحيح كان غلط") + ". بص على الإجابة الصح: <b>" + window.esc(rightText) + "</b>", "oops", 2400); }
+      scoreUp();
+      card.querySelectorAll(".dhg-judge button").forEach((b) => b.disabled = true);
+      card.querySelectorAll(".dhg-opt").forEach((b) => { if (b.dataset.t === rightText) b.classList.add("right"); });
+      const n = document.createElement("div"); n.className = "dhg-next";
+      n.innerHTML = '<button type="button" class="button" id="dhNext">السؤال اللي بعده</button>';
+      card.appendChild(n);
+      $("dhNext").addEventListener("click", () => { i++; goNext(card); });
+      if (AUTO) setTimeout(() => { const n = $("dhNext"); if (n) n.click(); }, 2000);
+    };
+    $("dhYes").addEventListener("click", () => decide(true));
+    $("dhNo").addEventListener("click", () => decide(false));
+    if (AUTO) setTimeout(() => { const y = $("dhYes"); if (y) y.click(); }, 1600);
+    // مؤقت لدور دحيح
+    tick = setInterval(() => { setTimer(left - 0.25); if (left <= 0) { stopTimer(); decide(true); } }, 250);
+  }
+
+  /* ---------- النهاية ---------- */
+  function finish() {
+    stopTimer();
+    const acc = Math.round((right / TOTAL) * 100);
+    const line = acc >= 80 ? "فهمك عالي. أنا فخور بيك 👏" : acc >= 50 ? "كويس، وفاضل شوية فهم وهتوصل" : "مش مشكلة، الفهم بييجي بالتكرار. تعالى تاني";
+    mood("cheer", 2000); talk('<span class="dhg-tag">دحيح</span>' + line, "cheer", 2400);
+    if (acc >= 80) confetti();
+    const best0 = D.load("game:duh:best", 0);
+    if (score > best0) D.save("game:duh:best", score);
+    stage.innerHTML = '<div class="dhg-end"><div class="big">' + score + '</div>' +
+      '<p>صح ' + right + ' من ' + TOTAL + ' — دقة ' + acc + '%<br>أطول سلسلة: ' + best + (score > best0 ? ' · <b>رقم قياسي جديد 🎉</b>' : '') + '</p>' +
+      '<div class="row"><button type="button" class="button" id="dhAgain">العب تاني</button><a class="button button-outline" href="games.html">باقي الألعاب</a></div></div>';
+    $("dhAgain").addEventListener("click", () => { i = 0; score = 0; streak = 0; best = 0; right = 0; dots.forEach((d) => d.className = ""); scoreUp(); render(); });
+  }
+
+  // كل تالت سؤال = دور دحيح (بيشاركك اللعب)
+  const renderNext = render;
+  render = function () {
+    if (i >= TOTAL) return finish();
+    if (i > 0 && i % 3 === 0) return duhTurn();
+    return renderNext();
+  };
+  scoreUp(); render();
+})();
+</script>
+<script src="nz-header.js"></script>
+</body>
+</html>

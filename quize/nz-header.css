@@ -1,0 +1,118 @@
+/* ===== nz-header.css — الهيدر الموحّد للصفحات القديمة (نفس هيدر الرئيسية الجديدة) =====
+   بيتحمّل بعد styles.css، وبيغطي هيدر styles.css القديم بالكامل.
+   الصفحات اللي بتستخدمه لازم يكون على body كلاس nz-page. */
+
+body.nz-page{
+  --line:#dbe8e4; --ink:#08201c; --muted:#4e6b66; --teal:#0f766e; --deep:#06201c;
+  --mint:#34e0c4; --amber:#ffc247; --bg:#fbfdfc;
+}
+
+/* ---------- الهيدر ---------- */
+body.nz-page .site-header{
+  display:block; position:sticky; top:0; z-index:50; padding:0;
+  background:rgba(251,253,252,.92); backdrop-filter:blur(18px);
+  border-bottom:1px solid var(--line); box-shadow:none; color:var(--ink);
+  flex-wrap:nowrap; gap:0; box-sizing:border-box;
+}
+body.nz-page .site-header > .hdr{
+  display:flex; align-items:center; gap:14px; min-height:74px;
+  width:min(1180px,100% - 40px); margin-inline:auto;
+}
+
+body.nz-page .site-header .brand{
+  display:flex; align-items:center; gap:10px; flex:none;
+  color:var(--deep); font-weight:900; font-size:17px; letter-spacing:0;
+  text-decoration:none; white-space:nowrap; overflow:visible;
+}
+body.nz-page .site-header .brand::before{display:none!important; content:none!important}
+body.nz-page .site-header .brand img{display:block; width:38px; height:38px; border-radius:12px}
+body.nz-page .site-header .brand::after{display:none!important; content:none!important}
+body.nz-page .site-header .brand span.brand-txt{display:flex!important; flex-direction:column; line-height:1.15}
+body.nz-page .brand-txt b{font-size:17px; font-weight:900; color:#06201c; letter-spacing:.2px}
+body.nz-page .brand-txt small{font-size:11px; font-weight:600; color:var(--muted); opacity:.85}
+
+body.nz-page .site-header .main-nav{
+  display:flex; align-items:center; gap:2px; flex:0 1 auto; overflow:visible;
+  justify-content:center; margin-inline:auto; padding:4px; min-width:0;
+  background:#fff; border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 1px 2px rgba(11,42,38,.04);
+}
+body.nz-page .site-header .main-nav a{
+  display:inline-block; padding:8px 12px; border-radius:10px; font-size:13px;
+  font-weight:700; color:#4e6b66; text-decoration:none; white-space:nowrap; background:none;
+  border:0; box-shadow:none;
+}
+body.nz-page .site-header .main-nav a:hover{background:#eafffb; color:#06201c; transform:none}
+body.nz-page .site-header .main-nav a.on{background:#06201c; color:#34e0c4}
+body.nz-page.nz-hasbottom .site-header .main-nav a{display:inline-block}
+
+body.nz-page .hdr-actions{display:flex; align-items:center; gap:8px; flex:none; margin-inline-start:auto}
+
+body.nz-page .btn-account{
+  display:flex; align-items:center; gap:6px; padding:9px 16px; border-radius:12px;
+  font-family:inherit; font-weight:800; font-size:13.5px; white-space:nowrap;
+  background:#34e0c4; color:#06201c; text-decoration:none; border:0; cursor:pointer;
+  box-shadow:0 10px 20px -14px rgba(6,32,28,.55);
+}
+body.nz-page .btn-account svg{width:16px; height:16px}
+body.nz-page .hdr-actions .button-outline{
+  background:#fff; color:#06201c; border:1px solid var(--line); border-radius:12px;
+  font-weight:800; font-size:13px; padding:8px 14px; box-shadow:none;
+}
+body.nz-page .hdr-actions .button-outline:hover{background:#f3fbf9; color:#06201c}
+
+/* زرار الوضع الداكن اللي بيحقنه extras.js — بياخد شكل أيقونة في الهيدر */
+body.nz-page .hdr-actions .nz-theme{
+  display:grid; place-items:center; width:38px; height:38px; padding:0; flex:none;
+  background:#fff; border:1px solid var(--line); border-radius:12px;
+  color:#3f5f59; cursor:pointer; box-shadow:none;
+}
+
+/* ---------- تاب بار الموبايل ---------- */
+body.nz-page .tabbar{display:none}
+
+@media (max-width:900px){
+  body.nz-page .site-header > .hdr{width:calc(100% - 28px); min-height:64px}
+  body.nz-page .site-header .main-nav{display:none}
+  body.nz-page .brand-txt small{display:none}
+  body.nz-page .hdr-actions .btn-account span{display:none}
+  body.nz-page .btn-account{padding:9px 11px}
+  body.nz-page{padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+
+  body.nz-page .tabbar{
+    display:grid; grid-template-columns:repeat(5,1fr); position:fixed;
+    inset-inline:0; bottom:0; z-index:60; padding:8px 6px calc(8px + env(safe-area-inset-bottom));
+    background:rgba(251,253,252,.96); border-top:1px solid var(--line); backdrop-filter:blur(14px);
+  }
+  body.nz-page .tabbar .tab{
+    display:flex; flex-direction:column; align-items:center; gap:3px; padding:5px 0;
+    border-radius:12px; font-size:10.5px; font-weight:700; color:#6d8a85; text-decoration:none;
+  }
+  body.nz-page .tabbar .tab svg{width:21px; height:21px}
+  body.nz-page .tabbar .tab.on{color:#06201c; background:#eafffb}
+}
+
+/* الشريط السفلي القديم اللي extras.js بيحقنه — بنستخدم تاب بارنا بداله */
+body.nz-page .nz-bottom{display:none!important}
+
+/* الوضع الداكن — الهيدر */
+html.nz-dark body.nz-page .site-header{background:rgba(10,20,18,.92);border-bottom-color:#1d3630}
+html.nz-dark body.nz-page .brand-txt b{color:#e8f5f1}
+html.nz-dark body.nz-page .site-header .main-nav{background:#0f1f1c;border-color:#1d3630;box-shadow:none}
+html.nz-dark body.nz-page .site-header .main-nav a{color:#9dc0b8}
+html.nz-dark body.nz-page .site-header .main-nav a:hover{background:#132a26;color:#e8f5f1}
+html.nz-dark body.nz-page .site-header .main-nav a.on{background:#34e0c4;color:#06201c}
+html.nz-dark body.nz-page .hdr-actions .button-outline{background:#0f1f1c;border-color:#1d3630;color:#e8f5f1}
+html.nz-dark body.nz-page .site-header .hdr-actions .button{background:#0f1f1c!important;border-color:#1d3630!important;color:#e8f5f1!important;box-shadow:none!important}
+html.nz-dark body.nz-page .site-header .hdr-actions .button span,html.nz-dark body.nz-page .site-header .hdr-actions .button svg{color:#e8f5f1!important;fill:none!important;stroke:currentColor}
+html.nz-dark body.nz-page .site-header .hdr-actions .button:hover{background:#132a26!important;border-color:#34e0c4!important}
+html.nz-dark body.nz-page .site-header .hdr-actions .nz-theme{background:#0f1f1c!important;border-color:#1d3630!important;color:#e8f5f1!important}
+html.nz-dark body.nz-page .site-header .hdr-actions .nz-theme svg{color:#e8f5f1!important;stroke:currentColor}
+html.nz-dark body.nz-page .tabbar{background:rgba(10,20,18,.96);border-top-color:#1d3630}
+html.nz-dark body.nz-page .tabbar .tab{color:#8fb0a9}
+html.nz-dark body.nz-page .tabbar .tab.on{color:#06201c;background:#34e0c4}
+
+html.nz-dark body.nz-page .site-header .hdr-actions a.btn-account,
+html.nz-dark body.nz-page .site-header .hdr-actions a.btn-account span,
+html.nz-dark body.nz-page .site-header .hdr-actions a.btn-account svg{background:#0f1f1c!important;border-color:#1d3630!important;color:#e8f5f1!important;fill:none!important;stroke:currentColor!important;box-shadow:none!important;opacity:1!important;text-shadow:none!important}
+html.nz-dark body.nz-page .site-header .hdr-actions a.btn-account:hover{background:#132a26!important;border-color:#34e0c4!important}

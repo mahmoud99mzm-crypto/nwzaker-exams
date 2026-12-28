@@ -5,8 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>الفيديوهات - mozakarti</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="nz-header.css">
+<link rel="stylesheet" href="nz-legacy.css">
 <style>
   .vid-search{margin:0 0 16px}
   .vid-search input{width:100%;padding:12px 16px;border-radius:14px;border:1px solid var(--line);background:var(--card);font:inherit;font-size:15px;color:inherit;box-shadow:0 2px 10px rgba(18,60,53,.06)}
@@ -20,27 +22,23 @@
   .vid-subject span{font-size:13px;font-weight:400;color:#6b7b78}
   .video-card .thumb .play{bottom:10px;left:10px;transform:none;padding:7px 14px;font-size:13px;line-height:1;white-space:nowrap;border-radius:999px;background:rgba(14,138,124,.92)}
   @media (max-width:600px){ .vid-subject{font-size:17px} .vid-chip{font-size:13px;padding:6px 12px} }
-  /* فيديو مرفوع كملف + ملخص الدرس */
-  .nz-vwrap{aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center}
-  .nz-vfile{width:100%;height:100%;display:block;background:#000;border-radius:12px}
-  .nz-sums{display:flex;flex-direction:column;gap:8px;margin-top:2px}
-  .nz-sum-link{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;background:#eaf7f4;border:1px solid rgba(14,138,124,.35);color:#0e8a7c;font-weight:700;font-size:14px;text-decoration:none;width:fit-content;line-height:1}
-  .nz-sum-link:hover{background:#d9f3ef}
-  .nz-sum-text{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:#fafdfc}
-  .nz-sum-text summary{cursor:pointer;font-weight:700;color:#0e8a7c;font-size:14px}
-  .nz-sum-text div{margin-top:8px;font-size:14px;line-height:1.85;max-height:320px;overflow:auto}
 </style>
 </head>
-<body>
-  <header class="site-header">
-    <a class="brand" href="index.html">mozakarti <span>- الفيديوهات</span></a>
-    <nav class="form-actions">
-      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
-      <a class="button button-small button-outline" href="games.html">ألعاب</a>
-      <a class="button button-small button-outline" href="index.html">الامتحانات</a>
-      <a class="button button-small button-outline" href="profile.html">حسابي</a>
-    </nav>
-  </header>
+<body class="nz-page">
+  <header class="site-header"><div class="hdr">
+  <a class="brand" href="index.html" aria-label="mozakarti — الرئيسية"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>فيديوهات الشرح</small></span></a>
+  <nav class="main-nav">
+    <a href="index.html">الرئيسية</a>
+    <a class="on" href="study.html">بطاقات المراجعة</a>
+    <a href="games.html">ألعاب</a>
+    <a href="leaderboard.html">المتصدرين</a>
+    <a href="review.html">تحليلي</a>
+    <a href="about.html">عن الموقع</a>
+  </nav>
+  <div class="hdr-actions">
+    <a class="btn-account" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+  </div>
+</div></header>
   <main class="page-shell">
     <div class="section-heading"><h1>فيديوهات الشرح</h1><span id="count" class="muted"></span></div>
     <p id="msg" class="notice" role="status">جاري التحميل...</p>
@@ -92,28 +90,6 @@
       if (sc > bestScore) { bestScore = sc; best = SUBJ_NORM[i][0]; }
     }
     return best;
-  }
-
-  // رابط الملف المرفوع: مسار جوه bucket «videos» أو رابط كامل لو المستخدم لزق رابط
-  function fileUrl(p) {
-    if (!p) return "";
-    if (/^https?:\/\//i.test(p)) return p;
-    try {
-      const r = sb.storage.from("videos").getPublicUrl(p);
-      return (r && r.data && r.data.publicUrl) || "";
-    } catch (e) { return ""; }
-  }
-  // الملخص: ملف (لينك يفتح/يحمّل) و/أو نص مقروء — أي واحد فيهم لوحده يظهر
-  function summaryHtml(v) {
-    const sp = v.summary_path || v.summary_url || "";
-    let html = "";
-    if (sp) {
-      const ext = String(sp).split(".").pop().toLowerCase();
-      const tag = ext === "pdf" ? " (PDF)" : " (ملف)";
-      html += '<a class="nz-sum-link" href="' + esc(fileUrl(sp)) + '" target="_blank" rel="noopener">ملخص الدرس' + tag + '</a>';
-    }
-    if (v.summary_text) html += '<details class="nz-sum-text"><summary>ملخص الدرس</summary><div>' + esc(v.summary_text).replace(/\r?\n/g, "<br>") + '</div></details>';
-    return html ? '<div class="nz-sums">' + html + '</div>' : "";
   }
 
   let running = false, pending = false;
@@ -181,19 +157,11 @@
 
         items.forEach(function (v) {
           const id = youtubeId(v.youtube_url);
-          const vpath = v.video_path || v.video_url || "";
           const card = document.createElement("article");
           card.className = "card video-card";
-          // الفيديو والملخص مستقلين: بنعرض اللي موجود بس
-          let media = "";
-          if (vpath) {
-            media = '<div class="nz-vwrap"><video class="nz-vfile" controls preload="metadata" playsinline src="' + esc(fileUrl(vpath)) + '"></video></div>';
-          } else if (id) {
-            media = '<div class="thumb"><img class="thumb-img" loading="lazy" alt="" src="https://img.youtube.com/vi/' + id + '/hqdefault.jpg" onerror="this.onerror=null;this.src=\'https://img.youtube.com/vi/' + id + '/mqdefault.jpg\'"><button class="button play" type="button">▶ تشغيل</button></div>';
-          }
-          card.innerHTML = "<h3>" + esc(v.title) + "</h3>" + media +
-            (v.description ? '<p class="muted">' + esc(v.description) + "</p>" : "") +
-            summaryHtml(v);
+          card.innerHTML = "<h3>" + esc(v.title) + "</h3>" +
+            (id ? '<div class="thumb"><img class="thumb-img" loading="lazy" alt="" src="https://img.youtube.com/vi/' + id + '/hqdefault.jpg" onerror="this.onerror=null;this.src=\'https://img.youtube.com/vi/' + id + '/mqdefault.jpg\'"><button class="button play" type="button">▶ تشغيل</button></div>' : '<p class="error">رابط غير صالح</p>') +
+            (v.description ? '<p class="muted">' + esc(v.description) + "</p>" : "");
           const btn = card.querySelector(".play");
           if (btn) btn.addEventListener("click", async function () {
             card.querySelector(".thumb").innerHTML = '<iframe src="https://www.youtube.com/embed/' + id + '?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
@@ -202,15 +170,6 @@
               logActivity("watch_video", v.title);
             }
           });
-          const vid = card.querySelector(".nz-vfile");
-          if (vid) vid.addEventListener("play", async function () {
-            if (vid.dataset.seen) return;
-            vid.dataset.seen = "1";
-            if (uid) {
-              await sb.from("video_views").insert({ user_id: uid, video_id: v.id });
-              logActivity("watch_video", v.title);
-            }
-          }, { once: false });
           g.append(card);
         });
 
@@ -267,5 +226,13 @@
   new MutationObserver(apply).observe(grid, { childList: true });
 })();
 </script>
+<nav class="tabbar" aria-label="التنقل">
+  <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+  <a class="tab on" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>
+  <a class="tab" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
+  <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6"/></svg><span>المتصدرين</span></a>
+  <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+</nav>
+<script src="nz-header.js"></script>
 </body>
 </html>

@@ -5,17 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>لوحة المشرف - nwzaker-exam</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="nz-header.css">
+<link rel="stylesheet" href="nz-legacy.css">
+<link rel="stylesheet" href="nz-admin.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 </head>
-<body>
-<header class="site-header">
-  <a class="brand" href="index.html">nwzaker-exam <span>- لوحة المشرف</span></a>
-  <button id="logoutBtn" class="button button-small button-outline hidden" type="button">تسجيل خروج</button>
-</header>
+<body class="nz-page">
+<header class="site-header"><div class="hdr">
+  <a class="brand" href="index.html" aria-label="mozakarti — الرئيسية"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>لوحة المشرف</small></span></a>
+  <nav class="main-nav">
+    <a href="index.html">الرئيسية</a>
+    <a href="study.html">بطاقات المراجعة</a>
+    <a href="games.html">ألعاب</a>
+    <a href="leaderboard.html">المتصدرين</a>
+    <a href="review.html">تحليلي</a>
+    <a href="about.html">عن الموقع</a>
+  </nav>
+  <div class="hdr-actions">
+    <a class="btn-account" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+    <button id="logoutBtn" class="button button-small button-outline hidden" type="button">تسجيل خروج</button>
+  </div>
+</div></header>
 
 <main class="page-shell">
 <section id="loginBox" class="card login-box">
@@ -29,29 +43,57 @@
 </section>
 
 <div id="adminBox" class="hidden">
-  <div class="tabs">
-    <button class="tab active" data-tab="examsTab">الامتحانات</button>
-    <button class="tab" data-tab="videosTab">الفيديوهات</button>
-    <button class="tab" data-tab="studentsTab">الطلاب</button>
+  <div class="adm-head">
+    <div>
+      <h1 class="adm-title">لوحة التحكم</h1>
+      <p class="adm-sub">كل حاجة في مكان واحد: أرقام النهاردة، الامتحانات، الأسئلة، والطلاب.</p>
+    </div>
+    <div class="adm-head-actions">
+      <button type="button" class="button button-small" data-goto="examsTab" data-open="examForm">+ امتحان جديد</button>
+      <button type="button" class="button button-small button-outline" data-goto="videosTab" data-open="videoForm">+ فيديو جديد</button>
+      <button type="button" class="button button-small button-outline" id="admRefreshBtn">تحديث</button>
+    </div>
   </div>
+
+  <div class="adm-kpis" id="admKpis">
+    <article class="adm-kpi is-loading" data-kpi="students"><div class="adm-kpi-top"><span class="adm-kpi-ico">&#128101;</span>الطلاب</div><b>-</b><small>إجمالي الحسابات</small></article>
+    <article class="adm-kpi is-loading" data-kpi="exams"><div class="adm-kpi-top"><span class="adm-kpi-ico">&#128221;</span>الامتحانات</div><b>-</b><small>امتحان منشور</small></article>
+    <article class="adm-kpi is-loading" data-kpi="questions"><div class="adm-kpi-top"><span class="adm-kpi-ico">&#10067;</span>الأسئلة</div><b>-</b><small>سؤال في البنك</small></article>
+    <article class="adm-kpi is-loading" data-kpi="videos"><div class="adm-kpi-top"><span class="adm-kpi-ico">&#127909;</span>الفيديوهات</div><b>-</b><small>فيديو شرح</small></article>
+    <article class="adm-kpi is-loading is-amber" data-kpi="today"><div class="adm-kpi-top"><span class="adm-kpi-ico">&#9889;</span>محاولات النهاردة</div><b>-</b><small>امتحان اتسلّم النهاردة</small></article>
+  </div>
+
+  <div class="adm-chart">
+    <div class="adm-chart-head">
+      <h3>محاولات الامتحانات - آخر ٧ أيام</h3>
+      <div class="adm-legend"><span><i></i>محاولات</span><span class="is-today"><i></i>النهاردة</span></div>
+    </div>
+    <div class="adm-bars" id="admChart"></div>
+  </div>
+
   <p id="globalMsg" class="notice" role="status"></p>
 
-  <!-- الامتحانات -->
+  <div class="tabs adm-tabs" role="tablist">
+    <button class="tab active" data-tab="examsTab">الامتحانات</button>
+    <button class="tab" data-tab="questionsTab">الأسئلة</button>
+    <button class="tab" data-tab="videosTab">الفيديوهات</button>
+    <button class="tab" data-tab="reviewTab">المراجعة</button>
+    <button class="tab" data-tab="studentsTab">الطلاب</button>
+  </div>
+
   <section id="examsTab" class="tabpane">
-    <form id="examForm" class="card">
-      <h3>➕ إضافة امتحان</h3>
+    <div class="adm-sec-head"><h3>الامتحانات</h3><span class="adm-count" id="examCount">0</span><button type="button" class="button button-small" id="examFormToggle">+ إضافة امتحان</button></div>
+    <form id="examForm" class="card adm-form hidden">
       <div class="field"><label for="newExamTitle">اسم الامتحان</label><input id="newExamTitle" required></div>
       <div class="field"><label for="examDesc">وصف (اختياري)</label><input id="examDesc"></div>
       <div class="field"><label for="newExamGrade">الصف الدراسي</label><select id="newExamGrade" required></select></div>
       <div class="field"><label for="examDuration">مدة الامتحان بالدقائق</label><input id="examDuration" type="number" min="1" value="7" required></div>
-
-      <div class="card" style="background:#f0faf8">
-        <h4>📄 استيراد الأسئلة من ملف PDF</h4>
+      <div class="card adm-subcard">
+        <h4>استيراد الأسئلة من ملف PDF</h4>
         <p class="muted">يدعم ملفات PDF النصية والممسوحة ضوئيًا (OCR بالعربية). الأسئلة تظهر بالأسفل وتقدر تراجعها وتعدلها قبل الحفظ. المطلوب: أسئلة مرقمة، اختيارات أ ب ج د (أو A B C D)، وسطر "الإجابة: ب" بعد كل سؤال إن وُجد.</p>
         <input id="pdfInput" type="file" accept="application/pdf">
         <p id="pdfMsg" class="notice"></p>
       </div>
-
       <div id="questionEditors"></div>
       <div class="form-actions">
         <button id="addQuestionBtn" type="button" class="button button-secondary">+ إضافة سؤال</button>
@@ -59,34 +101,44 @@
       </div>
       <p id="examFormMessage" class="notice" role="status"></p>
     </form>
-    <h3>الامتحانات الحالية</h3>
-    <div id="list" class="exam-grid"></div>
+    <div class="adm-toolbar"><div class="adm-search"><input id="examSearch" placeholder="ابحث باسم الامتحان"></div><select id="examGradeFilter"></select></div>
+    <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الامتحان</th><th>الصف</th><th>المدة</th><th>الأسئلة</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead><tbody id="list"></tbody></table></div>
+    <div id="examPager" class="adm-pager"></div>
   </section>
 
-  <!-- الفيديوهات -->
+  <section id="questionsTab" class="tabpane hidden">
+    <div class="adm-sec-head"><h3>بنك الأسئلة</h3><span class="adm-count" id="qCount">0</span></div>
+    <div class="adm-toolbar"><div class="adm-search"><input id="qSearch" placeholder="ابحث في نص السؤال"></div><select id="qGradeFilter"></select><select id="qExamFilter"></select></div>
+    <div id="qList"></div>
+    <div id="qPager" class="adm-pager"></div>
+  </section>
+
   <section id="videosTab" class="tabpane hidden">
-    <form id="videoForm" class="card">
-      <h3>➕ إضافة فيديو من يوتيوب</h3>
-      <div class="field"><label>عنوان الفيديو</label><input id="vTitle" required></div>
-      <div class="field"><label>رابط يوتيوب</label><input id="vUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." required></div>
-      <div class="field"><label>وصف (اختياري)</label><input id="vDesc"></div>
-      <div class="field"><label>الصف الدراسي</label><select id="vGrade" required></select></div>
+    <div class="adm-sec-head"><h3>الفيديوهات</h3><span class="adm-count" id="videoCount">0</span><button type="button" class="button button-small" id="videoFormToggle">+ إضافة فيديو</button></div>
+    <form id="videoForm" class="card adm-form hidden">
+      <div class="field"><label for="vTitle">عنوان الفيديو</label><input id="vTitle" required></div>
+      <div class="field"><label for="vUrl">رابط يوتيوب</label><input id="vUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." required></div>
+      <div class="field"><label for="vDesc">وصف (اختياري)</label><input id="vDesc"></div>
+      <div class="field"><label for="vGrade">الصف الدراسي</label><select id="vGrade" required></select></div>
       <button class="button" type="submit">حفظ الفيديو</button>
     </form>
-    <h3>الفيديوهات الحالية</h3>
-    <div id="videoList" class="exam-grid"></div>
+    <div class="adm-toolbar"><div class="adm-search"><input id="videoSearch" placeholder="ابحث بعنوان الفيديو"></div><select id="videoGradeFilter"></select></div>
+    <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الفيديو</th><th>الصف</th><th>الرابط</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead><tbody id="videoList"></tbody></table></div>
+    <div id="videoPager" class="adm-pager"></div>
   </section>
 
-  <!-- الطلاب -->
+  <section id="reviewTab" class="tabpane hidden">
+    <div class="adm-sec-head"><h3>المراجعة والملخصات</h3><span class="adm-count" id="reviewCount">0</span></div>
+    <p class="muted" style="margin:0 0 10px">كل امتحان ليه ورقة مراجعة جاهزة من أسئلته: البطاقات وورقة الملخص.</p>
+    <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الامتحان</th><th>الصف</th><th>الأسئلة</th><th>المراجعة</th></tr></thead><tbody id="reviewList"></tbody></table></div>
+    <div id="reviewPager" class="adm-pager"></div>
+  </section>
+
   <section id="studentsTab" class="tabpane hidden">
-    <div class="section-heading"><h3>معلومات الطلاب</h3><button id="refreshStudents" class="button button-small button-outline" type="button">تحديث</button></div>
-    <div class="form-actions"><input id="studentSearch" placeholder="بحث بالاسم أو الصف" style="max-width:320px"></div>
-    <div class="table-wrap" style="margin-top:12px">
-      <table>
-        <thead><tr><th>الاسم</th><th>الصف</th><th>آخر دخول</th><th>الامتحانات</th><th>متوسط الدرجات</th><th>الفيديوهات</th><th>إجراءات</th></tr></thead>
-        <tbody id="studentRows"><tr><td colspan="7" class="muted">جاري التحميل...</td></tr></tbody>
-      </table>
-    </div>
+    <div class="adm-sec-head"><h3>الطلاب</h3><span class="adm-count" id="studentCount">0</span><button id="refreshStudents" class="button button-small button-outline" type="button">تحديث</button></div>
+    <div class="adm-toolbar"><div class="adm-search"><input id="studentSearch" placeholder="بحث بالاسم أو البريد"></div><select id="studentGradeFilter"></select></div>
+    <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الاسم</th><th>الصف</th><th>آخر دخول</th><th>الامتحانات</th><th>متوسط الدرجات</th><th>الفيديوهات</th><th>إجراءات</th></tr></thead><tbody id="studentRows"><tr><td colspan="7" class="muted">جاري التحميل...</td></tr></tbody></table></div>
+    <div id="studentPager" class="adm-pager"></div>
     <div id="studentDetail" class="card hidden" style="margin-top:16px"></div>
   </section>
 </div>
@@ -372,14 +424,7 @@ async function loadVideos() {
   data.forEach((v) => {
     const c = document.createElement("article");
     c.className = "exam-card";
-    const yt = youtubeId(v.youtube_url);
-    const kinds = [];
-    const KIND = 'display:inline-block;background:#d9f3ef;color:#0f766e;border-radius:999px;padding:2px 12px;font-size:.85rem;font-weight:700';
-    if (v.video_path) kinds.push('<span style="' + KIND + '">🎬 فيديو مرفوع</span>');
-    else if (yt) kinds.push('<span style="' + KIND + '">▶ يوتيوب</span>');
-    if (v.summary_path || v.summary_text) kinds.push('<span style="' + KIND + '">ملخص</span>');
-    if (!kinds.length) kinds.push('<span style="' + KIND + '">فاضي</span>');
-    c.innerHTML = `<h3>${esc(v.title)}</h3><p style="display:flex;gap:6px;flex-wrap:wrap;margin:0">${kinds.join("")}</p><p class="muted" style="font-size:.85rem;word-break:break-all;margin:0">${esc(v.video_path || v.youtube_url || "")}</p><div class="field"><label>الصف</label><select data-a="vgrade">${gradeOptions(true, v.grade || "all")}</select></div><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
+    c.innerHTML = `<h3>${esc(v.title)}</h3><p>${esc(v.youtube_url)}</p><div class="field"><label>الصف</label><select data-a="vgrade">${gradeOptions(true, v.grade || "all")}</select></div><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
     c.querySelector("[data-a=vgrade]").onchange = async (ev) => {
       const { error } = await sb.from("videos").update({ grade: ev.target.value }).eq("id", v.id);
       error ? gmsg(error.message, "error") : gmsg("تم تغيير صف الفيديو.", "success");
@@ -387,11 +432,7 @@ async function loadVideos() {
     c.querySelector("button").onclick = async () => {
       if (!confirm("حذف الفيديو؟")) return;
       const { error } = await sb.from("videos").delete().eq("id", v.id);
-      if (error) return gmsg(error.message, "error");
-      // نمسح الملفات من التخزين كمان عشان المساحة ماتتحجزش على الفاضي
-      const paths = [v.video_path, v.summary_path].filter(Boolean);
-      if (paths.length) { try { await sb.storage.from("videos").remove(paths); } catch (e) {} }
-      gmsg("اتمسح.", "success"); loadVideos();
+      error ? gmsg(error.message, "error") : loadVideos();
     };
     $("videoList").append(c);
   });
@@ -512,12 +553,18 @@ function showStudent(s) {
 }
 $("studentSearch").addEventListener("input", renderStudents);
 $("refreshStudents").addEventListener("click", loadStudents);
-  $("refreshStudents").addEventListener("click", loadStudents)
 </script>
 <script src="admin-nz-settings.js"></script>
-</script>
 <script src="admin-nz-announcements.js"></script>
 <script src="admin-nz-extras.js"></script>
-<script src="admin-nz-videos.js"></script>
+<script src="admin-nz-dash.js"></script>
+<nav class="tabbar" aria-label="التنقل">
+  <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+  <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>
+  <a class="tab" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
+  <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6"/></svg><span>المتصدرين</span></a>
+  <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+</nav>
+<script src="nz-header.js"></script>
 </body>
 </html>

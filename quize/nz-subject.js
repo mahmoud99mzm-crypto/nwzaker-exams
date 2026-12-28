@@ -49,6 +49,26 @@
     });
   }
 
+  function paintPager() {
+    var list = N.SUBS || [];
+    if (!list.length) return;
+    var at = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].slug === slug) at = i;
+    if (at < 0) return;
+    var prev = list[(at - 1 + list.length) % list.length];
+    var next = list[(at + 1) % list.length];
+    var a = document.getElementById('spPrev'), b = document.getElementById('spNext');
+    if (a) {
+      a.href = 'subject.html?s=' + encodeURIComponent(prev.slug);
+      a.querySelector('b').textContent = prev.name;
+      a.querySelector('.sp-ico').style.color = '';
+    }
+    if (b) {
+      b.href = 'subject.html?s=' + encodeURIComponent(next.slug);
+      b.querySelector('b').textContent = next.name;
+    }
+  }
+
   function paintHero() {
     document.getElementById('crumbName').textContent = SUB.name;
     document.getElementById('heroName').textContent = SUB.name;
@@ -214,7 +234,7 @@
       }).then(function (all) {
         exams = all[0] || []; videos = all[1] || []; sums = all[2] || [];
         mine = exams.filter(function (r) { return N.subjectOf(r.title).slug === SUB.slug; });
-        paintHero(); paintChips(); paintPanels(); tabs();
+        paintHero();        paintPager(); paintChips(); paintPanels(); tabs();
       }).catch(function (e) {
         if (window.console) console.warn('nz subject', e);
         gate(false);

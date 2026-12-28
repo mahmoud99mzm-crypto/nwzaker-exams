@@ -1,4 +1,14 @@
 // دوال مساعدة مشتركة (تحمّل بعد supabase.js)
+/* الأرقام والكسور في صفحة RTL بتتقلب (٣/٤ تظهر ٤/٣) — بنعزل كل تعبير رقمي LTR */
+window.nzBidi = function (raw) {
+  var t = String(raw == null ? "" : raw);
+  var out = window.esc(t).replace(
+    /([\u0660-\u0669\u06F0-\u06F9\d]+)\s*([\/\\\u00F7\u00D7x*+\-\u2212])\s*([\u0660-\u0669\u06F0-\u06F9\d]+)/g,
+    function (m, a, op, b) { return '<bdi dir="ltr">' + a + op + b + '</bdi>'; }
+  );
+  return out.replace(/([\u0660-\u0669\u06F0-\u06F9\d]+)\s*([<>=])\s*([\u0660-\u0669\u06F0-\u06F9\d]+)/g,
+    function (m, a, op, b) { return '<bdi dir="ltr">' + a + op + b + '</bdi>'; });
+};
 window.esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 window.fmtDate = (d) => d ? new Date(d).toLocaleString("ar-EG", { dateStyle: "medium", timeStyle: "short" }) : "-";
 
@@ -193,6 +203,40 @@ window.studentLogin = async (name, grade, pin) => {
   throw nzAuthError("name_taken", "الاسم مستخدم من قبل");
 };
 
+
+// ===== الاسم: تنظيف + حفظ =====
+// «طالب» مش اسم — دي قيمة افتراضية قديمة اتسجلت بالغلط في students.
+// بنعتبرها فاضية في كل حتة، وبنوقف إننا نكتبها تاني.
+window.nzCleanName = function (v) {
+  var s = String(v == null ? "" : v).trim().replace(/\s+/g, " ");
+  if (!s) return "";
+  var low = s.toLowerCase();
+  var junk = ["طالب", "طالب مسجل", "طالب جديد", "مستخدم", "غير معروف", "student", "user", "unknown", "null", "undefined"];
+  if (junk.indexOf(low) !== -1) return "";
+  return s;
+};
+
+// بيحفظ اسم الطالب في حسابه (user_metadata) وفي جدول students
+window.setMyName = async function (raw) {
+  var sb = window.supabaseClient;
+  if (!sb || !sb.auth) throw new Error("الموقع مش متوصل.");
+  var name = window.nzCleanName(raw);
+  if (name.length < 2) throw new Error("اكتب اسمك (حرفين على الأقل).");
+  var sess = await sb.auth.getSession();
+  var user = sess && sess.data && sess.data.session && sess.data.session.user;
+  if (!user) throw new Error("لازم تسجل دخولك الأول.");
+  try { await sb.auth.updateUser({ data: { full_name: name } }); } catch (e) {}
+  var grade = window.normGrade((user.user_metadata || {}).grade) || null;
+  try {
+    var r = await sb.rpc("nz_save_me", { p_name: name, p_grade: grade });
+    if (r && r.error) throw r.error;
+  } catch (e) {
+    var up = await sb.from("students").upsert({ user_id: user.id, name: name }, { onConflict: "user_id" });
+    if (up && up.error) throw up.error;
+  }
+  return name;
+};
+
 // ===== صف الطالب =====
 // بنجيب الصف من students الأول. لو الصف مش موجود هناك، أو خانة الصف فاضية، أو قراءة الجدول
 // اترفضت (صلاحيات/RLS)، بنرجع للصف المحفوظ في حساب الطالب نفسه (user_metadata.grade)
@@ -206,7 +250,7 @@ window.myGrade = async () => {
   if (!user) return null;
   const meta = user.user_metadata || {};
   const metaGrade = window.normGrade(meta.grade);
-  const metaName = meta.full_name || meta.name || "";
+  const metaName = window.nzCleanName(meta.full_name || meta.name);
   let row = null, readError = null;
   try {
     const r = await sb.from("students").select("name, grade").eq("user_id", user.id).maybeSingle();
@@ -215,14 +259,14 @@ window.myGrade = async () => {
   } catch (e) { readError = (e && e.message) || String(e); }
   const rowGrade = window.normGrade(row && row.grade);
   const grade = rowGrade || metaGrade || null;
-  const name = (row && row.name) || metaName || "";
+  const name = window.nzCleanName((row && row.name) || metaName);
   // الصف معروف من حساب الطالب بس مش متسجل في students: بنكتبه.
   // لو الكتابة اترفضت، الصف لسه محفوظ في الحساب والصفحات بتشتغل عادي.
   if (grade && !rowGrade) {
     try {
-      const r = await sb.rpc("nz_save_me", { p_name: name || "طالب", p_grade: grade });
+      const r = await sb.rpc("nz_save_me", { p_name: name || null, p_grade: grade });
       if (r && r.error) {
-        const up = await sb.from("students").upsert({ user_id: user.id, name: name || "طالب", grade }, { onConflict: "user_id" });
+        const up = await sb.from("students").upsert({ user_id: user.id, name: name || "", grade }, { onConflict: "user_id" });
         if (up && up.error) console.warn("students grade save failed", up.error);
       }
     } catch (e) { console.warn("students grade save failed", e); }
@@ -240,15 +284,15 @@ window.setMyGrade = async (grade) => {
   const user = s?.session?.user;
   if (!user) throw nzAuthError("auth", "لازم تسجل دخولك الأول.");
   const meta = user.user_metadata || {};
-  const name = meta.full_name || meta.name || "";
+  const name = window.nzCleanName(meta.full_name || meta.name);
   let savedInStudents = false;
   try {
     // الحفظ من خلال دالة على السيرفر — الطالب مش بيكتب في الجدول مباشرة
-    const r = await sb.rpc("nz_save_me", { p_name: name || "طالب", p_grade: g });
+    const r = await sb.rpc("nz_save_me", { p_name: name || null, p_grade: g });
     if (r && !r.error) savedInStudents = true;
     else {
       console.warn("nz_save_me failed", r && r.error);
-      const up = await sb.from("students").upsert({ user_id: user.id, name: name || "طالب", grade: g }, { onConflict: "user_id" });
+      const up = await sb.from("students").upsert({ user_id: user.id, name: name || "", grade: g }, { onConflict: "user_id" });
       if (up && !up.error) savedInStudents = true;
       else if (up && up.error) console.warn("students grade save failed", up.error);
     }

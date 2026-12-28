@@ -1,0 +1,279 @@
+/* ===== nz-legacy.css — سكين الشكل الجديد للصفحات القديمة =====
+   بيغيّر الشكل بس (ألوان، كروت، أزرار، تايتلات، جداول). مفيش أي تغيير في المحتوى
+   ولا في أسماء الكلاسات اللي السكربتات بتستخدمها. بيتحمّل بعد styles.css. */
+
+/* ---------- التوكنز الجديدة ---------- */
+body.nz-page{
+  --bg:#fbfdfc; --card:#fff; --ink:#08201c; --muted:#4e6b66;
+  --brand:#0f766e; --brand2:#2ad2b7; --dark:#06201c;
+  --line:#dbe8e4; --radius:18px; --warn:#ffc247; --danger:#e5484d;
+  --shadow:0 16px 30px -32px rgba(8,32,28,.95);
+  --shadow-lg:0 30px 60px -40px rgba(6,32,28,.85);
+  --mint:#34e0c4; --amber:#ffc247; --deep:#06201c;
+  background:
+    radial-gradient(820px 340px at 88% -6%,#e6fbf5 0,rgba(230,251,245,0) 62%),
+    var(--bg);
+  background-attachment:scroll;
+  color:var(--ink);
+}
+
+/* ---------- عناوين ---------- */
+body.nz-page h1,body.nz-page h2,body.nz-page h3{color:#08201c;font-weight:900}
+body.nz-page .section-heading h2,body.nz-page .section-heading h1{font-size:20px;font-weight:900;color:#08201c}
+body.nz-page .section-heading h2::before,body.nz-page .section-heading h1::before{
+  background:#34e0c4;width:5px;height:.95em;border-radius:3px}
+body.nz-page .muted{color:var(--muted)}
+body.nz-page a{color:#0f766e}
+
+/* ---------- هيرو الصفحات ---------- */
+body.nz-page .hero,body.nz-page .nzrev-hero{
+  background:
+    radial-gradient(560px 220px at 88% 0%,rgba(52,224,196,.16) 0,rgba(52,224,196,0) 62%),
+    linear-gradient(135deg,#06201c 0%,#0a2f29 58%,#0d4238 100%);
+  border:1px solid rgba(52,224,196,.18);
+  border-radius:24px;
+  box-shadow:0 30px 60px -46px rgba(6,32,28,.95);
+  animation:none; background-size:auto;
+  padding:34px 26px; margin-bottom:22px;
+}
+body.nz-page .hero::before,body.nz-page .hero::after{background:rgba(52,224,196,.09);animation:none}
+body.nz-page .hero h1{color:#fff;font-weight:900;font-size:34px;line-height:1.35;text-shadow:none;margin:.15em 0 .25em}
+body.nz-page .hero p{color:#c6dcd7;opacity:1;font-size:14.5px}
+body.nz-page .hero .eyebrow{
+  background:#ffc247;color:#3b2400;font-weight:900;border-radius:99px;padding:4px 14px;font-size:12px}
+body.nz-page .hero .eyebrow::before{content:"★ "}
+
+/* ---------- كروت ---------- */
+body.nz-page .card,body.nz-page .exam-card,body.nz-page .quiz-box,body.nz-page .panel,
+body.nz-page .nzplus-card,body.nz-page .nzrev-qcard,body.nz-page .nzrev-entry,
+body.nz-page .nztt-sec,body.nz-page .nztt-strip,body.nz-page .stat,body.nz-page .sheet,
+body.nz-page .nztt-list2{
+  background:#fff; border:1px solid var(--line); border-radius:18px;
+  box-shadow:0 16px 30px -32px rgba(8,32,28,.95); animation:none;
+}
+body.nz-page .stat{padding:16px 14px;text-align:center}
+body.nz-page .stat b,body.nz-page .nzplus-big{
+  background:none!important;-webkit-background-clip:border-box!important;background-clip:border-box!important;
+  color:#0f766e!important;-webkit-text-fill-color:#0f766e!important;font-weight:900}
+body.nz-page .stat:hover{transform:none;box-shadow:0 16px 30px -32px rgba(8,32,28,.95)}
+
+/* ---------- أزرار ---------- */
+body.nz-page .button{
+  background:#34e0c4; color:#06201c; border:0; border-radius:14px;
+  font-weight:800; font-family:inherit;
+  box-shadow:0 12px 22px -16px rgba(6,32,28,.7); filter:none;
+}
+body.nz-page .button:hover{background:#2ad2b7; transform:translateY(-1px); filter:none; box-shadow:0 14px 26px -16px rgba(6,32,28,.75)}
+body.nz-page .button-outline{background:#fff; color:#06201c; border:1px solid var(--line); box-shadow:none}
+body.nz-page .button-outline:hover{background:#eafffb; color:#06201c}
+body.nz-page .button-secondary{background:#ffc247; color:#3b2400; box-shadow:none}
+body.nz-page .button-danger{background:#e5484d; color:#fff; box-shadow:none}
+
+/* ---------- تابات وفلاتر ---------- */
+body.nz-page .tab,body.nz-page .nzrev-day-btn{
+  background:#fff; border:1px solid var(--line); border-radius:12px;
+  color:#4e6b66; font-weight:800; box-shadow:none;
+}
+body.nz-page .tab:hover{border-color:#bfe9e0}
+body.nz-page .tab.active,body.nz-page .tab.on{
+  background:#06201c; color:#34e0c4; border-color:#06201c; box-shadow:none;
+}
+body.nz-page .nz-chip{
+  background:#eafffb; border:1px solid #cdeee7; color:#0b4b42;
+  border-radius:99px; font-weight:800;
+}
+
+/* ---------- حقول ---------- */
+body.nz-page select,body.nz-page input:not([type=checkbox]):not([type=radio]),body.nz-page textarea{
+  background:#fff; border:1px solid var(--line); border-radius:12px;
+  padding:10px 12px; font-family:inherit; font-size:14px; color:#08201c;
+  box-shadow:none; outline:none;
+}
+body.nz-page select:focus,body.nz-page input:focus,body.nz-page textarea:focus{border-color:#34e0c4}
+
+/* ---------- جداول ---------- */
+body.nz-page table{background:#fff;border-collapse:separate;border-spacing:0;width:100%;
+  border:1px solid var(--line);border-radius:16px;overflow:hidden}
+body.nz-page th{background:#f3fbf9;color:#0b4b42;font-weight:800;font-size:12.5px;border:0;padding:11px 12px}
+body.nz-page td{border-top:1px solid var(--line);padding:11px 12px;font-size:13px}
+body.nz-page .table-wrap{border-radius:16px}
+
+/* ---------- ملاحظات ---------- */
+body.nz-page .notice:not(:empty){
+  background:#f3fbf9; border:1px solid var(--line); border-radius:14px;
+  padding:12px 14px; font-size:13px; font-weight:700; color:#4e6b66;
+}
+body.nz-page .notice.error:not(:empty){background:#fdf2f2;border-color:#f5d3d3;color:#b42318}
+body.nz-page .notice.success:not(:empty){background:#f1fbf6;border-color:#c9ecdb;color:#12683f}
+body.nz-page .warn:not(:empty){background:#fff8ea;border-color:#f6e2b8;color:#7a5d10;border-radius:14px;padding:12px 14px}
+
+/* ---------- فوتر ---------- */
+body.nz-page .site-footer{color:var(--muted);font-size:12px;padding:26px 0 30px;text-align:center}
+
+/* ---------- أدوات عايمة من extras.js ---------- */
+body.nz-page .nz-theme-fixed,body.nz-page .nz-theme{
+  background:#fff;border:1px solid var(--line);color:#3f5f59;border-radius:12px}
+
+/* ================= الوضع الداكن ================= */
+html.nz-dark body.nz-page{
+  --bg:#0a1412; --card:#0f1f1c; --ink:#e8f5f1; --muted:#8fb0a9;
+  --dark:#e8f5f1; --line:#1d3630; --brand:#34e0c4; --brand2:#34e0c4;
+  background:radial-gradient(820px 340px at 88% -6%,rgba(52,224,196,.08) 0,rgba(52,224,196,0) 62%),#0a1412;
+  color:#e8f5f1;
+}
+html.nz-dark body.nz-page h1,html.nz-dark body.nz-page h2,html.nz-dark body.nz-page h3,
+html.nz-dark body.nz-page .section-heading h2,html.nz-dark body.nz-page .section-heading h1{color:#e8f5f1}
+html.nz-dark body.nz-page .hero,html.nz-dark body.nz-page .nzrev-hero{
+  background:radial-gradient(560px 220px at 88% 0%,rgba(52,224,196,.14) 0,rgba(52,224,196,0) 62%),
+             linear-gradient(135deg,#061512 0%,#08201c 60%,#0a2a24 100%);
+  border-color:rgba(52,224,196,.22);
+}
+html.nz-dark body.nz-page .card,html.nz-dark body.nz-page .exam-card,html.nz-dark body.nz-page .quiz-box,
+html.nz-dark body.nz-page .panel,html.nz-dark body.nz-page .nzplus-card,html.nz-dark body.nz-page .nzrev-qcard,
+html.nz-dark body.nz-page .nzrev-entry,html.nz-dark body.nz-page .nztt-sec,html.nz-dark body.nz-page .nztt-strip,
+html.nz-dark body.nz-page .stat,html.nz-dark body.nz-page .sheet,html.nz-dark body.nz-page .nztt-list2{
+  background:#0f1f1c; border-color:#1d3630; box-shadow:none; color:#e8f5f1;
+}
+html.nz-dark body.nz-page .stat b,html.nz-dark body.nz-page .nzplus-big{
+  color:#34e0c4!important;-webkit-text-fill-color:#34e0c4!important}
+html.nz-dark body.nz-page .button{background:#34e0c4;color:#06201c;box-shadow:none}
+html.nz-dark body.nz-page .button-outline{background:transparent;color:#e8f5f1;border-color:#2a4a43}
+html.nz-dark body.nz-page .button-outline:hover{background:rgba(52,224,196,.12)}
+html.nz-dark body.nz-page .tab{background:#0f1f1c;border-color:#1d3630;color:#9dc0b8}
+html.nz-dark body.nz-page .tab.active,html.nz-dark body.nz-page .tab.on{background:#34e0c4;color:#06201c;border-color:#34e0c4}
+html.nz-dark body.nz-page .nz-chip{background:rgba(52,224,196,.12);border-color:rgba(52,224,196,.28);color:#8ff0e0}
+html.nz-dark body.nz-page select,html.nz-dark body.nz-page input:not([type=checkbox]):not([type=radio]),
+html.nz-dark body.nz-page textarea{background:#0f1f1c;border-color:#1d3630;color:#e8f5f1}
+html.nz-dark body.nz-page table{background:#0f1f1c;border-color:#1d3630}
+html.nz-dark body.nz-page th{background:#122824;color:#8ff0e0}
+html.nz-dark body.nz-page td{border-color:#1d3630;color:#d7ebe6}
+html.nz-dark body.nz-page .notice:not(:empty){background:#122824;border-color:#1d3630;color:#a9c8c1}
+html.nz-dark body.nz-page .notice.error:not(:empty){background:#2a1414;border-color:#4a2020;color:#ffb4b0}
+html.nz-dark body.nz-page .notice.success:not(:empty){background:#10261d;border-color:#1e4a36;color:#7fe0aa}
+html.nz-dark body.nz-page .warn:not(:empty){background:#241d0f;border-color:#463717;color:#ffd88a}
+html.nz-dark body.nz-page .site-footer{color:#7f9e98}
+html.nz-dark body.nz-page .nz-theme{background:#0f1f1c;border-color:#1d3630;color:#cfe8e2}
+
+/* ================= مكوّنات الصفحات القديمة ================= */
+/* عنوان الصفحة */
+body.nz-page .page-title{margin:0 0 18px;gap:12px}
+body.nz-page .page-title .qi{
+  background:linear-gradient(135deg,#0b3a33,#06201c); color:#34e0c4;
+  border-radius:14px; box-shadow:0 14px 26px -18px rgba(6,32,28,.8);
+}
+body.nz-page .page-title .qi svg{stroke:#34e0c4}
+body.nz-page .page-title h1{font-size:26px;font-weight:900;color:#08201c;line-height:1.35}
+body.nz-page .page-title p{color:var(--muted);font-size:13.5px;font-weight:600}
+
+/* كروت الألعاب */
+body.nz-page .game-pick{gap:12px}
+body.nz-page .game-pick button{
+  background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 15px;
+  box-shadow:0 16px 30px -32px rgba(8,32,28,.95);transition:transform .16s,box-shadow .16s,border-color .16s;
+}
+body.nz-page .game-pick button:hover{transform:translateY(-2px);border-color:#bfe9e0;box-shadow:0 20px 34px -30px rgba(8,32,28,.9)}
+body.nz-page .game-pick button.on{border-color:#34e0c4;background:#eafffb}
+body.nz-page .game-pick h3{font-size:15px;font-weight:900;color:#08201c}
+body.nz-page .game-pick p{font-size:12.5px;line-height:1.7;color:var(--muted)}
+
+/* بار الفلاتر والتابات */
+body.nz-page .nz-bar2{background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 16px 30px -34px rgba(8,32,28,.9);padding:10px}
+body.nz-page .nz-tabs button{background:#fff;border:1px solid var(--line);border-radius:12px;color:#4e6b66;font-weight:800;padding:8px 14px}
+body.nz-page .nz-tabs button.on{background:#06201c;color:#34e0c4;border-color:#06201c}
+body.nz-page .nz-chip{box-shadow:none}
+
+/* مذاكرة: الشيت */
+body.nz-page .sheet-item{border-radius:16px;border:1px solid var(--line);border-right:4px solid #34e0c4;
+  box-shadow:0 16px 30px -34px rgba(8,32,28,.9);padding:12px 14px}
+body.nz-page .sheet-item span{background:#eafffb;color:#0b4b42;border-radius:8px;font-weight:800}
+
+/* المتصدرين */
+body.nz-page .nzplus-card{border-top:4px solid #34e0c4;border-radius:18px;box-shadow:0 16px 30px -34px rgba(8,32,28,.9)}
+body.nz-page .nzplus-card h3{font-size:15px;font-weight:900;color:#08201c}
+body.nz-page .nzplus-card .nzplus-big{font-size:30px;font-weight:900;color:#0f766e}
+body.nz-page .nzplus-card .nzplus-sub{color:var(--muted);font-size:12.5px;font-weight:600}
+body.nz-page .nzplus-meter{height:10px;background:#eef6f4}
+body.nz-page .nzplus-meter i{background:linear-gradient(90deg,#0f766e,#34e0c4)}
+body.nz-page .nzplus-rank{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;
+  box-shadow:0 16px 30px -34px rgba(8,32,28,.9)}
+body.nz-page .nzplus-rank .nzplus-who b{font-size:14px;font-weight:900;color:#08201c}
+body.nz-page .nzplus-rank .nzplus-who small{color:var(--muted);font-size:11.5px}
+body.nz-page .nzplus-rank .nzplus-days{color:#0f766e;font-weight:900}
+body.nz-page .nzplus-medal{border-radius:12px;font-weight:900}
+body.nz-page .nzplus-title{background:#ffc247;color:#3b2400;border-color:#f0b13a;font-weight:900}
+body.nz-page .nzplus-title.nzplus-t0{background:#eef6f4;color:#4e6b66;border-color:var(--line)}
+body.nz-page .nzplus-empty{background:#fff;border:1px dashed var(--line);border-radius:16px;color:var(--muted)}
+body.nz-page .nzplus-hero{
+  background:radial-gradient(520px 200px at 88% 0%,rgba(52,224,196,.16) 0,rgba(52,224,196,0) 62%),
+             linear-gradient(135deg,#06201c,#0a2f29 58%,#0d4238);
+  border:1px solid rgba(52,224,196,.18);box-shadow:0 30px 60px -46px rgba(6,32,28,.95);border-radius:24px;
+}
+body.nz-page .nzplus-avatar{border-color:rgba(52,224,196,.5);background:#0f1f1c}
+body.nz-page .nzplus-share{background:#34e0c4;color:#06201c;box-shadow:none;border-radius:12px;font-weight:800}
+
+/* راجع أخطاءك */
+body.nz-page .nzrev-hero{border-radius:22px;padding:24px 22px}
+body.nz-page .nzrev-eyebrow{background:#ffc247;color:#3b2400;font-weight:900;border-radius:99px}
+body.nz-page .nzrev-entry{border-radius:16px}
+body.nz-page .nzrev-qcard{border-radius:18px}
+body.nz-page .nzrev-opt{border-radius:14px}
+body.nz-page .nzrev-day-btn{border-radius:14px}
+body.nz-page .nzrev-day-btn.on,body.nz-page .nzrev-day-btn.active{background:#06201c;color:#34e0c4;border-color:#06201c}
+
+/* جدولي */
+body.nz-page .nztt-sec,body.nz-page .nztt-strip{border-radius:18px}
+body.nz-page .nztt-ib{border-radius:12px;background:#fff;border:1px solid var(--line);color:#0b4b42;font-weight:800}
+body.nz-page .nztt-t{color:#08201c;font-weight:900}
+body.nz-page .nztt-note{background:#f3fbf9;border:1px solid var(--line);border-radius:14px;color:#4e6b66}
+body.nz-page .nztt-tip{background:#fff8ea;border:1px solid #f6e2b8;border-radius:14px;color:#7a5d10}
+
+/* ================= الوضع الداكن — مكوّنات الصفحات ================= */
+html.nz-dark body.nz-page .page-title h1,html.nz-dark body.nz-page .game-pick h3,
+html.nz-dark body.nz-page .nzplus-card h3,html.nz-dark body.nz-page .nzplus-rank .nzplus-who b,
+html.nz-dark body.nz-page .nztt-t{color:#e8f5f1}
+html.nz-dark body.nz-page .game-pick button,html.nz-dark body.nz-page .nzplus-rank,
+html.nz-dark body.nz-page .nz-bar2,html.nz-dark body.nz-page .nz-tabs button{
+  background:#0f1f1c;border-color:#1d3630;color:#d7ebe6;box-shadow:none}
+html.nz-dark body.nz-page .game-pick button:hover{border-color:#2a4a43}
+html.nz-dark body.nz-page .game-pick button.on{background:#122824;border-color:#34e0c4}
+html.nz-dark body.nz-page .nz-tabs button.on{background:#34e0c4;color:#06201c;border-color:#34e0c4}
+html.nz-dark body.nz-page .sheet-item{background:#0f1f1c;border-color:#1d3630}
+html.nz-dark body.nz-page .sheet-item span{background:rgba(52,224,196,.14);color:#8ff0e0}
+html.nz-dark body.nz-page .nzplus-meter{background:#132a26}
+html.nz-dark body.nz-page .nzplus-empty{background:#0f1f1c;border-color:#1d3630;color:#9dc0b8}
+html.nz-dark body.nz-page .nztt-ib{background:#0f1f1c;border-color:#1d3630;color:#8ff0e0}
+html.nz-dark body.nz-page .nztt-note{background:#122824;border-color:#1d3630;color:#a9c8c1}
+html.nz-dark body.nz-page .nztt-tip{background:#241d0f;border-color:#463717;color:#ffd88a}
+html.nz-dark body.nz-page .nzrev-opt{background:#0f1f1c;border-color:#1d3630;color:#d7ebe6}
+
+/* عنوان الصفحة كشريط كارت زي هيدر الصفحات الجديدة */
+body.nz-page .page-title{
+  background:#fff;border:1px solid var(--line);border-radius:18px;
+  padding:16px 18px;box-shadow:0 16px 30px -34px rgba(8,32,28,.9);
+}
+html.nz-dark body.nz-page .page-title{background:#0f1f1c;border-color:#1d3630;box-shadow:none}
+
+/* شيل الشرطة القديمة جنب عناوين الأقسام — الشكل الجديد بيعتمد على العنوان لوحده */
+body.nz-page .section-heading h1::before,body.nz-page .section-heading h2::before{display:none!important;content:none!important}
+
+/* جدولي: أيام الأسبوع */
+body.nz-page .nztt-days button{background:#fff;border:1px solid var(--line);border-radius:14px;color:#08201c;font-weight:800}
+body.nz-page .nztt-days button:hover{border-color:#bfe9e0}
+body.nz-page .nztt-days button.on{background:#06201c;color:#34e0c4;border-color:#06201c;box-shadow:none}
+body.nz-page .nztt-days button .dot{background:#34e0c4}
+body.nz-page .nztt-days button.on .dot{background:#ffc247}
+body.nz-page .nztt-chips button{background:#fff;border:1px solid var(--line);border-radius:12px;color:#4e6b66;font-weight:800}
+body.nz-page .nztt-chips button.on{background:#06201c;color:#34e0c4;border-color:#06201c}
+body.nz-page .nztt-p{background:#fff;border:1px solid var(--line);border-radius:14px}
+body.nz-page .nztt-t{border-color:var(--line)}
+
+/* مذاكرة: أزرار البطاقة بنفس عرض البطاقة */
+body.nz-page .flash{max-width:none;margin:8px 0}
+body.nz-page .flash-card{border-radius:18px;min-height:260px}
+body.nz-page .flash-actions{margin:16px 0 0;justify-content:stretch}
+body.nz-page .flash-actions .button{flex:1 1 0;min-width:0}
+html.nz-dark body.nz-page .nztt-days button{background:#0f1f1c;border-color:#1d3630;color:#e8f5f1}
+html.nz-dark body.nz-page .nztt-days button.on{background:#34e0c4;color:#06201c;border-color:#34e0c4}
+html.nz-dark body.nz-page .nztt-chips button{background:#0f1f1c;border-color:#1d3630;color:#9dc0b8}
+html.nz-dark body.nz-page .nztt-chips button.on{background:#34e0c4;color:#06201c;border-color:#34e0c4}
+html.nz-dark body.nz-page .nztt-p{background:#0f1f1c;border-color:#1d3630;color:#d7ebe6}

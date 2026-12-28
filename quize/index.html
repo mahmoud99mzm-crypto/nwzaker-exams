@@ -13,13 +13,13 @@
 </head>
 <body class="nz">
 <header class="site-header"><div class="wrap hdr">
-  <a class="brand" href="index.html"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>امتحانات وفيديوهات</small></span></a>
+  <a class="brand" href="#" aria-label="mozakarti — الرئيسية"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>امتحانات وفيديوهات</small></span></a>
   <nav class="main-nav">
     <a class="on" href="index.html">الرئيسية</a>
-    <a href="study.html">مذاكرة</a>
+    <a href="study.html">بطاقات المراجعة</a>
     <a href="games.html">ألعاب</a>
     <a href="leaderboard.html">المتصدرين</a>
-    <a href="analysis.html">تحليلي</a>
+    <a href="review.html">تحليلي</a>
     <a href="about.html">عن الموقع</a>
   </nav>
   <div class="hdr-actions">
@@ -84,8 +84,13 @@
   </section>
 
   <section class="rail-wrap" aria-label="المواد">
-    <div class="rail-head"><h2 id="railTitle">المواد</h2><span class="count-pill" id="railCount">—</span></div>
-    <div class="rail" id="scards"></div>
+    <div class="rail-head"><h2 id="railTitle">المواد</h2>
+      <span class="count-pill" id="railCount">—</span></div>
+    <div class="rail-stage">
+      <div class="rail" id="scards"></div>
+      <button type="button" class="rail-btn prev" id="railPrev" aria-label="المواد السابقة"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+      <button type="button" class="rail-btn next" id="railNext" aria-label="المواد التالية"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+    </div>
   </section>
 
   <a class="strip" href="review.html">
@@ -106,7 +111,7 @@
 
 <nav class="tabbar" aria-label="التنقل">
   <a class="tab on" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
-  <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>مذاكرة</span></a>
+  <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>
   <a class="tab" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
   <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6"/></svg><span>المتصدرين</span></a>
   <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
@@ -121,6 +126,8 @@
 <script src="nz-home.js"></script>
 <script src="nz-daily.js"></script>
 <script src="nz-duhha-stats.js"></script>
+<script src="admin-gate.js" defer></script>
 <script src="duhha.js"></script>
+<script src="nz-header.js"></script>
 </body>
 </html>

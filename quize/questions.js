@@ -79,14 +79,14 @@ function renderQuestion() {
   resultBoxEl.textContent = "";
   const question = questions[currentIndex];
   progressEl.textContent = `السؤال ${currentIndex + 1} من ${questions.length}`;
-  questionEl.textContent = question.question_text;
+  questionEl.innerHTML = (window.nzBidi || function (x) { return String(x == null ? '' : x); })(question.question_text);
   optionsBoxEl.replaceChildren();
 
   ["a", "b", "c", "d"].forEach((key) => {
     const option = document.createElement("button");
     option.type = "button";
     option.className = "option-button";
-    option.textContent = `${key.toUpperCase()}) ${question[`option_${key}`] || ""}`;
+    option.innerHTML = `${key.toUpperCase()}) ${(window.nzBidi || function (x) { return String(x == null ? "" : x); })(question[`option_${key}`] || "")}`;
     if (selectedOption === key) option.classList.add("selected");
     option.addEventListener("click", () => {
       selectedOption = key;
@@ -150,8 +150,8 @@ async function fetchQuestions(id) {
   const rpc = await window.supabaseClient.rpc("nz_exam_questions", { p_exam_id: Number.isFinite(numId) ? numId : id });
   if (!rpc.error && Array.isArray(rpc.data)) return { data: rpc.data, error: null };
   const base = "question_text, option_a, option_b, option_c, option_d, correct_option";
-  let r = await window.supabaseClient.from("questions").select(base + ", explanation").eq("exam_id", id).order("created_at", { ascending: true });
-  if (r.error) r = await window.supabaseClient.from("questions").select(base).eq("exam_id", id).order("created_at", { ascending: true });
+  let r = await window.supabaseClient.from("questions").select(base + ", explanation").eq("exam_id", id).order("created_at", { ascending: true }).order("id", { ascending: true });
+  if (r.error) r = await window.supabaseClient.from("questions").select(base).eq("exam_id", id).order("created_at", { ascending: true }).order("id", { ascending: true });
   return r;
 }
 
@@ -208,13 +208,13 @@ function renderReview(grade) {
     const item = document.createElement("article");
     item.className = `review-item ${ok ? "ok" : mine ? "bad" : "skip"}`;
     const title = document.createElement("h3");
-    title.textContent = `${i + 1}. ${q.question_text}`;
+    title.innerHTML = `${i + 1}. ${(window.nzBidi || function (x) { return String(x == null ? "" : x); })(q.question_text)}`;
     item.append(title);
     ["a", "b", "c", "d"].forEach((k) => {
       const row = document.createElement("div");
       row.className = "review-option" + (k === correct ? " is-correct" : "") + (k === mine && !ok ? " is-wrong" : "");
       const mark = k === correct ? "✔ " : (k === mine ? "✘ " : "");
-      row.textContent = `${mark}${names[k]}) ${q[`option_${k}`] || ""}${k === mine ? "  (إجابتك)" : ""}`;
+      row.innerHTML = `${mark}${names[k]}) ${(window.nzBidi || function (x) { return String(x == null ? "" : x); })(q[`option_${k}`] || "")}${k === mine ? "  (إجابتك)" : ""}`;
       item.append(row);
     });
     const verdict = document.createElement("p");
@@ -231,7 +231,7 @@ function renderReview(grade) {
       const wt = document.createElement("strong");
       wt.textContent = "الشرح: ";
       const wb = document.createElement("span");
-      wb.textContent = why;
+      wb.innerHTML = (window.nzBidi || function (x) { return String(x == null ? '' : x); })(why);
       whyBox.append(wt, wb);
       item.append(whyBox);
     }
@@ -354,20 +354,13 @@ async function loadExam() {
   }
 }
 
-// صفحة الدخول بس هي اللي بنحوّل منها للرئيسية بعد الدخول
-function isLoginPage() {
-  return /(^|\/)login(\.html)?\/?$/i.test(window.location.pathname);
-}
-
-async function afterLogin(stayHere) {
+async function afterLogin() {
   logoutBtn.classList.remove("hidden");
   const me = await window.myGrade();
   const w = document.getElementById("welcomeLine");
   if (w && me) w.textContent = `أهلًا ${me.name || ""} - ${window.gradeLabel(me.grade)}. دي امتحانات صفك بس.`;
-  if (examId) { await loadExam(); return; }
-  // بعد الدخول من صفحة الدخول: الرئيسية، عشان سطر الترحيب باسمه يظهر على طول
-  if (!stayHere && isLoginPage()) { window.location.replace("index.html"); return; }
-  await loadAvailableExams();
+  if (examId) await loadExam();
+  else await loadAvailableExams();
 }
 
 // زرار إظهار/إخفاء الرقم السري
@@ -457,14 +450,9 @@ studentAuthForm.addEventListener("submit", async (event) => {
       : "تم تسجيل الدخول.";
     showStatus(okMessage, "success");
     if (pinInput) pinInput.value = "";
-    const isNewAccount = mode !== "returning";
-    await afterLogin(isNewAccount);
+    await afterLogin();
     // رسالة أول مرة مهمة، بنعرضها تاني بعد ما قايمة الامتحانات تتحمل
-    if (isNewAccount) {
-      showStatus(okMessage, "success");
-      // حساب جديد: بنسيبله ٦ ثواني يقرا رسالة الرقم السري، وبعدها الرئيسية
-      window.setTimeout(() => window.location.replace("index.html"), 6000);
-    }
+    if (mode !== "returning") showStatus(okMessage, "success");
   } catch (error) {
     console.error("Student login failed:", error);
     const code = (error && error.code) || "";

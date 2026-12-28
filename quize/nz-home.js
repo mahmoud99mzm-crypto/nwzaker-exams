@@ -94,15 +94,43 @@
     setInterval(function () { go(i + 1); }, 9000);
 
     var rail = document.getElementById('scards'), k = 0, rt = null;
+    var rPrev = document.getElementById('railPrev'), rNext = document.getElementById('railNext');
     function cards() { return rail ? [].slice.call(rail.children) : []; }
     function cw() { var c = cards(); return c.length ? c[0].getBoundingClientRect().width + 14 : 0; }
-    function step() { var c = cards(); if (!c.length) return; k = (k + 1) % c.length; shift(rail, k * cw(), 700); }
-    function play() { rt = setInterval(step, 4500); }
+    function vis() {
+      var c = cards();
+      if (!c.length || !rail) return 1;
+      return Math.max(1, Math.round((rail.clientWidth + 14) / cw()));
+    }
+    function maxK() { return Math.max(0, cards().length - vis()); }
+    function paintNav() {
+      // الأسهم بتلف زي البانر، فمفيش سهم مقفول — بنخفيها بس لو كل المواد ظاهرة
+      var stage = rail && rail.parentNode;
+      if (stage && stage.classList) stage.classList.toggle('no-nav', maxK() === 0);
+    }
+    function goRail(nk) {
+      var mx = maxK();
+      if (mx <= 0) return;
+      k = nk < 0 ? mx : (nk > mx ? 0 : nk);
+      shift(rail, k * cw(), 500);
+      paintNav();
+    }
+    function step() {
+      var c = cards(); if (!c.length) return;
+      k = (k >= maxK() ? 0 : k + 1);
+      shift(rail, k * cw(), 700);
+      paintNav();
+    }
+    function play() { clearInterval(rt); rt = setInterval(step, 4500); }
     if (rail) {
       rail.addEventListener('mouseenter', function () { clearInterval(rt); });
       rail.addEventListener('mouseleave', play);
       setTimeout(play, 1500);
+      setTimeout(paintNav, 400);
+      window.addEventListener('resize', paintNav);
     }
+    if (rPrev) rPrev.addEventListener('click', function () { clearInterval(rt); goRail(k <= 0 ? maxK() : k - 1); setTimeout(play, 9000); });
+    if (rNext) rNext.addEventListener('click', function () { clearInterval(rt); goRail(k + 1); setTimeout(play, 9000); });
     [track, rail].forEach(function (el) {
       if (!el) return;
       var x0 = null;
@@ -112,7 +140,7 @@
         var dx = e.clientX - x0; x0 = null;
         if (Math.abs(dx) < 40) return;
         if (el === track) { if (dx > 0) go(i - 1); else go(i + 1); }
-        else { var c = cards(); if (!c.length) return; k = dx > 0 ? (k - 1 + c.length) % c.length : (k + 1) % c.length; shift(rail, k * cw(), 700); }
+        else { goRail(k + (dx > 0 ? -1 : 1)); }
       });
     });
   }

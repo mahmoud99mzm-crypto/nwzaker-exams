@@ -205,7 +205,7 @@
         '<div class="dq-top"><span class="dq-badge">سؤال اليوم</span>' +
         (st.streak > 1 ? '<span class="dq-streak">' + st.streak + ' أيام متتالية</span>' : '') +
         '<span class="dq-grade">' + N.gLabel(grade) + '</span></div>' +
-        '<h2 class="dq-q">' + N.esc(q.question_text) + '</h2>' +
+        '<h2 class="dq-q">' + (window.nzBidi || N.esc)(q.question_text) + '</h2>' +
         '<div class="dq-opts">' + opts.map(function (k) {
           return '<button class="dq-opt" type="button" data-k="' + k + '"><span class="dq-t">' + N.esc(q['option_' + k]) + '</span><span class="dq-k">' + ({ a: 'أ', b: 'ب', c: 'ج', d: 'د' }[k] || k) + '</span></button>';
         }).join('') + '</div>' +

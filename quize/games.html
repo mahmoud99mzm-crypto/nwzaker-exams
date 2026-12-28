@@ -7,8 +7,10 @@
   <title>ألعاب - mozakarti</title>
 <link rel="icon" href="logo.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="nz-header.css">
+<link rel="stylesheet" href="nz-legacy.css">
 <style>
 /* ===== ستايل الألعاب الجديدة: نفس متغيرات الموقع، فبيشتغل في الفاتح والداكن ===== */
 #stage{scroll-margin-top:78px}
@@ -80,24 +82,38 @@ html.nz-dark .mt{background:#10201f}
 @media(min-width:620px){.mastery{grid-template-columns:repeat(12,1fr)}}
 @media(max-width:420px){.mul-q{font-size:2rem}.mul-opts button{font-size:1.25rem;padding:14px 6px}}
 </style>
+<style>
+.game-new{display:flex;align-items:center;gap:12px;text-decoration:none;background:linear-gradient(135deg,#06201c,#0f5b51);color:#fff;border:1px solid #17695f;border-radius:18px;padding:14px 16px;margin:0 0 12px;box-shadow:0 12px 26px -18px rgba(6,32,28,.7)}
+.game-new .gn-ico{font-size:26px;flex:none}
+.game-new .gn-txt{display:flex;flex-direction:column;gap:3px;min-width:0}
+.game-new b{font-size:15.5px;font-weight:900;color:#fff}
+.game-new small{font-size:11.5px;font-weight:700;color:#9dc0b8;line-height:1.6}
+.game-new .gn-go{margin-inline-start:auto;flex:none;background:#34e0c4;color:#06201c;border-radius:99px;width:30px;height:30px;display:grid;place-items:center;font-size:12px;font-weight:900}
+html.nz-dark .game-new{background:linear-gradient(135deg,#0b2f2a,#123f38);border-color:#1d3630}
+</style>
+
 </head>
-<body>
-  <header class="site-header">
-    <a class="brand" href="index.html">mozakarti <span>- ألعاب</span></a>
-    <nav class="form-actions">
-      <a class="button button-small button-outline" href="index.html">الامتحانات</a>
-      <a class="button button-small button-outline" href="study.html">مذاكرة</a>
-      <a class="button button-small button-outline" href="games.html">ألعاب</a>
-      <a class="button button-small button-outline" href="videos.html">الفيديوهات</a>
-      <a class="button button-small button-outline" href="profile.html">حسابي</a>
-    </nav>
-  </header>
+<body class="nz-page">
+  <header class="site-header"><div class="hdr">
+  <a class="brand" href="index.html" aria-label="mozakarti — الرئيسية"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>امتحانات وفيديوهات</small></span></a>
+  <nav class="main-nav">
+    <a href="index.html">الرئيسية</a>
+    <a href="study.html">بطاقات المراجعة</a>
+    <a class="on" href="games.html">ألعاب</a>
+    <a href="leaderboard.html">المتصدرين</a>
+    <a href="review.html">تحليلي</a>
+    <a href="about.html">عن الموقع</a>
+  </nav>
+  <div class="hdr-actions">
+    <a class="btn-account" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+  </div>
+</div></header>
   <main class="page-shell">
     <div class="page-title"><span class="qi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg></span><div><h1>ألعاب تعليمية</h1><p>العب من أسئلة امتحانات صفك</p></div></div>
     <p id="msg" class="notice" role="status">جاري التحميل...</p>
     <div id="app" class="hidden">
       <div class="nz-bar2"><select id="examSel" aria-label="اختار الامتحان"></select></div>
-      <div class="game-pick"><button type="button" id="gSpeed"><h3>⚡ تحدي السرعة</h3><p>60 ثانية، جاوب أكبر عدد صح. الغلط بيخصم وقت. أحسن نتيجة: <b id="bestS">0</b></p></button><button type="button" id="gMem"><h3>🧩 لعبة الذاكرة</h3><p>طابق كل سؤال مع إجابته بأقل محاولات. أحسن نتيجة: <b id="bestM">-</b></p></button><button type="button" id="gTF"><h3>✅ صح ولا غلط</h3><p>45 ثانية، اقرأ الجملة بسرعة وقول صح ولا غلط. الغلط بيخصم وقت. أحسن نتيجة: <b id="bestT">0</b></p></button><button type="button" id="gMatch"><h3>🔗 وصّل السؤال بإجابته</h3><p>اختار السؤال وبعده إجابته الصح. أحسن نتيجة: <b id="bestX">-</b></p></button><button type="button" id="gMul"><h3>✖️ جدول الضرب</h3><p>10 أسئلة من الجدول اللي تختاره، ونجوم على كل جدول اتقنته. أحسن نتيجة: <b id="bestU">-</b></p></button></div>
+      <div class="game-pick"><a class="game-new" href="nz-game.html"><span class="gn-ico">🤖</span><span class="gn-txt"><b>تحدي دحيح — جديد</b><small>دحيح بيلعب معاك: أسئلة فهم، بيلعب دور منها، ويعلّق على كل إجابة</small></span><span class="gn-go">▶</span></a><button type="button" id="gSpeed"><h3>⚡ تحدي السرعة</h3><p>60 ثانية، جاوب أكبر عدد صح. الغلط بيخصم وقت. أحسن نتيجة: <b id="bestS">0</b></p></button><button type="button" id="gMem"><h3>🧩 لعبة الذاكرة</h3><p>طابق كل سؤال مع إجابته بأقل محاولات. أحسن نتيجة: <b id="bestM">-</b></p></button><button type="button" id="gTF"><h3>✅ صح ولا غلط</h3><p>45 ثانية، اقرأ الجملة بسرعة وقول صح ولا غلط. الغلط بيخصم وقت. أحسن نتيجة: <b id="bestT">0</b></p></button><button type="button" id="gMatch"><h3>🔗 وصّل السؤال بإجابته</h3><p>اختار السؤال وبعده إجابته الصح. أحسن نتيجة: <b id="bestX">-</b></p></button><button type="button" id="gMul"><h3>✖️ جدول الضرب</h3><p>10 أسئلة من الجدول اللي تختاره، ونجوم على كل جدول اتقنته. أحسن نتيجة: <b id="bestU">-</b></p></button></div>
       <p class="practice-note">كل الألعاب دي تدريب على أسئلة صفك — النتايج بتتحفظ على جهازك ومش بتتحسب في درجاتك.</p>
       <div id="stage"></div>
     </div>
@@ -423,5 +439,13 @@ html.nz-dark .mt{background:#10201f}
   $("examSel").addEventListener("change", () => { GAMES.forEach((id) => { const b = $(id); if (b) b.classList.remove("on"); }); });
 })();
   </script>
+<nav class="tabbar" aria-label="التنقل">
+  <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+  <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>
+  <a class="tab on" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
+  <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6"/></svg><span>المتصدرين</span></a>
+  <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+</nav>
+<script src="nz-header.js"></script>
 </body>
 </html>
