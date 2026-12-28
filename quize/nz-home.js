@@ -45,7 +45,21 @@
       '</article>';
   }
 
-  function render(exams) {
+  // صف الطالب (لو داخل): بنعرض في «الامتحانات المتاحة» امتحانات صفه بس.
+  // الزائر أو الطالب اللي صفه مش معروف بيشوف الكتالوج كله زي الأول.
+  var userGrade = null, allExams = null;
+
+  function shownExams(exams) {
+    if (!userGrade) return exams;
+    return exams.filter(function (r) {
+      var g = N.gradeOf(r);
+      return !g || g === userGrade; // !g = امتحان «كل الصفوف»
+    });
+  }
+
+  function render(all) {
+    allExams = all || allExams || [];
+    var exams = shownExams(allExams);
     var bySub = {};
     SUBS.forEach(function (s) { bySub[s.slug] = []; });
     exams.forEach(function (r) { bySub[N.subjectOf(r.title).slug].push(r); });
@@ -67,9 +81,12 @@
       }).join('');
     }
     var ec = document.getElementById('examCount'); if (ec) ec.textContent = exams.length + ' امتحان';
-    var se = document.getElementById('statExams'); if (se) se.textContent = exams.length;
+    var et = document.getElementById('examsTitle');
+    if (et) et.textContent = userGrade ? 'امتحانات ' + window.gradeLabel(userGrade) : 'الامتحانات المتاحة';
+    // إحصائيات المنصة من كل الداتا، مش من المفروض للطالب
+    var se = document.getElementById('statExams'); if (se) se.textContent = allExams.length;
     var ss = document.getElementById('statSubjects'); if (ss) ss.textContent = live.length;
-    var gAll = {}; exams.forEach(function (r) { var g = N.gradeOf(r); if (g) gAll[g] = 1; });
+    var gAll = {}; allExams.forEach(function (r) { var g = N.gradeOf(r); if (g) gAll[g] = 1; });
     var sg = document.getElementById('statGrades'); if (sg) sg.textContent = Object.keys(gAll).length;
   }
 
@@ -164,7 +181,11 @@
         sb.auth.getSession().then(function (r) {
           var u = r && r.data && r.data.session && r.data.session.user;
           paint(u);
-          if (u && window.myGrade) window.myGrade().then(function (me) { paint(u, me && me.name); }).catch(function () {});
+          if (u && window.myGrade) window.myGrade().then(function (me) {
+            paint(u, me && me.name);
+            var g = window.normGrade(me && me.grade);
+            if (g && g !== userGrade) { userGrade = g; if (allExams) render(allExams); }
+          }).catch(function () {});
         }).catch(function () {});
         if (sb.auth.onAuthStateChange) sb.auth.onAuthStateChange(function (_e, s) { paint(s && s.user); });
       } catch (e) {}

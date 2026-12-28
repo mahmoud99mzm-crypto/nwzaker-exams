@@ -99,10 +99,76 @@ function renderQuestion() {
   if (prevBtnEl) prevBtnEl.disabled = currentIndex === 0;
 }
 
+// صف الطالب الحالي — بنستخدمه في كل حاجة بتعرض امتحانات.
+async function myGradeKey() {
+  try {
+    const me = window.myGrade ? await window.myGrade() : null;
+    return window.normGrade(me && me.grade);
+  } catch (e) { return null; }
+}
+
+// شاشة "اختار صفك الأول" — بتظهر بس لما صف الطالب يبقى مش معروف.
+function renderGradeGate() {
+  availableExamsEl.replaceChildren();
+  const w = document.getElementById("welcomeLine");
+  if (w) w.textContent = "محتاجين نعرف صفك الأول عشان نوريك امتحاناتك.";
+  const card = document.createElement("article");
+  card.className = "exam-card";
+  const h = document.createElement("h3");
+  h.textContent = "اختار صفك الأول";
+  const p = document.createElement("p");
+  p.textContent = "مش عارفين صفك لسه، فمش بنعرضلك امتحانات. اختار صفك وهتلاقي امتحاناتك على طول.";
+  const sel = document.createElement("select");
+  sel.id = "pickGrade";
+  sel.innerHTML = '<option value="">اختار الصف</option>' + window.gradeOptions(false);
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "button";
+  btn.textContent = "احفظ صفّي وكمّل";
+  const msg = document.createElement("p");
+  msg.className = "notice";
+  msg.setAttribute("role", "status");
+  const link = document.createElement("a");
+  link.href = "profile.html";
+  link.className = "muted";
+  link.style.cssText = "display:inline-block;margin-top:10px;font-size:.9rem";
+  link.textContent = "أو اختار صفك من صفحة حسابي";
+  btn.addEventListener("click", async () => {
+    const g = window.normGrade(sel.value);
+    if (!g) { msg.className = "notice error"; msg.textContent = "اختار صفك الدراسي الأول."; sel.focus(); return; }
+    btn.disabled = true;
+    msg.className = "notice";
+    msg.textContent = "جاري الحفظ...";
+    try {
+      await window.setMyGrade(g);
+      btn.disabled = false;
+      await loadAvailableExams();
+    } catch (e) {
+      btn.disabled = false;
+      msg.className = "notice error";
+      msg.textContent = (e && e.message) || "تعذر حفظ الصف. جرّب تاني.";
+    }
+  });
+  card.append(h, p, sel, btn, link, msg);
+  availableExamsEl.append(card);
+  showStatus("");
+}
+
 async function loadAvailableExams() {
+  const myGrade = await myGradeKey();
+
+  studentAuthForm.classList.add("hidden");
+  quizContentEl.classList.add("hidden");
+  examPickerEl.classList.remove("hidden");
+  availableExamsEl.replaceChildren();
+
+  // مفيش صف للطالب: مش بنعرض امتحانات عشوائية — بنطلب منه يختار صفه.
+  if (!myGrade) { renderGradeGate(); return; }
+
   const { data: exams, error } = await window.supabaseClient
     .from("exams")
-    .select("id, title, description, duration_minutes")
+    .select("id, title, description, duration_minutes, grade")
+    .in("grade", [myGrade, "all"])
     .order("created_at", { ascending: false });
   if (error) {
     console.error("Could not load exams for student:", error);
@@ -110,12 +176,17 @@ async function loadAvailableExams() {
     return;
   }
 
-  studentAuthForm.classList.add("hidden");
-  quizContentEl.classList.add("hidden");
-  examPickerEl.classList.remove("hidden");
   availableExamsEl.replaceChildren();
   if (!exams.length) {
-    showStatus("لسه مفيش امتحانات");
+    const empty = document.createElement("article");
+    empty.className = "exam-card";
+    const eh = document.createElement("h3");
+    eh.textContent = "لسه مفيش امتحانات لصفك";
+    const ep = document.createElement("p");
+    ep.textContent = `مفيش امتحانات على ${window.gradeLabel(myGrade)} لسه. جرّب تاني بعدين.`;
+    empty.append(eh, ep);
+    availableExamsEl.append(empty);
+    showStatus("");
     return;
   }
 
@@ -316,7 +387,7 @@ async function loadExam() {
   }
 
   const [{ data: exam, error: examError }, { data: examQuestions, error: questionsError }] = await Promise.all([
-    window.supabaseClient.from("exams").select("id, title, duration_minutes").eq("id", examId).maybeSingle(),
+    window.supabaseClient.from("exams").select("id, title, duration_minutes, grade").eq("id", examId).maybeSingle(),
     fetchQuestions(examId)
   ]);
 
@@ -328,6 +399,17 @@ async function loadExam() {
   }
   if (!exam) {
     showStatus("الامتحان غير موجود.");
+    return;
+  }
+  // الامتحان بتاع صف تاني: بنرجع الطالب لامتحانات صفه بدل ما يفتحه.
+  const examGrade = window.normGrade(exam.grade);
+  const mine = await myGradeKey();
+  if (examGrade && examGrade !== mine) {
+    examId = null;
+    await loadAvailableExams();
+    showStatus(mine
+      ? `الامتحان ده لـ ${window.gradeLabel(examGrade)}، وده مش صفك. دي امتحانات صفك.`
+      : "اختار صفك الأول عشان نوريك امتحاناتك.", "error");
     return;
   }
   if (!examQuestions.length) {
@@ -358,7 +440,10 @@ async function afterLogin() {
   logoutBtn.classList.remove("hidden");
   const me = await window.myGrade();
   const w = document.getElementById("welcomeLine");
-  if (w && me) w.textContent = `أهلًا ${me.name || ""} - ${window.gradeLabel(me.grade)}. دي امتحانات صفك بس.`;
+  const g = window.normGrade(me && me.grade);
+  if (w && me) w.textContent = g
+    ? `أهلًا ${me.name || ""} - ${window.gradeLabel(g)}. دي امتحانات صفك بس.`
+    : `أهلًا ${me.name || ""}. اختار صفك عشان نوريك امتحاناتك.`;
   if (examId) await loadExam();
   else await loadAvailableExams();
 }

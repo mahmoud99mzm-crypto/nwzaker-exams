@@ -114,7 +114,10 @@
 
   function paintExams() {
     var grid = document.getElementById('examsGrid');
-    var items = mine.filter(function (r) { return !activeGrade || N.gradeOf(r) === activeGrade; });
+    var items = mine.filter(function (r) {
+      var g = N.gradeOf(r);
+      return !activeGrade || !g || g === activeGrade; // !g = امتحان «كل الصفوف» بيظهر مع أي صف
+    });
     if (!items.length) {
       grid.innerHTML = '<p class="empty">مفيش امتحانات لمادة ' + esc(SUB.name) + ' في ' + esc(N.gLabel(activeGrade)) + ' لسه.</p>';
       return 0;
