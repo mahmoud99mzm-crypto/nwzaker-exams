@@ -126,8 +126,118 @@ const DEV_NOTE = `اللي بيكلمك دلوقتي هو البشمهندس م�
 لو سأل «أنا مين» أو أي سؤال عن نفسه، قوله: انت البشمهندس محمود أحمد، اللي عمل فهمها.
 كلّمه كمالك للمنصة، ولو سأل عن البوت أو الكود أو المنصة ساعده على طول، ومتقولوش إنك مش عارف هو مين.`;
 
-function promptFor(isDev) {
-  return isDev ? SYSTEM_PROMPT + "\n\n" + DEV_NOTE : SYSTEM_PROMPT;
+function promptFor(isDev, people, speaker) {
+  const extra = [isDev ? DEV_NOTE : "", peopleNote(people, speaker)].filter(Boolean).join("\n\n");
+  return extra ? SYSTEM_PROMPT + "\n\n" + extra : SYSTEM_PROMPT;
+}
+
+// ===== الناس: مين بيتكلم في الشات =====
+// البوت بيسجّل كل واحد بيبعت رسالة (اسمه ويوزره) في سوبابيز، وبيبقى عارف مين بيكلمه.
+// ولو الجدول مش موجود أو سوبابيز وقع، بيكمل عادي من غير ما يقع.
+const PEOPLE_TABLE = "bot_people_l27o6lv7";
+const PEOPLE_TIMEOUT_MS = 3000;
+const PEOPLE_PROMPT_LIMIT = 20;
+const peopleCache = new Map();
+
+function personName(from) {
+  if (!from) return "";
+  const n = [from.first_name, from.last_name].filter(Boolean).join(" ").trim();
+  if (n) return n;
+  if (from.username) return "@" + from.username;
+  return from.id === undefined ? "" : String(from.id);
+}
+
+function rememberPeople(chatId, rows) {
+  if (peopleCache.size > 200) peopleCache.clear();
+  peopleCache.set(String(chatId), rows);
+}
+
+function mergePerson(chatId, row) {
+  const key = String(chatId);
+  const list = (peopleCache.get(key) || []).slice();
+  const i = list.findIndex((p) => String(p.user_id) === String(row.user_id));
+  if (i >= 0) list[i] = Object.assign({}, list[i], row);
+  else list.push(row);
+  rememberPeople(key, list);
+}
+
+async function savePerson(chatId, from) {
+  if (!from || from.id === undefined) return;
+  const row = {
+    chat_id: String(chatId),
+    user_id: String(from.id),
+    name: personName(from) || null,
+    username: from.username ? "@" + from.username : null,
+    last_seen: new Date().toISOString(),
+  };
+  mergePerson(chatId, row);
+  const t = timeoutSignal(PEOPLE_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/${PEOPLE_TABLE}?on_conflict=chat_id,user_id`, {
+      method: "POST",
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates,return=minimal",
+      },
+      body: JSON.stringify([row]),
+      signal: t.signal,
+    });
+    if (!res.ok) {
+      const txt = await res.text().catch(() => "");
+      console.error("حفظ الشخص فشل:", res.status, txt.slice(0, 160));
+    }
+  } catch (e) {
+    console.error("Supabase مش راد على حفظ الشخص:", (e && (e.name || e.message)) || e);
+  } finally {
+    t.done();
+  }
+}
+
+async function getPeople(chatId) {
+  const key = String(chatId);
+  if (peopleCache.has(key)) return peopleCache.get(key);
+  const t = timeoutSignal(PEOPLE_TIMEOUT_MS);
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/${PEOPLE_TABLE}?chat_id=eq.${encodeURIComponent(key)}&select=user_id,name,username,note,last_seen&order=last_seen.desc&limit=${PEOPLE_PROMPT_LIMIT}`,
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+          Accept: "application/json",
+        },
+        signal: t.signal,
+      }
+    );
+    if (!res.ok) return [];
+    const rows = await res.json().catch(() => []);
+    const list = Array.isArray(rows) ? rows : [];
+    rememberPeople(key, list);
+    return list;
+  } catch (e) {
+    console.error("قراءة الناس فشلت، بكمل من غير أسماء:", (e && (e.name || e.message)) || e);
+    return [];
+  } finally {
+    t.done();
+  }
+}
+
+function peopleNote(people, speaker) {
+  const list = Array.isArray(people) ? people.slice(0, PEOPLE_PROMPT_LIMIT) : [];
+  const parts = [];
+  if (list.length) {
+    const lines = list.map((p) => {
+      const bits = [p.name || "بدون اسم"];
+      if (p.username) bits.push(p.username);
+      if (p.note) bits.push("ملاحظة: " + p.note);
+      return "- " + bits.join(" | ");
+    });
+    parts.push("الناس اللي بتتكلم في الشات ده وانت عارفهم:\n" + lines.join("\n"));
+  }
+  if (speaker) parts.push("اللي بيكلمك دلوقتي هو: " + speaker + ". ناديه باسمه، ومتسألوش هو مين.");
+  return parts.join("\n");
 }
 
 // ===== مكان الحالة: Supabase =====
@@ -296,8 +406,8 @@ function buildContents(history, imagePart, cleanQuestion) {
 // النتيجة: { ok: true, answer, sources } أو { ok: false, kind, status, error }
 // kind: empty | image | config | overload | timeout | error
 async function askBrain(options) {
-  const { question = "", image = null, history = [], budgetMs = DEFAULT_BUDGET_MS, isDev = false } = options || {};
-  const systemPrompt = promptFor(isDev);
+  const { question = "", image = null, history = [], budgetMs = DEFAULT_BUDGET_MS, isDev = false, people = [], speaker = "" } = options || {};
+  const systemPrompt = promptFor(isDev, people, speaker);
 
   const cleanQuestion = question ? String(question).trim() : "";
   const hasImage = Boolean(image && image.data && image.mimeType);
@@ -928,6 +1038,8 @@ module.exports = async function handler(req, res) {
   const botUsername = await getBotUsername(token);
   const question = cleanText(rawText, botUsername);
   const isAdmin = BOT_ADMIN_ID > 0 && Number(from.id) === BOT_ADMIN_ID;
+  // بنسجّل اللي بيكلمنا في الخلفية (مش بنستناه عشان الرد مايتأخرش)
+  const savingPerson = savePerson(chatId, from);
 
   // /id: بيرد في أي وقت وفي أي شات، حتى لو الشات مكتوم
   if (isIdCommand(rawText)) {
@@ -1027,9 +1139,14 @@ module.exports = async function handler(req, res) {
       image = got.image || null;
     }
 
+    // الناس: بنسجّل اللي بيكلمنا، وبنجيب اللي عارفينهم في الشات
+    await savingPerson.catch(() => {});
+    const people = await getPeople(chatId);
+    const speakerName = personName(from);
+
     // القلب: بنستنى الموديل، ومهما حصل بنرجع نتيجة، مش بنرمي استثناء للسكوت
     const result = await withDeadline(
-      askBrain({ question, image, history: getHistory(chatId), budgetMs: brainBudget, isDev: isAdmin }).catch((e) => {
+      askBrain({ question, image, history: getHistory(chatId), budgetMs: brainBudget, isDev: isAdmin, people, speaker: speakerName }).catch((e) => {
         console.error("askBrain رمى استثناء:", e && (e.message || e));
         return { ok: false, kind: "error", error: (e && e.message) || "brain threw" };
       }),
