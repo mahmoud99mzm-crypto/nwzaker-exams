@@ -120,6 +120,7 @@
       <div class="field"><label for="vUrl">رابط يوتيوب</label><input id="vUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." required></div>
       <div class="field"><label for="vDesc">وصف (اختياري)</label><input id="vDesc"></div>
       <div class="field"><label for="vGrade">الصف الدراسي</label><select id="vGrade" required></select></div>
+      <div class="field"><label for="vSubject">المادة</label><select id="vSubject" required></select></div>
       <button class="button" type="submit">حفظ الفيديو</button>
     </form>
     <!-- ⬇️ رفع ملفات المراجعة (PDF): جدول review_files + نفس bucket «videos» -->
@@ -138,7 +139,7 @@
     <div class="adm-sec-head" style="margin-top:22px"><h3>ملفات المراجعة المرفوعة</h3><span class="adm-count" id="nzRevCount">0</span></div>
     <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الملف</th><th>الصف</th><th>المادة</th><th>الحجم</th><th>تاريخ الرفع</th><th>إجراءات</th></tr></thead><tbody id="nzRevRows"><tr><td colspan="6" class="muted">سجّل دخولك تشوف الملفات.</td></tr></tbody></table></div>
     <div class="adm-toolbar"><div class="adm-search"><input id="videoSearch" placeholder="ابحث بعنوان الفيديو"></div><select id="videoGradeFilter"></select></div>
-    <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الفيديو</th><th>الصف</th><th>الرابط</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead><tbody id="videoList"></tbody></table></div>
+    <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الفيديو</th><th>الصف</th><th>المادة</th><th>الرابط</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead><tbody id="videoList"></tbody></table></div>
     <div id="videoPager" class="adm-pager"></div>
   </section>
 
@@ -166,6 +167,8 @@ const sb = window.supabaseClient;
 const $ = (id) => document.getElementById(id);
 $("newExamGrade").innerHTML = '<option value="">اختار الصف</option>' + gradeOptions(true);
 $("vGrade").innerHTML = '<option value="">اختار الصف</option>' + gradeOptions(true);
+const NZ_SUBJECTS = ["عربي", "رياضيات", "علوم", "دراسات", "إنجليزي", "دين", "كمبيوتر"];
+$("vSubject").innerHTML = '<option value="">اختار المادة</option>' + NZ_SUBJECTS.map((x) => `<option value="${x}">${x}</option>`).join("");
 const say = (el, text, type) => { el.textContent = text; el.className = "notice" + (type ? " " + type : ""); };
 const gmsg = (t, ty) => say($("globalMsg"), t, ty);
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";
@@ -428,7 +431,15 @@ async function loadExams() {
 $("videoForm").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!youtubeId($("vUrl").value)) return gmsg("رابط يوتيوب غير صالح.", "error");
-  const { error } = await sb.from("videos").insert({ title: $("vTitle").value.trim(), youtube_url: $("vUrl").value.trim(), description: $("vDesc").value.trim(), grade: $("vGrade").value });
+  const subject = $("vSubject").value;
+  if (!subject) return gmsg("اختار مادة الفيديو الأول.", "error");
+  const body = { title: $("vTitle").value.trim(), youtube_url: $("vUrl").value.trim(), description: $("vDesc").value.trim(), grade: $("vGrade").value, subject };
+  let { error } = await sb.from("videos").insert(body);
+  if (error && /subject/i.test(error.message || "")) {
+    delete body.subject;
+    ({ error } = await sb.from("videos").insert(body));
+    if (!error) gmsg("اتحفظ الفيديو، بس عمود المادة لسه مش موجود — شغّل أمر nz_admin_subject_questions.sql.", "error");
+  }
   if (error) return gmsg("تعذر الحفظ: " + error.message, "error");
   e.target.reset(); gmsg("تم حفظ الفيديو.", "success"); loadVideos();
 });

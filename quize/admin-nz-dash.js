@@ -289,9 +289,14 @@
       };
       tr.querySelector('[data-a="del"]').onclick = async function () {
         if (!confirm("متأكد تمسح الامتحان وأسئلته؟")) return;
-        await sb().from("questions").delete().eq("exam_id", e.id);
+        var qd = await sb().from("questions").delete().eq("exam_id", e.id).select("id");
+        if (qd.error) { gmsg("تعذر مسح أسئلة الامتحان: " + qd.error.message + " — الامتحان زي ما هو.", "error"); return; }
+        var nq = (qd.data || []).length;
         var r = await sb().from("exams").delete().eq("id", e.id);
-        r.error ? gmsg(r.error.message, "error") : (gmsg("اتمسح.", "success"), loadExams2());
+        if (r.error) { gmsg("اتمسح " + nq + " سؤال بس الامتحان نفسه مش اتمسح: " + r.error.message, "error"); return; }
+        gmsg("اتمسح الامتحان و" + nq + " سؤال.", "success");
+        loadExams2();
+        if (window.__nzAdmLoadQuestions) window.__nzAdmLoadQuestions();
       };
     });
     pager(document.getElementById("examPager"), rows.length, P.exams, PER.exams, function (p) { P.exams = p; renderExams(); });
@@ -307,8 +312,20 @@
       P.videos = 1;
       renderVideos();
     } catch (e) {
-      tb.innerHTML = emptyRow(5, "⚠️", "تعذر تحميل الفيديوهات", esc(e.message || ""));
+      tb.innerHTML = emptyRow(6, "⚠️", "تعذر تحميل الفيديوهات", esc(e.message || ""));
     }
+  }
+
+  var SUBJECTS = ["عربي", "رياضيات", "علوم", "دراسات", "إنجليزي", "دين", "كمبيوتر"];
+  function subjOpts(cur) {
+    var v = String(cur || "").trim(), seen = false;
+    var html = '<option value="">— المادة —</option>';
+    SUBJECTS.forEach(function (s) {
+      if (s === v) seen = true;
+      html += '<option value="' + esc(s) + '"' + (s === v ? " selected" : "") + ">" + esc(s) + "</option>";
+    });
+    if (v && !seen) html += '<option value="' + esc(v) + '" selected>' + esc(v) + "</option>";
+    return html;
   }
 
   function renderVideos() {
@@ -323,7 +340,7 @@
     var cnt = document.getElementById("videoCount");
     if (cnt) cnt.textContent = rows.length + " فيديو";
     if (!rows.length) {
-      tb.innerHTML = emptyRow(5, "🎬", C.videos.length ? "مفيش فيديو مطابق للبحث" : "لسه مفيش فيديوهات", C.videos.length ? "جرّب كلمة تانية" : 'اضغط «+ إضافة فيديو» فوق');
+      tb.innerHTML = emptyRow(6, "🎬", C.videos.length ? "مفيش فيديو مطابق للبحث" : "لسه مفيش فيديوهات", C.videos.length ? "جرّب كلمة تانية" : 'اضغط «+ إضافة فيديو» فوق');
       pager(document.getElementById("videoPager"), 0, 1, PER.videos, function () {});
       return;
     }
@@ -335,6 +352,7 @@
         '<td><span class="adm-t-name">' + esc(v.title || "بدون عنوان") + "</span>" +
         (v.description ? '<span class="adm-t-sub">' + esc(v.description) + "</span>" : "") + "</td>" +
         '<td><select data-a="vgrade">' + gOpts(true, v.grade || "all") + "</select></td>" +
+        '<td><select data-a="vsubj">' + subjOpts(v.subject) + "</select></td>" +
         '<td><a href="' + esc(v.youtube_url || "#") + '" target="_blank" rel="noopener" dir="ltr" style="font-size:12px">فتح الرابط</a></td>' +
         "<td>" + esc(fmtDate(v.created_at)) + "</td>" +
         '<td><div class="adm-row-actions"><button type="button" class="button button-small button-danger" data-a="del">حذف</button></div></td></tr>';
@@ -344,6 +362,13 @@
       tr.querySelector('[data-a="vgrade"]').onchange = async function (ev) {
         var r = await sb().from("videos").update({ grade: ev.target.value }).eq("id", v.id);
         r.error ? gmsg(r.error.message, "error") : gmsg("تم تغيير صف الفيديو.", "success");
+      };
+      var ssel = tr.querySelector('[data-a="vsubj"]');
+      if (ssel) ssel.onchange = async function (ev) {
+        var r = await sb().from("videos").update({ subject: ev.target.value || null }).eq("id", v.id);
+        if (r.error) { gmsg(/subject/i.test(r.error.message || "") ? "عمود المادة لسه مش موجود — شغّل أمر nz_admin_subject_questions.sql الأول." : r.error.message, "error"); return; }
+        v.subject = ev.target.value;
+        gmsg("اتغيرت مادة الفيديو.", "success");
       };
       tr.querySelector('[data-a="del"]').onclick = async function () {
         if (!confirm("حذف الفيديو؟")) return;
@@ -475,6 +500,28 @@
   var LETTER = { a: "أ", b: "ب", c: "ج", d: "د" };
   var loadedQ = false, loadedR = false;
 
+  /* أعمدة questions اللي المستخدم المسجّل مسموح له يقراها.
+     correct_option و explanation محجوبين، وselect("*") بيرجع 403 عشان كده. */
+  var QCOLS = "id,exam_id,question_text,option_a,option_b,option_c,option_d,points,created_at";
+
+  /* بنقرا الأسئلة من دالة الأدمن المحمية (nz_admin_questions) لو موجودة،
+     وبترجع الإجابة الصح والشرح. لو مش موجودة، بنرجع لقراءة الأعمدة المسموحة بس. */
+  async function qRows(examId, asc) {
+    try {
+      var rpc = await sb().rpc("nz_admin_questions", examId ? { p_exam_id: examId } : {});
+      if (rpc && !rpc.error && Array.isArray(rpc.data)) { C.qFull = true; return rpc.data; }
+    } catch (_) {}
+    var q = sb().from("questions").select(QCOLS);
+    if (examId) q = q.eq("exam_id", examId);
+    q = asc
+      ? q.order("created_at", { ascending: true }).order("id", { ascending: true })
+      : q.order("id", { ascending: false });
+    var r = await q;
+    if (r.error) throw r.error;
+    C.qFull = false;
+    return r.data || [];
+  }
+
   async function ensureExams() {
     if (C.exams && C.exams.length) return C.exams;
     var r = await sb().from("exams").select("*").order("created_at", { ascending: false });
@@ -488,9 +535,7 @@
     if (!loadedQ) box.innerHTML = '<div class="adm-empty">جاري تحميل الأسئلة…</div>';
     try {
       var ex = await ensureExams();
-      var r = await sb().from("questions").select("*").order("id", { ascending: false });
-      if (r.error) throw r.error;
-      C.questions = r.data || [];
+      C.questions = await qRows(null, false);
       loadedQ = true;
       var qf = document.getElementById("qExamFilter");
       if (qf) qf.innerHTML = '<option value="all">كل الامتحانات</option>' + ex.map(function (e) {
@@ -533,6 +578,22 @@
     }
   }
 
+  function qNote() {
+    var sec = document.getElementById("questionsTab");
+    if (!sec) return;
+    var el = document.getElementById("qReadNote");
+    if (!el) {
+      el = document.createElement("p");
+      el.id = "qReadNote";
+      el.className = "adm-dupnote warn";
+      var head = sec.querySelector(".adm-sec-head");
+      if (head) head.insertAdjacentElement("afterend", el); else sec.insertBefore(el, sec.firstChild);
+    }
+    if (C.qFull) { el.textContent = ""; el.style.display = "none"; return; }
+    el.style.display = "";
+    el.textContent = "الأسئلة بتقرا وتظهر عادي. الإجابة الصح والشرح محجوبين عن القراءة، فمش ظاهرين — شغّل أمر nz_admin_subject_questions.sql مرة واحدة وهيرجعوا.";
+  }
+
   function renderQuestions() {
     var box = document.getElementById("qList");
     if (!box) return;
@@ -551,6 +612,7 @@
     var cnt = document.getElementById("qCount");
     if (cnt) cnt.textContent = rows.length + " سؤال";
     dupNote();
+    qNote();
     if (!rows.length) {
       box.innerHTML = '<div class="adm-empty"><span class="adm-empty-ico">❓</span>' +
         ((C.questions || []).length ? "مفيش سؤال مطابق للبحث" : "لسه مفيش أسئلة في البنك") +
@@ -571,7 +633,7 @@
       return '<article class="adm-q"><div class="adm-q-head"><h4>' + ((P.questions - 1) * PER.questions + i + 1) + ". " + bidi(x.question_text || "") + "</h4>" +
         '<span class="adm-pill">' + esc(exam.title || "بدون امتحان") + "</span></div>" +
         '<div class="adm-q-opts">' + opts + "</div>" +
-        '<div class="adm-q-head"><span class="adm-t-sub">الإجابة الصح: <b>' + (LETTER[x.correct_option] || "مش محددة") + "</b> · " + esc(gLabel(exam.grade)) + "</span>" +
+        '<div class="adm-q-head"><span class="adm-t-sub">' + (C.qFull ? "الإجابة الصح: <b>" + (LETTER[x.correct_option] || "مش محددة") + "</b>" : "الإجابة الصح: <b>مش ظاهرة</b>") + " · " + esc(gLabel(exam.grade)) + "</span>" +
         (x.explanation ? "<details><summary>ليه؟</summary><p>" + bidi(x.explanation) + "</p></details>" : "") + "</div></article>";
     }).join("");
     pager(document.getElementById("qPager"), rows.length, P.questions, PER.questions, function (p) { P.questions = p; renderQuestions(); });
@@ -625,6 +687,7 @@
   if (qg) qg.addEventListener("change", function () { P.questions = 1; renderQuestions(); });
   if (qe) qe.addEventListener("change", function () { P.questions = 1; renderQuestions(); });
 
+  window.__nzAdmQRows = qRows;
   window.__nzAdmLoadQuestions = loadQuestions;
   window.__nzAdmLoadReview = loadReview;
 })();
@@ -733,10 +796,10 @@
     msg("");
     document.getElementById("admExamModal").classList.remove("hidden");
     try {
-      var r = await sb().from("questions").select("*").eq("exam_id", exam.id).order("created_at", { ascending: true }).order("id", { ascending: true });
-      if (r.error) throw r.error;
-      var rows = r.data || [];
+      var rows = window.__nzAdmQRows ? await window.__nzAdmQRows(exam.id, true) : [];
+      st.full = !!(window.__nzAdmC && window.__nzAdmC.qFull);
       $("#eeQs").innerHTML = rows.map(blockHtml).join("");
+      if (!st.full) $("#eeQs").insertAdjacentHTML("afterbegin", '<p class="adm-dupnote warn" style="margin:0 0 10px">الإجابة الصح محجوبة عن القراءة فمش هتظهر محددة. لو سبتها فاضية، الإجابة القديمة بتفضل زي ما هي.</p>');
       if (!rows.length) addBlock(); else renumber();
     } catch (e) {
       $("#eeQs").innerHTML = '<div class="adm-empty"><span class="adm-empty-ico">&#9888;&#65039;</span>تعذر تحميل الأسئلة<span class="adm-empty-sub">' + esc(e.message || "") + "</span></div>";
@@ -777,18 +840,19 @@
       q.correct_option = checked ? checked.value : "";
       q.explanation = (b.querySelector('[data-f="explanation"]').value || "").trim();
       var filled = ["a", "b", "c", "d"].filter(function (kk) { return q["option_" + kk]; });
+      var keepAns = !q.correct_option && !!b.getAttribute("data-id");
       b.classList.remove("is-bad");
       var bad = "";
       if (!q.question_text) bad = "نص السؤال فاضي.";
-      else if (!q.correct_option) bad = "محددتش الإجابة الصح.";
+      else if (!q.correct_option && !keepAns) bad = "محددتش الإجابة الصح.";
       else if (filled.length < 2) bad = "لازم اختيارين على الأقل.";
-      else if (filled.indexOf(q.correct_option) < 0) bad = "الإجابة الصح اللي اخترتها اختيارها فاضي.";
+      else if (q.correct_option && filled.indexOf(q.correct_option) < 0) bad = "الإجابة الصح اللي اخترتها اختيارها فاضي.";
       if (bad) {
         b.classList.add("is-bad");
         b.scrollIntoView({ block: "center" });
         return c.msg("سؤال " + (i + 1) + ": " + bad, true);
       }
-      items.push({ id: b.getAttribute("data-id") || "", q: q });
+      items.push({ id: b.getAttribute("data-id") || "", q: q, keepAns: keepAns });
     }
 
     var btn = $("#eeSave");
@@ -806,9 +870,9 @@
       var p = items[i];
       var body = {
         question_text: p.q.question_text,
-        option_a: p.q.option_a, option_b: p.q.option_b, option_c: p.q.option_c, option_d: p.q.option_d,
-        correct_option: p.q.correct_option
+        option_a: p.q.option_a, option_b: p.q.option_b, option_c: p.q.option_c, option_d: p.q.option_d
       };
+      if (!p.keepAns) body.correct_option = p.q.correct_option;
       if (p.q.explanation) body.explanation = p.q.explanation;
       var r;
       if (p.id) {
@@ -823,8 +887,8 @@
       }
     }
     if (c.st.removed.length) {
-      var rd = await sb().from("questions").delete().in("id", c.st.removed);
-      if (rd.error) fails.push("المسح: " + rd.error.message); else deleted = c.st.removed.length;
+      var rd = await sb().from("questions").delete().in("id", c.st.removed).select("id");
+      if (rd.error) fails.push("المسح: " + rd.error.message); else deleted = (rd.data || []).length;
     }
     btn.disabled = false;
 

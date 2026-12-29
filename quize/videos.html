@@ -156,6 +156,17 @@
     return best;
   }
 
+  // المادة اللي اختارها الأدمن في اللوحة. لو فاضية، بنرجع لتخمين العنوان.
+  function subjectName(v) {
+    const raw = String((v && v.subject) || "").trim();
+    if (!raw) return "";
+    const n = norm(raw);
+    for (let i = 0; i < SUBJ_NORM.length; i++) {
+      if (SUBJ_NORM[i][0] === raw || norm(SUBJ_NORM[i][0]) === n) return SUBJ_NORM[i][0];
+    }
+    return raw;
+  }
+
   // لينك تشغيل لملف مرفوع من لوحة الأدمن (bucket اسمه videos)
   function videoFileUrl(path) {
     if (!path) return "";
@@ -216,11 +227,13 @@
       // تجميع
       const groups = new Map();
       data.forEach(function (v) {
-        const s = subjectOf(v.title);
+        const s = subjectName(v) || subjectOf(v.title);
         if (!groups.has(s)) groups.set(s, []);
         groups.get(s).push(v);
       });
-      const order = SUBJECTS.map(function (s) { return s[0]; }).concat(["فيديوهات تانية"]);
+      const known = SUBJECTS.map(function (s) { return s[0]; });
+      const extra = Array.from(groups.keys()).filter(function (s) { return known.indexOf(s) < 0 && s !== "فيديوهات تانية"; }).sort();
+      const order = known.concat(extra).concat(["فيديوهات تانية"]);
       const ordered = order.filter(function (s) { return groups.has(s); });
 
       ordered.forEach(function (subj, idx) {

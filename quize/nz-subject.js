@@ -22,19 +22,90 @@
       resolve(window.NZ_EXAMS || []);
     });
   }
+  var VCOLS = 'id,title,grade,youtube_url,video_path,description,summary_path,summary_text,created_at';
+
   function loadVideos() {
     return new Promise(function (resolve) {
       var sb = window.supabaseClient;
-      if (sb && sb.from) {
-        try {
-          sb.from('videos').select('id,title,grade,youtube_url,created_at')
-            .then(function (r) { resolve(r && r.data ? r.data : []); }).catch(function () { resolve([]); });
-          return;
-        } catch (e) {}
+      if (!sb || !sb.from) return resolve([]);
+      function run(cols) {
+        return new Promise(function (ok) {
+          try {
+            sb.from('videos').select(cols).order('created_at', { ascending: false })
+              .then(function (r) { ok(r || {}); })
+              .catch(function (e) { ok({ error: e }); });
+          } catch (e) { ok({ error: e }); }
+        });
       }
-      resolve([]);
+      run(VCOLS + ',subject').then(function (r) {
+        if (!r.error && r.data) return resolve(r.data);
+        // عمود subject لسه مش موجود في الجدول؟ نقرا من غيره ونرجع لتخمين العنوان
+        run(VCOLS).then(function (r2) { resolve(!r2.error && r2.data ? r2.data : []); });
+      });
     });
   }
+
+  // مادة الفيديو: عمود videos.subject لو موجود وفيه قيمة معروفة، وإلا تخمين من العنوان
+  function slugOf(text) {
+    var t = N.norm(text), best = null, bestScore = 0;
+    for (var i = 0; i < N.SUBS.length; i++) {
+      var kw = N.SUBS[i].kw, sc = 0;
+      for (var j = 0; j < kw.length; j++) if (t.indexOf(kw[j]) > -1) sc += 10;
+      if (sc > bestScore) { bestScore = sc; best = N.SUBS[i].slug; }
+    }
+    return best;
+  }
+  function videoSlug(v) {
+    var s = v && v.subject != null ? String(v.subject).trim() : '';
+    if (s) { var a = slugOf(s); if (a) return a; }
+    return slugOf(v && v.title) || 'other';
+  }
+  function fileUrl(path) {
+    if (!path) return '';
+    try {
+      var r = window.supabaseClient.storage.from('videos').getPublicUrl(String(path));
+      return (r && r.data && r.data.publicUrl) || '';
+    } catch (e) { return ''; }
+  }
+  function logView(vid) {
+    var sb = window.supabaseClient;
+    if (!sb || !vid) return;
+    try {
+      sb.auth.getSession().then(function (s) {
+        var uid = s && s.data && s.data.session && s.data.session.user && s.data.session.user.id;
+        if (!uid) return;
+        sb.from('video_views').insert({ user_id: uid, video_id: vid }).then(function () {}, function () {});
+      });
+    } catch (e) {}
+  }
+  // مشغل يوتيوب: مودال مليان الشاشة، وبيفتح يوتيوب في تاب تاني لو الإيمبد اتمنع
+  function openVideo(id, title) {
+    closeVideo();
+    var wrap = document.createElement('div');
+    wrap.className = 'nz-vmodal';
+    wrap.innerHTML =
+      '<div class="nz-vmodal-box" role="dialog" aria-modal="true">' +
+        '<div class="nz-vmodal-head"><b>' + esc(title || '') + '</b>' +
+          '<button class="nz-vclose" type="button" aria-label="قفل">×</button></div>' +
+        '<div class="nz-vframe"><iframe src="https://www.youtube.com/embed/' + id +
+          '?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
+        '<a class="nz-vopen" href="https://www.youtube.com/watch?v=' + id + '" target="_blank" rel="noopener">الفيديو مش شغال؟ افتحه على يوتيوب</a>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.body.style.overflow = 'hidden';
+    wrap.addEventListener('click', function (e) {
+      if (e.target === wrap || (e.target.closest && e.target.closest('.nz-vclose'))) closeVideo();
+    });
+    document.addEventListener('keydown', escClose);
+  }
+  function escClose(e) { if (e.key === 'Escape') closeVideo(); }
+  function closeVideo() {
+    var m = document.querySelector('.nz-vmodal');
+    if (m) m.remove();
+    document.body.style.overflow = '';
+    document.removeEventListener('keydown', escClose);
+  }
+
   function loadSums() {
     return new Promise(function (resolve) {
       var sb = window.supabaseClient;
@@ -92,7 +163,7 @@
     var box = document.getElementById('chips');
     var present = {}, list = window.GRADES || [];
     mine.forEach(function (r) { var g = N.gradeOf(r); if (g) present[g] = 1; });
-    videos.forEach(function (v) { if (N.subjectOf(v.title).slug === SUB.slug) { var g = N.gradeOf(v); if (g) present[g] = 1; } });
+    videos.forEach(function (v) { if (videoSlug(v) === SUB.slug) { var g = N.gradeOf(v); if (g) present[g] = 1; } });
     var keys = list.map(function (x) { return x[0]; }).filter(function (k) { return present[k]; });
     if (!keys.length) keys = list.map(function (x) { return x[0]; });
     activeGrade = (userGrade && keys.indexOf(userGrade) > -1) ? userGrade : keys[0];
@@ -136,22 +207,45 @@
   function paintVideos() {
     var grid = document.getElementById('videosGrid');
     var items = videos.filter(function (v) {
-      if (N.subjectOf(v.title).slug !== SUB.slug) return false;
+      if (videoSlug(v) !== SUB.slug) return false;
       var g = N.gradeOf(v);
       return !activeGrade || g === activeGrade || !g;
     });
-    if (!items.length) {
-      grid.innerHTML = '<p class="empty">مفيش فيديوهات شرح لمادة ' + esc(SUB.name) + ' في ' + esc(N.gLabel(activeGrade)) + ' لسه.</p>';
-      return 0;
-    }
+    if (!items.length) { grid.innerHTML = ''; return 0; }
     grid.innerHTML = items.map(function (v) {
-      var id = N.ytId(v.youtube_url);
-      var art = id
-        ? '<span class="v-art" style="background-image:url(https://img.youtube.com/vi/' + id + '/hqdefault.jpg)"><span class="v-play">' + I.play + '</span></span>'
-        : '<span class="v-art"><span class="v-play">' + I.play + '</span></span>';
-      return '<article class="vcard"><a class="v-link" href="' + esc(v.youtube_url || 'videos.html') + '" target="_blank" rel="noopener">' +
-        art + '<div class="v-body"><h4>' + esc(v.title) + '</h4><p>' + esc(N.gLabel(N.gradeOf(v))) + '</p></div></a></article>';
+      var id = window.youtubeId ? window.youtubeId(v.youtube_url) : N.ytId(v.youtube_url);
+      var f = fileUrl(v.video_path);
+      var art;
+      if (f) {
+        art = '<span class="v-art v-art-file"><video src="' + esc(f) + '" preload="metadata" playsinline controls controlslist="nodownload"></video></span>';
+      } else if (id) {
+        art = '<span class="v-art" style="background-image:url(https://img.youtube.com/vi/' + esc(id) + '/hqdefault.jpg)">' +
+          '<button class="v-play" type="button" data-yt="' + esc(id) + '" data-title="' + esc(v.title) + '" aria-label="تشغيل الفيديو">' + I.play + '</button></span>';
+      } else {
+        art = '<span class="v-art"><span class="v-play">' + I.play + '</span></span>';
+      }
+      var sumUrl = fileUrl(v.summary_path);
+      var sumText = String(v.summary_text || '').trim();
+      var desc = String(v.description || '').trim() || N.gLabel(N.gradeOf(v));
+      return '<article class="vcard" data-vid="' + esc(v.id) + '">' + art +
+        '<div class="v-body"><h4>' + esc(v.title) + '</h4><p>' + esc(desc) + '</p>' +
+        (sumUrl ? '<a class="v-sum" href="' + esc(sumUrl) + '" target="_blank" rel="noopener">الملخص (ملف)</a>' : '') +
+        (sumText ? '<details class="v-sumtxt"><summary>الملخص</summary><p>' + esc(sumText) + '</p></details>' : '') +
+        '</div></article>';
     }).join('');
+    [].slice.call(grid.querySelectorAll('.v-play[data-yt]')).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        openVideo(btn.dataset.yt, btn.dataset.title);
+        var card = btn.closest('.vcard');
+        logView(card && card.dataset.vid);
+      });
+    });
+    [].slice.call(grid.querySelectorAll('.v-art-file video')).forEach(function (vd) {
+      vd.addEventListener('play', function () {
+        var card = vd.closest('.vcard');
+        logView(card && card.dataset.vid);
+      }, { once: true });
+    });
     return items.length;
   }
 
@@ -173,6 +267,17 @@
 
   function paintPanels() {
     var nE = paintExams(), nV = paintVideos(), nS = paintSums();
+    // مفيش فيديوهات للمادة دي؟ التاب كله يختفي بدل ما يبقى قسم فاضي
+    var vBtn = document.querySelector('.tab-btn[data-p="videos"]');
+    var vPan = document.getElementById('p-videos');
+    if (vBtn) vBtn.style.display = nV ? '' : 'none';
+    if (!nV && vPan && vPan.classList.contains('on')) {
+      vPan.classList.remove('on');
+      var eBtn = document.querySelector('.tab-btn[data-p="exams"]');
+      var ePan = document.getElementById('p-exams');
+      if (eBtn) eBtn.classList.add('on');
+      if (ePan) ePan.classList.add('on');
+    }
     if (hasGrade) {
       document.getElementById('cExams').textContent = nE;
       document.getElementById('cVideos').textContent = nV;
@@ -185,6 +290,10 @@
   }
 
   function tabs() {
+    // بنعمل نسخة جديدة من الأزرار عشان أي مستمع قديم يتشال ومايتكررش
+    [].slice.call(document.querySelectorAll('.tab-btn')).forEach(function (b) {
+      if (b.parentNode) b.parentNode.replaceChild(b.cloneNode(true), b);
+    });
     var btns = [].slice.call(document.querySelectorAll('.tab-btn'));
     var pans = [].slice.call(document.querySelectorAll('.panel'));
     function open(b) {
