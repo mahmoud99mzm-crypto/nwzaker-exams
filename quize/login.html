@@ -3,94 +3,159 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123c35">
   <title>دخول الطالب - mozakarti</title>
-<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxMjNjMzUiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiMwZjc2NmUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNGI4YTYiLz48L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjMwIiBmaWxsPSJ1cmwoI2cpIi8+CiAgPHBhdGggZD0iTTY0IDQwIEM1NCAzMyAzOCAzMiAyNCAzNSBMMjQgODggQzM4IDg1IDU0IDg2IDY0IDkzIFoiIGZpbGw9IiNmZmYiLz4KICA8cGF0aCBkPSJNNjQgNDAgQzc0IDMzIDkwIDMyIDEwNCAzNSBMMTA0IDg4IEM5MCA4NSA3NCA4NiA2NCA5MyBaIiBmaWxsPSIjZDlmM2VmIi8+CiAgPHBhdGggZD0iTTY0IDQwIEw2NCA5MyIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz4KICA8Y2lyY2xlIGN4PSI5MiIgY3k9IjM4IiByPSIxOSIgZmlsbD0iI2Y1OWUwYiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiLz4KICA8cGF0aCBkPSJNODIuNSAzOC41IEw4OS41IDQ1LjUgTDEwMiAzMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0zNCA1MCBINTQgTTM0IDYwIEg1NCBNMzQgNzAgSDUwIiBzdHJva2U9IiMwZjc2NmUiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii41NSIvPgo8L3N2Zz4K" type="image/svg+xml">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="nz-header.css">
+  <link rel="stylesheet" href="nz-legacy.css">
+  <link rel="stylesheet" href="nz-plus.css">
+  <link rel="stylesheet" href="nz-review.css">
+  <link rel="stylesheet" href="nz-auth.css">
 </head>
-<body>
-  <main class="quiz-wrap">
-    <div class="row-between quiz-top">
-      <a class="brand" href="index.html">mozakarti <span>- دخول الطالب</span></a>
-      <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="profile.html">حسابي</a>
-      <a class="button button-small button-outline" style="color:#fff;border-color:#fff" href="videos.html">الفيديوهات</a>
-    </div>
-    <section class="quiz-box">
-      <p id="statusMessage" class="notice" role="status"></p>
-      <form id="studentAuthForm" novalidate>
-        <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjggMTI4IiB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCI+CiAgPGRlZnM+CiAgICA8bGluZWFyR3JhZGllbnQgaWQ9ImciIHgxPSIwIiB5MT0iMCIgeDI9IjEiIHkyPSIxIj48c3RvcCBvZmZzZXQ9IjAiIHN0b3AtY29sb3I9IiMxMjNjMzUiLz48c3RvcCBvZmZzZXQ9IjAuNTUiIHN0b3AtY29sb3I9IiMwZjc2NmUiLz48c3RvcCBvZmZzZXQ9IjEiIHN0b3AtY29sb3I9IiMxNGI4YTYiLz48L2xpbmVhckdyYWRpZW50PgogIDwvZGVmcz4KICA8cmVjdCB3aWR0aD0iMTI4IiBoZWlnaHQ9IjEyOCIgcng9IjMwIiBmaWxsPSJ1cmwoI2cpIi8+CiAgPHBhdGggZD0iTTY0IDQwIEM1NCAzMyAzOCAzMiAyNCAzNSBMMjQgODggQzM4IDg1IDU0IDg2IDY0IDkzIFoiIGZpbGw9IiNmZmYiLz4KICA8cGF0aCBkPSJNNjQgNDAgQzc0IDMzIDkwIDMyIDEwNCAzNSBMMTA0IDg4IEM5MCA4NSA3NCA4NiA2NCA5MyBaIiBmaWxsPSIjZDlmM2VmIi8+CiAgPHBhdGggZD0iTTY0IDQwIEw2NCA5MyIgc3Ryb2tlPSIjMGY3NjZlIiBzdHJva2Utd2lkdGg9IjMiIGZpbGw9Im5vbmUiLz4KICA8Y2lyY2xlIGN4PSI5MiIgY3k9IjM4IiByPSIxOSIgZmlsbD0iI2Y1OWUwYiIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjUiLz4KICA8cGF0aCBkPSJNODIuNSAzOC41IEw4OS41IDQ1LjUgTDEwMiAzMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZmZmIiBzdHJva2Utd2lkdGg9IjYiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgogIDxwYXRoIGQ9Ik0zNCA1MCBINTQgTTM0IDYwIEg1NCBNMzQgNzAgSDUwIiBzdHJva2U9IiMwZjc2NmUiIHN0cm9rZS13aWR0aD0iMy41IiBzdHJva2UtbGluZWNhcD0icm91bmQiIG9wYWNpdHk9Ii41NSIvPgo8L3N2Zz4K" alt="mozakarti" style="display:block;width:96px;height:96px;margin:0 auto 12px">
-        <h1 id="authHeading">دخول الطالب</h1>
-        <p id="authDescription" class="muted">اكتب اسمك، واختار صفك، واكتب رقم سري تختاره انت. أول مرة الرقم ده بيعمل حسابك، وبعد كده هو اللي بيدخلك على طول.</p>
-        <div class="field">
+<body class="nz-page nz-authpage">
+  <header class="site-header"><div class="hdr">
+  <a class="brand" href="index.html" aria-label="mozakarti — الرئيسية"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>دخول الطالب</small></span></a>
+  <nav class="main-nav">
+    <a href="index.html">الرئيسية</a>
+    <a href="study.html">بطاقات المراجعة</a>
+    <a href="games.html">ألعاب</a>
+    <a href="leaderboard.html">المتصدرين</a>
+    <a href="review.html">تحليلي</a>
+    <a href="about.html">عن الموقع</a>
+  </nav>
+  <div class="hdr-actions">
+    <button id="logoutBtn" class="btn-account hidden" type="button">خروج الطالب</button>
+    <a class="btn-account" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+  </div>
+</div></header>
+
+  <main class="page-shell">
+    <p id="statusMessage" class="notice" role="status">جاري تحميل الامتحان...</p>
+
+    <form id="studentAuthForm" class="hidden nza-card" novalidate>
+                  <div class="nza-head">
+        <div class="nza-head-top"><span class="nza-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-4 9 4-9 4z"/><path d="M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/><path d="M21 9v5"/></svg></span><h1 id="authHeading">دخول الطالب</h1></div>
+        <p id="authDescription">اكتب اسمك، واختار صفك، واكتب رقم سري تختاره انت. أول مرة الرقم ده بيعمل حسابك، وبعد كده هو اللي بيدخلك على طول.</p>
+      </div>
+<div class="nza-body">
+        <div class="nza-field">
           <label for="studentName">الاسم</label>
-          <input id="studentName" type="text" autocomplete="name" maxlength="60" required>
+          <div class="nza-in">
+            <svg class="nza-in-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg>
+            <input id="studentName" type="text" autocomplete="name" maxlength="60" placeholder="اسمك زي ما بتحب يظهر" required>
+          </div>
         </div>
-        <div class="field">
+        <div class="nza-field">
           <label for="studentGrade">الصف الدراسي</label>
-          <select id="studentGrade" required></select>
-        </div>
-        <div class="field">
-          <div class="row-between">
-            <label for="studentPin">الرقم السري</label>
-            <button type="button" id="pinToggle" class="button button-small button-outline" style="padding:2px 10px;font-size:.8rem">إظهار</button>
+          <div class="nza-in">
+            <svg class="nza-in-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-4 9 4-9 4z"/><path d="M7 11.5V16c0 1.5 2.2 3 5 3s5-1.5 5-3v-4.5"/></svg>
+            <select id="studentGrade" required></select>
+            <svg class="nza-in-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
           </div>
-          <input id="studentPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" required>
-          <p class="muted" style="margin:6px 0 0;font-size:.9rem">من 6 لـ 12 رقم. هتحتاجه لو دخلت من جهاز جديد أو عملت خروج.</p>
         </div>
-        <div class="form-actions">
-          <button id="authSubmit" type="submit" class="button">دخول</button>
-        </div>
-      </form>
-      <section id="pinSetup" class="hidden">
-        <h1>حدد رقمك السري</h1>
-        <p class="muted">حسابك مفتوح على الجهاز ده، بس لسه مفيش عليه رقم سري. اختار رقم دلوقتي، وده اللي هيدخلك بعد كده من أي جهاز تاني.</p>
-        <div class="field">
-          <div class="row-between">
-            <label for="setupPin">الرقم السري</label>
-            <button type="button" id="setupPinToggle" class="button button-small button-outline" style="padding:2px 10px;font-size:.8rem">إظهار</button>
+        <div class="nza-field">
+          <label for="studentPin">الرقم السري</label>
+          <div class="nza-in has-toggle">
+            <svg class="nza-in-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input id="studentPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="من 6 لـ 12 رقم" required>
+            <button type="button" id="pinToggle" class="nza-toggle">إظهار</button>
           </div>
-          <input id="setupPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off">
-          <p class="muted" style="margin:6px 0 0;font-size:.9rem">من 6 لـ 12 رقم. تكتبه هنا مرة واحدة، ومش هيتطلب منك تاني على الجهاز ده.</p>
+        </div>
+        <button id="authSubmit" type="submit" class="nza-submit">دخول
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+        </button>
+        <p class="nza-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>من <b>6 لـ 12 رقم</b>. هتحتاجه لو دخلت من جهاز جديد أو عملت خروج.</span></p>
+      </div>
+    </form>
+
+    <section id="pinSetup" class="hidden nza-card">
+                  <div class="nza-head">
+        <div class="nza-head-top"><span class="nza-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><h1>حدد رقمك السري</h1></div>
+        <p>حسابك مفتوح على الجهاز ده، بس لسه مفيش عليه رقم سري. اختار رقم دلوقتي، وده اللي هيدخلك بعد كده من أي جهاز تاني.</p>
+      </div>
+<div class="nza-body">
+        <div class="nza-field">
+          <label for="setupPin">الرقم السري</label>
+          <div class="nza-in has-toggle">
+            <svg class="nza-in-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <input id="setupPin" type="password" inputmode="numeric" maxlength="12" autocomplete="off" placeholder="من 6 لـ 12 رقم">
+            <button type="button" id="setupPinToggle" class="nza-toggle">إظهار</button>
+          </div>
         </div>
         <p id="setupMsg" class="notice" role="status"></p>
-        <div class="form-actions">
-          <button id="setupPinSave" type="button" class="button">حفظ الرقم السري</button>
-        </div>
-      </section>
-      <section id="examPicker" class="hidden">
-        <div class="row-between">
-          <div>
-            <h1>اختار امتحانك</h1>
-            <p id="welcomeLine" class="muted">تم تسجيل دخولك.</p>
-          </div>
-          <button id="pickerLogoutBtn" class="button button-small button-outline" type="button">خروج الطالب</button>
-        </div>
-        <div id="availableExams" class="exam-grid"></div>
-      </section>
-      <div id="quizContent" class="hidden">
-        <div class="row-between" style="margin-bottom:10px"><span></span><button id="logoutBtn" class="button button-small button-outline" type="button">خروج الطالب</button></div>
-        <div class="exam-panel">
-        <div class="exam-panel-head"><span id="progress"></span><span id="timer" class="timer"></span></div>
-        <div class="exam-panel-body">
-        <h1 id="examTitle"></h1>
-        <h2 id="questionText" class="quiz-question"></h2>
-        <div id="optionsBox"></div>
-        <div class="quiz-controls">
-          <a class="button button-outline" href="index.html">العودة للامتحانات</a>
-          <button type="button" class="button button-outline" id="prevBtn">السابق</button>
-          <button type="button" class="button" id="nextBtn">السؤال التالي</button>
-        </div>
-        <p id="resultBox" role="status"></p>
-        </div></div>
+        <button id="setupPinSave" type="button" class="nza-submit">حفظ الرقم السري
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5"/><path d="M11 6l-6 6 6 6"/></svg>
+        </button>
+        <p class="nza-hint"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg><span>من <b>6 لـ 12 رقم</b>. تكتبه هنا مرة واحدة، ومش هيتطلب منك تاني على الجهاز ده.</span></p>
       </div>
     </section>
+
+    <section id="examPicker" class="hidden quiz-box">
+      <div class="row-between">
+        <div>
+          <h1>اختار امتحانك</h1>
+          <p id="welcomeLine" class="muted">تم تسجيل الدخول.</p>
+        </div>
+        <button id="pickerLogoutBtn" class="button button-small button-outline" type="button">خروج الطالب</button>
+      </div>
+      <div id="availableExams" class="exam-grid"></div>
+    </section>
+
+    <div id="quizContent" class="hidden">
+      <div class="exam-panel">
+      <div class="exam-panel-head"><span id="progress"></span><span id="timer" class="timer"></span></div>
+      <div class="exam-panel-body">
+      <h1 id="examTitle"></h1>
+      <h2 id="questionText" class="quiz-question"></h2>
+      <div id="optionsBox"></div>
+      <div class="quiz-controls">
+        <a class="button button-outline" href="index.html">العودة للامتحانات</a>
+        <button type="button" class="button button-outline" id="prevBtn">السابق</button>
+        <button type="button" class="button" id="nextBtn">السؤال التالي</button>
+      </div>
+      <p id="resultBox" role="status"></p>
+      </div></div>
+    </div>
   </main>
+
+  <nav class="tabbar" aria-label="التنقل">
+    <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+    <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>
+    <a class="tab" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
+    <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6"/></svg><span>المتصدرين</span></a>
+    <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+  </nav>
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="supabase.js"></script>
   <script src="helpers.js"></script>
   <script src="questions.js"></script>
+  <script src="nz-review.js"></script>
   <script src="extras.js" defer></script>
+  <script src="nz-plus.js"></script>
+  <script src="nz-header.js"></script>
+  <script>
+  /* صفحة دخول بس: طالب مسجل بالفعل مش محتاجها — بنوديه الرئيسية.
+     لو لسه محتاج يحدد رقم سري، بنسيبه يكمل في نفس الصفحة. */
+  (function () {
+    function check() {
+      var sb = window.supabaseClient;
+      if (!sb || !sb.auth) return;
+      sb.auth.getSession().then(function (r) {
+        var session = r && r.data && r.data.session;
+        if (!session) return;
+        if (window.needsPinSetup && window.needsPinSetup(session)) return;
+        window.location.replace("index.html");
+      }).catch(function () {});
+    }
+    setTimeout(check, 0);
+  })();
+  </script>
 </body>
 </html>
