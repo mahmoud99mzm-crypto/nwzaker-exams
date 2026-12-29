@@ -435,6 +435,11 @@
     document.removeEventListener("keydown", pdfEsc);
   }
   function pdfEsc(e) { if (e.key === "Escape") closePdf(); }
+  function downloadUrl(url, title) {
+    var name = String(title || "ملف مراجعة").trim().replace(/[\\/:*?"<>|]+/g, "-");
+    if (!/\.pdf$/i.test(name)) name += ".pdf";
+    return url + (url.indexOf("?") === -1 ? "?" : "&") + "download=" + encodeURIComponent(name);
+  }
   function openPdf(url, title) {
     closePdf();
     var wrap = document.createElement("div");
@@ -442,7 +447,7 @@
     wrap.innerHTML =
       '<div class="rv-modal-box" role="dialog" aria-modal="true">' +
         '<div class="rv-modal-head"><b>' + esc(title || "ملف مراجعة") + '</b>' +
-          '<a href="' + esc(url) + '" target="_blank" rel="noopener">تحميل</a>' +
+          '<a href="' + esc(downloadUrl(url, title)) + '" target="_blank" rel="noopener" download>تحميل</a>' +
           '<button class="rv-modal-close" type="button" aria-label="قفل">×</button></div>' +
         '<iframe class="rv-frame" src="' + esc(url) + '#view=FitH" title="' + esc(title || "") + '"></iframe>' +
       '</div>';

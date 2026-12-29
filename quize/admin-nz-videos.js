@@ -101,7 +101,7 @@
     var m = base.match(/\.([A-Za-z0-9]{1,8})$/);
     var ext = (m ? m[1] : (fallbackExt || "")).toLowerCase().replace(/[^a-z0-9]/g, "");
     var stem = base.replace(/\.[^.]+$/, "")
-      .replace(/[^\w\u0621-\u064A-]+/g, "-")
+      .replace(/[^A-Za-z0-9-]+/g, "-")
       .replace(/-+/g, "-").replace(/^-|-$/g, "")
       .slice(0, 40);
     return (stem || "file") + (ext ? "." + ext : "");

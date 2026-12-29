@@ -645,7 +645,7 @@ $("refreshStudents").addEventListener("click", loadStudents);
   function cleanName(name) {
     var base = String(name || "").split(/[\\/]/).pop() || "file";
     var stem = base.replace(/\.[^.]+$/, "")
-      .replace(/[^\w\u0621-\u064A-]+/g, "-")
+      .replace(/[^A-Za-z0-9-]+/g, "-")
       .replace(/-+/g, "-").replace(/^-|-$/g, "")
       .slice(0, 40);
     return (stem || "file") + ".pdf";
