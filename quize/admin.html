@@ -424,13 +424,16 @@ async function loadVideos() {
   data.forEach((v) => {
     const c = document.createElement("article");
     c.className = "exam-card";
-    c.innerHTML = `<h3>${esc(v.title)}</h3><p>${esc(v.youtube_url)}</p><div class="field"><label>الصف</label><select data-a="vgrade">${gradeOptions(true, v.grade || "all")}</select></div><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
+    c.innerHTML = `<h3>${esc(v.title)}</h3><p>${esc(v.youtube_url || (v.video_path ? "ملف مرفوع: " + v.video_path : ""))}</p><div class="field"><label>الصف</label><select data-a="vgrade">${gradeOptions(true, v.grade || "all")}</select></div><div class="card-actions"><button class="button button-small button-danger">حذف</button></div>`;
     c.querySelector("[data-a=vgrade]").onchange = async (ev) => {
       const { error } = await sb.from("videos").update({ grade: ev.target.value }).eq("id", v.id);
       error ? gmsg(error.message, "error") : gmsg("تم تغيير صف الفيديو.", "success");
     };
     c.querySelector("button").onclick = async () => {
       if (!confirm("حذف الفيديو؟")) return;
+      if (v.video_path || v.summary_path) {
+        try { await sb.storage.from("videos").remove([v.video_path, v.summary_path].filter(Boolean)); } catch (_) {}
+      }
       const { error } = await sb.from("videos").delete().eq("id", v.id);
       error ? gmsg(error.message, "error") : loadVideos();
     };
@@ -558,6 +561,7 @@ $("refreshStudents").addEventListener("click", loadStudents);
 <script src="admin-nz-announcements.js"></script>
 <script src="admin-nz-extras.js"></script>
 <script src="admin-nz-dash.js"></script>
+<script src="admin-nz-videos.js"></script>
 <nav class="tabbar" aria-label="التنقل">
   <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
   <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>
