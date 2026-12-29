@@ -1,5 +1,8 @@
 document.addEventListener("DOMContentLoaded", () => {
 let examId = new URLSearchParams(window.location.search).get("exam_id");
+// اللينك اللي الطالب دخل منه: بيفضل زي ما هو حتى لو examId اتغير بعدين،
+// عشان لينك امتحان مباشر ميتحولش للرئيسية بعد الدخول.
+const nzEntryExamId = examId;
 
 // ---- حفظ آخر محاولة على الجهاز، عشان نقدر نراجعها بعدين ----
 function nzAttemptKey(id) { return "nz_attempt_" + String(id); }
@@ -436,6 +439,18 @@ async function loadExam() {
   }
 }
 
+// بعد التسجيل/الدخول: الرئيسية على طول، مش صفحة «اختار امتحانك».
+// الاستثناء الوحيد: الطالب داخل من لينك امتحان مباشر (exam_id) أو من لينك مراجعة،
+// فبيكمل على الامتحان نفسه عشان لينكات الامتحانات اللي بتتبعت للطلاب تفضل شغالة.
+function nzGoHomeAfterAuth(delayMs) {
+  const params = new URLSearchParams(window.location.search);
+  if (examId || nzEntryExamId || params.get("review") === "1") return false;
+  const go = () => window.location.replace("index.html");
+  if (delayMs > 0) setTimeout(go, delayMs);
+  else go();
+  return true;
+}
+
 async function afterLogin() {
   logoutBtn.classList.remove("hidden");
   const me = await window.myGrade();
@@ -494,6 +509,10 @@ if (setupSaveBtn && setupPinInput) {
       const doneMessage = "تم حفظ الرقم السري. هتحتاجه لو دخلت من جهاز جديد أو عملت خروج.";
       showStatus(doneMessage, "success");
       await afterLogin();
+      if (nzGoHomeAfterAuth(3000)) {
+        showStatus(doneMessage + " بنوديك للرئيسية دلوقتي…", "success");
+        return;
+      }
       showStatus(doneMessage, "success");
     } catch (e) {
       console.error("PIN setup failed:", e);
@@ -536,6 +555,16 @@ studentAuthForm.addEventListener("submit", async (event) => {
     showStatus(okMessage, "success");
     if (pinInput) pinInput.value = "";
     await afterLogin();
+    // الرئيسية على طول بعد الدخول/التسجيل. الحساب الجديد بنسيبله رسالة الرقم السري
+    // شوية قبل ما ننقله، عشان يعرف إنه لازم يفتكرها.
+    if (nzGoHomeAfterAuth(mode === "returning" ? 300 : 2600)) {
+      if (mode !== "returning") {
+        // بنخفي «اختار امتحانك» في الوقت ده: الطالب رايح الرئيسية مش بيكمل هنا
+        examPickerEl.classList.add("hidden");
+        showStatus(okMessage + " بنوديك للرئيسية دلوقتي…", "success");
+      }
+      return;
+    }
     // رسالة أول مرة مهمة، بنعرضها تاني بعد ما قايمة الامتحانات تتحمل
     if (mode !== "returning") showStatus(okMessage, "success");
   } catch (error) {
