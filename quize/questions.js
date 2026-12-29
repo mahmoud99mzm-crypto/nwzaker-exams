@@ -651,7 +651,11 @@ if (!window.supabaseClient) {
       showStatus(`تعذر استعادة جلسة الدخول: ${error.message}`, "error");
       return;
     }
-    if (!data.session) return;
+    if (!data.session) {
+      // زائر مش مسجل: لازم نص «جاري تحميل الامتحان...» يتغيّر، وإلا بيفضل واقف فوق الفورم للأبد
+      showStatus("سجل دخولك الأول عشان تبدأ الامتحان.");
+      return;
+    }
     // حساب قديم مفتوح على الجهاز ده: بنطلب منه رقم سري مرة واحدة بس
     if (window.needsPinSetup(data.session)) { showPinSetup(); return; }
     if (!sessionStorage.getItem("loginLogged")) { sessionStorage.setItem("loginLogged", "1"); window.logActivity("login", "session"); }
