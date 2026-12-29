@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>المادة — مذاكرتي</title>
+<meta name="description" content="منصة مذاكرتي: امتحانات بتتصحح في ثانية، وفيديوهات شرح وملخصات لكل صف. اختار صفك ومادتك وابدأ.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nz-theme.css">
+<style>
+  /* قسم الفيديوهات في صفحة المادة — نفس شكل كروت صفحة الفيديوهات */
+  #p-videos .vgrid{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px}
+  #p-videos .vcard{display:flex;flex-direction:column;overflow:hidden}
+  #p-videos .v-art{aspect-ratio:16/9;height:auto;background-size:cover;background-position:center;background-repeat:no-repeat}
+  #p-videos .v-art-file{padding:0;background:#04120f}
+  #p-videos .v-art-file::after{display:none}
+  #p-videos .v-art-file video{display:block;width:100%;height:100%;max-height:70vh;object-fit:contain;background:#04120f}
+  #p-videos .v-play{border:0;cursor:pointer;padding:0}
+  #p-videos .v-body h4{font-size:13.5px;font-weight:800;line-height:1.45}
+  #p-videos .v-body p{font-size:11.5px;opacity:.65;margin-top:3px}
+  .v-sum{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:8px 14px;border-radius:12px;
+    background:#e6f5f1;color:#0f766e;font-size:12.5px;font-weight:800;text-decoration:none;border:1px solid rgba(14,138,124,.25)}
+  .v-sum:hover{background:#d3ece6}
+  .v-sumtxt{margin-top:10px;border:1px solid var(--line);border-radius:12px;background:#fff;padding:0 14px}
+  .v-sumtxt summary{cursor:pointer;padding:10px 0;font-weight:800;font-size:12.5px;color:#0f766e}
+  .v-sumtxt p{margin:0 0 12px;font-size:12.5px;line-height:1.9;white-space:pre-wrap;opacity:.85}
+  /* مودال مشغل يوتيوب عشان يشتغل على الموبايل */
+  .nz-vmodal{position:fixed;inset:0;z-index:9999;background:rgba(2,12,10,.92);display:flex;align-items:center;justify-content:center;padding:14px;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+  .nz-vmodal-box{width:min(96vw,920px);background:#04120f;border-radius:18px;overflow:hidden;box-shadow:0 40px 80px -30px rgba(0,0,0,.9);display:flex;flex-direction:column}
+  .nz-vmodal-head{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#eaf7f4;font-size:13.5px;font-weight:700}
+  .nz-vmodal-head b{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nz-vclose{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+  .nz-vclose:hover{background:rgba(255,255,255,.26)}
+  .nz-vframe{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+  .nz-vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+  .nz-vopen{display:block;text-align:center;padding:11px;color:#5eead4;font-size:12.5px;font-weight:700;text-decoration:none;background:#06201c}
+  @media (max-width:600px){ .nz-vmodal{padding:0} .nz-vmodal-box{width:100vw;border-radius:0;height:100%} .nz-vframe{aspect-ratio:auto;flex:1} }
+  html.nz-dark .v-sumtxt{background:#0f1f1c;border-color:#1d3630;color:#e8f5f1}
+</style>
+</head>
+<body class="nz pg-sub">
+<header class="site-header"><div class="wrap hdr">
+  <a class="brand" href="index.html"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>امتحانات وفيديوهات</small></span></a>
+  <nav class="main-nav">
+    <a href="index.html">الرئيسية</a>
+    <a class="on" href="study.html">بطاقات المراجعة</a>
+    <a href="games.html">ألعاب</a>
+    <a href="leaderboard.html">المتصدرين</a>
+    <a href="review.html">تحليلي</a>
+    <a href="about.html">عن الموقع</a>
+  </nav>
+  <div class="hdr-actions">
+    <a id="nzLoginCta" class="btn-account" href="login.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>تسجيل الدخول</span></a>
+  </div>
+</div></header>
+
+<main class="shell">
+  <nav class="crumb"><a href="index.html">الرئيسية</a><span>/</span><b id="crumbName">المادة</b></nav>
+
+  <section class="sub-hero c-teal" id="subHero">
+    <span class="sc-pattern" aria-hidden="true"></span>
+    <span class="sh-ico" aria-hidden="true" id="heroIco"></span>
+    <div class="sh-copy">
+      <span class="sh-badge" id="heroBadge">…</span>
+      <h1 id="heroName">المادة</h1>
+      <p id="heroDesc">امتحانات، فيديوهات شرح، وملخصات في مكان واحد.</p>
+    </div>
+  </section>
+
+  <nav class="subpager" id="subPager" aria-label="تنقل بين المواد">
+    <a class="sp-btn" id="spPrev" href="#"><svg class="sp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg><span class="sp-t"><small>المادة السابقة</small><b>—</b></span></a>
+    <a class="sp-btn next" id="spNext" href="#"><span class="sp-t"><small>المادة التالية</small><b>—</b></span><svg class="sp-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></a>
+  </nav>
+
+  <div class="gradebar" role="group" aria-label="الصف">
+    <span class="gb-l">صفك</span>
+    <div class="gb-chips" id="chips"></div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab-btn on" data-p="exams">امتحانات <b id="cExams">0</b></button>
+    <button class="tab-btn" data-p="videos"><span class="tab-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>فيديوهات شرح <b id="cVideos">0</b></button>
+    <button class="tab-btn" data-p="sums"><span class="tab-lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>ملخصات <b id="cSums">0</b></button>
+  </div>
+
+  <section class="gate" id="gate">
+    <div class="gate-card">
+      <span class="gate-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></span>
+      <h3>سجل دخولك عشان تشوف محتوى صفك</h3>
+      <p>الامتحانات وفيديوهات الشرح والملخصات بتفتح للطلبة المسجلين بس، وكل طالب بيشوف محتوى صفه هو.</p>
+      <a class="btn primary gate-btn" href="login.html">تسجيل الدخول</a>
+      <span class="gate-alt">معندكش حساب؟ اعمل حساب جديد من <a href="login.html">صفحة الدخول</a></span>
+    </div>
+  </section>
+
+  <section class="panel on" id="p-exams"><div class="grid" id="examsGrid"></div></section>
+  <section class="panel" id="p-videos"><div class="vgrid" id="videosGrid"></div></section>
+  <section class="panel" id="p-sums"><div class="slist" id="sumsList"></div></section>
+</main>
+
+<footer class="site-footer"><div class="wrap">تطوير وإعداد: eng. Mahmoud Donkol</div></footer>
+
+<nav class="tabbar" aria-label="التنقل">
+  <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+  <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>
+  <a class="tab" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
+  <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6"/></svg><span>المتصدرين</span></a>
+  <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+</nav>
+
+<script src="supabase-js.min.js"></script>
+<script src="supabase.js"></script>
+<script src="helpers.js"></script>
+<script src="nz-exams.js"></script>
+<script src="nz-subjects.js"></script>
+<script src="nz-subject.js"></script>
+<script src="nz-header.js"></script>
+</body>
+</html>
