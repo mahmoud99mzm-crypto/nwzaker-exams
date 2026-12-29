@@ -27,6 +27,25 @@
   .video-card .thumb.thumb-file video{display:block;margin:0 auto;width:auto;max-width:100%;max-height:70vh;border-radius:12px;background:#04120f}
   @media (max-width:600px){ .vid-subject{font-size:17px} .vid-chip{font-size:13px;padding:6px 12px} }
   /* كارت الدخول لغير المسجل */
+  /* الملخصات: ملف أو نص تحت كل فيديو */
+  .vid-sum{display:inline-flex;align-items:center;gap:7px;margin-top:10px;padding:9px 16px;border-radius:12px;
+    background:#e6f5f1;color:#0f766e;font-size:13.5px;font-weight:800;text-decoration:none;border:1px solid rgba(14,138,124,.25)}
+  .vid-sum:hover{background:#d3ece6}
+  .vid-sumtxt{margin-top:10px;border:1px solid var(--line,#dbe8e4);border-radius:12px;background:#fff;padding:0 14px}
+  .vid-sumtxt summary{cursor:pointer;padding:11px 0;font-weight:800;font-size:13.5px;color:#0f766e}
+  .vid-sumtxt p{margin:0 0 14px;font-size:13.5px;line-height:1.9;white-space:pre-wrap;opacity:.85}
+  /* مشغل يوتيوب: مودال مليان الشاشة عشان يشتغل على الموبايل وفي أي متصفح */
+  .nz-vmodal{position:fixed;inset:0;z-index:9999;background:rgba(2,12,10,.92);display:flex;align-items:center;justify-content:center;padding:14px;-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+  .nz-vmodal-box{width:min(96vw,920px);background:#04120f;border-radius:18px;overflow:hidden;box-shadow:0 40px 80px -30px rgba(0,0,0,.9);display:flex;flex-direction:column}
+  .nz-vmodal-head{display:flex;align-items:center;gap:10px;padding:10px 14px;color:#eaf7f4;font-size:13.5px;font-weight:700}
+  .nz-vmodal-head b{flex:1;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nz-vclose{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+  .nz-vclose:hover{background:rgba(255,255,255,.26)}
+  .nz-vframe{position:relative;width:100%;aspect-ratio:16/9;background:#000}
+  .nz-vframe iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+  .nz-vopen{display:block;text-align:center;padding:11px;color:#5eead4;font-size:12.5px;font-weight:700;text-decoration:none;background:#06201c}
+  .nz-vopen:hover{text-decoration:underline}
+  @media (max-width:600px){ .nz-vmodal{padding:0} .nz-vmodal-box{width:100vw;border-radius:0;height:100%} .nz-vframe{aspect-ratio:auto;flex:1} }
   .nz-gate-on .nz-skelbox,.nz-gate-on .vid-search{display:none !important}
   .vid-gate{max-width:520px;margin:28px auto 12px;text-align:center;background:#fff;border:1px solid var(--line,#dbe8e4);border-radius:22px;padding:32px 22px;box-shadow:0 26px 50px -42px rgba(10,58,52,.75)}
   .vid-gate .ico{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;margin:0 auto 14px;background:#e6f5f1;color:#0f766e}
@@ -70,6 +89,35 @@
   (function () {
   const msg = document.getElementById("msg"), grid = document.getElementById("grid"), chips = document.getElementById("chips");
   const sb = window.supabaseClient;
+
+  // مشغل الفيديو: مودال مليان الشاشة، وبيفتح يوتيوب في تاب تاني لو الإيمبد اتمنع
+  function openVideo(id, title) {
+    closeVideo();
+    var wrap = document.createElement("div");
+    wrap.className = "nz-vmodal";
+    wrap.innerHTML =
+      '<div class="nz-vmodal-box" role="dialog" aria-modal="true">' +
+        '<div class="nz-vmodal-head"><b>' + esc(title || "") + '</b>' +
+          '<button class="nz-vclose" type="button" aria-label="قفل">×</button></div>' +
+        '<div class="nz-vframe"><iframe src="https://www.youtube.com/embed/' + id +
+          '?autoplay=1&rel=0&playsinline=1" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>' +
+        '<a class="nz-vopen" href="https://www.youtube.com/watch?v=' + id + '" target="_blank" rel="noopener">الفيديو مش شغال؟ افتحه على يوتيوب</a>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.body.style.overflow = "hidden";
+    wrap.addEventListener("click", function (e) {
+      if (e.target === wrap || (e.target.closest && e.target.closest(".nz-vclose"))) closeVideo();
+    });
+    document.addEventListener("keydown", escClose);
+  }
+  function escClose(e) { if (e.key === "Escape") closeVideo(); }
+  function closeVideo() {
+    var m = document.querySelector(".nz-vmodal");
+    if (m) m.remove();
+    document.body.style.overflow = "";
+    document.removeEventListener("keydown", escClose);
+  }
+
 
   // ترتيب المواد: بنحسب كلمات مفتاحية في العنوان ونحط الفيديو في المادة اللي جمعت أعلى نتيجة
   const SUBJECTS = [
@@ -209,11 +257,15 @@
           } else {
             media = '<p class="error">رابط غير صالح</p>';
           }
+          const sumUrl = videoFileUrl(v.summary_path);
+          const sumText = (v.summary_text || "").trim();
           card.innerHTML = "<h3>" + esc(v.title) + "</h3>" + media +
-            (v.description ? '<p class="muted">' + esc(v.description) + "</p>" : "");
+            (v.description ? '<p class="muted">' + esc(v.description) + "</p>" : "") +
+            (sumUrl ? '<a class="vid-sum" href="' + esc(sumUrl) + '" target="_blank" rel="noopener">الملخص (ملف)</a>' : "") +
+            (sumText ? '<details class="vid-sumtxt"><summary>الملخص</summary><p>' + esc(sumText) + "</p></details>" : "");
           const btn = card.querySelector(".play");
           if (btn) btn.addEventListener("click", async function () {
-            card.querySelector(".thumb").innerHTML = '<iframe src="https://www.youtube.com/embed/' + id + '?autoplay=1" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+            openVideo(id, v.title);
             if (uid) {
               await sb.from("video_views").insert({ user_id: uid, video_id: v.id });
               logActivity("watch_video", v.title);
