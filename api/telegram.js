@@ -120,6 +120,16 @@ const FALLBACK_BOT_USERNAME = "Dahheh_bot";
 const MY_TELEGRAM_ID = 0;
 const BOT_ADMIN_ID = Number(String(process.env.BOT_ADMIN_ID || MY_TELEGRAM_ID).trim()) || 0;
 
+// ===== المطوّر =====
+// اللي بيكلم البوت وهو رقم الادمن، البوت لازم يعرفه ويعرف إنه صاحب المنصة.
+const DEV_NOTE = `اللي بيكلمك دلوقتي هو البشمهندس محمود أحمد، المطوّر اللي عمل فهمها وصاحب المنصة.
+لو سأل «أنا مين» أو أي سؤال عن نفسه، قوله: انت البشمهندس محمود أحمد، اللي عمل فهمها.
+كلّمه كمالك للمنصة، ولو سأل عن البوت أو الكود أو المنصة ساعده على طول، ومتقولوش إنك مش عارف هو مين.`;
+
+function promptFor(isDev) {
+  return isDev ? SYSTEM_PROMPT + "\n\n" + DEV_NOTE : SYSTEM_PROMPT;
+}
+
 // ===== مكان الحالة: Supabase =====
 // المفتاح ده public وأصلا موجود في supabase.js بتاع الموقع، عشان كده اسم الجدول عشوائي
 // والبوت بيبعت مع كل طلب سر مش موجود غير في الملف ده (اللي على السيرفر، مش في المتصفح).
@@ -286,7 +296,8 @@ function buildContents(history, imagePart, cleanQuestion) {
 // النتيجة: { ok: true, answer, sources } أو { ok: false, kind, status, error }
 // kind: empty | image | config | overload | timeout | error
 async function askBrain(options) {
-  const { question = "", image = null, history = [], budgetMs = DEFAULT_BUDGET_MS } = options || {};
+  const { question = "", image = null, history = [], budgetMs = DEFAULT_BUDGET_MS, isDev = false } = options || {};
+  const systemPrompt = promptFor(isDev);
 
   const cleanQuestion = question ? String(question).trim() : "";
   const hasImage = Boolean(image && image.data && image.mimeType);
@@ -348,7 +359,7 @@ async function askBrain(options) {
       const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
       const payload = {
-        system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        system_instruction: { parts: [{ text: systemPrompt }] },
         generationConfig: { maxOutputTokens: hasImage ? 2000 : 2600, temperature: 0.3 },
         contents,
       };
@@ -409,7 +420,7 @@ async function askBrain(options) {
     // ===== الاحتياطي: Groq =====
     const groqKey = (process.env.GROQ_API_KEY || "").trim();
     if (groqKey) {
-      const groqMessages = [{ role: "system", content: SYSTEM_PROMPT }];
+      const groqMessages = [{ role: "system", content: systemPrompt }];
       for (const c of contents.slice(0, -1)) {
         groqMessages.push({
           role: c.role === "user" ? "user" : "assistant",
@@ -1018,7 +1029,7 @@ module.exports = async function handler(req, res) {
 
     // القلب: بنستنى الموديل، ومهما حصل بنرجع نتيجة، مش بنرمي استثناء للسكوت
     const result = await withDeadline(
-      askBrain({ question, image, history: getHistory(chatId), budgetMs: brainBudget }).catch((e) => {
+      askBrain({ question, image, history: getHistory(chatId), budgetMs: brainBudget, isDev: isAdmin }).catch((e) => {
         console.error("askBrain رمى استثناء:", e && (e.message || e));
         return { ok: false, kind: "error", error: (e && e.message) || "brain threw" };
       }),
