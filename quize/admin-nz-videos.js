@@ -1,6 +1,6 @@
-/* admin-nz-videos — رفع فيديو وملخص من جهاز المشرف (مش روابط يوتيوب).
+/* admin-nz-videos — رفع فيديو (لينك يوتيوب أو ملف من الجهاز) + ملخص من لوحة المشرف.
    ملف مستقل: بيضيف كارت جديد فوق فورم يوتيوب في تاب «الفيديوهات»، ومبيلمسش أي كود قديم.
-   الفيديو والملخص مستقلين: تقدر ترفع فيديو لوحده، أو ملخص لوحده، أو الاتنين مع بعض.
+   الفيديو: لازم لينك يوتيوب أو ملف مرفوع. الملخص اختياري ومستقل.
 
    المطلوب مرة واحدة في Supabase: شغّل quize/videos-upload.sql
    (بيعمل bucket اسمه videos + أعمدة video_path / summary_path / summary_text في جدول videos).
@@ -10,6 +10,7 @@
   if (window.__nzVidUploadReady) return;
   window.__nzVidUploadReady = true;
 
+  var SUBJECTS = ["عربي", "رياضيات", "علوم", "دراسات", "إنجليزي", "دين", "كمبيوتر"];
   var BUCKET = "videos";
   var MAX_MB = 50;               // حد الملف الواحد في خطة سوبابيز المجانية
   var MAX_BYTES = MAX_MB * 1024 * 1024;
@@ -51,15 +52,20 @@
   function formHtml() {
     return '' +
       '<form id="nzVidUpForm" class="card" style="background:#f0faf8">' +
-        '<h3>⬆️ رفع فيديو أو ملخص من جهازك</h3>' +
-        '<p class="muted" style="margin-top:0">مش لازم الاتنين مع بعض: ارفع فيديو لوحده، أو ملخص لوحده، أو الاتنين. ' +
-          'سيب اللي مش عايزه فاضي. حد الملف الواحد ' + MAX_MB + ' ميجا.</p>' +
+        '<h3>⬆️ إضافة فيديو (لينك يوتيوب أو ملف) أو ملخص</h3>' +
+        '<p class="muted" style="margin-top:0">الفيديو يا إما لينك يوتيوب يا إما ملف من جهازك — واحد منهم على الأقل. ' +
+          'الملخص اختياري. حد الملف الواحد ' + MAX_MB + ' ميجا.</p>' +
         '<div class="field"><label for="nzVfTitle">عنوان الدرس</label>' +
           '<input id="nzVfTitle" maxlength="200" placeholder="مثال: مراجعة النحو — أولى إعدادي"></div>' +
         '<div class="field"><label for="nzVfGrade">الصف الدراسي</label><select id="nzVfGrade"></select></div>' +
+        '<div class="field"><label for="nzVfSubject">المادة</label><select id="nzVfSubject" required></select></div>' +
         '<div class="field"><label for="nzVfDesc">وصف (اختياري)</label><input id="nzVfDesc" maxlength="300"></div>' +
         '<div class="nz-vf-grid">' +
-          '<div class="nz-vf-box"><h4>🎬 فيديو (اختياري)</h4>' +
+          '<div class="nz-vf-box"><h4>🎬 فيديو</h4>' +
+            '<label for="nzVfUrl" style="font-size:.9rem;font-weight:700">رابط يوتيوب (اختياري)</label>' +
+            '<input id="nzVfUrl" type="text" dir="ltr" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://www.youtube.com/watch?v=..." style="margin-bottom:10px">' +
+            '<small id="nzVfUrlInfo" style="margin-top:0">لو حطيت رابط يوتيوب مش محتاج ترفع ملف.</small>' +
+            '<label for="nzVfFile" style="font-size:.9rem;font-weight:700">أو ارفع ملف فيديو</label>' +
             '<input id="nzVfFile" type="file" accept="video/*">' +
             '<small id="nzVfFileInfo">مفيش ملف مختار</small></div>' +
           '<div class="nz-vf-box"><h4>ملخص (اختياري)</h4>' +
@@ -71,6 +77,17 @@
         '<div class="form-actions"><button id="nzVfSave" class="button" type="submit">رفع وحفظ</button></div>' +
         '<p id="nzVfMsg" class="notice" role="status"></p>' +
       '</form>';
+  }
+
+
+  // بيقبل watch?v= / youtu.be / shorts / embed / live، أو الـ id لوحده (11 حرف)
+  function ytId(v) {
+    var s = String(v == null ? "" : v).trim();
+    if (!s) return "";
+    var m = s.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/))([A-Za-z0-9_-]{11})/i);
+    if (m) return m[1];
+    if (/^[A-Za-z0-9_-]{11}$/.test(s)) return s;
+    return "";
   }
 
   function setMsg(text, kind) {
@@ -177,21 +194,25 @@
 
     var title = String($("#nzVfTitle").value || "").trim();
     var grade = String($("#nzVfGrade").value || "");
+    var subject = String($("#nzVfSubject").value || "");
     var desc = String($("#nzVfDesc").value || "").trim();
+    var vurl = String($("#nzVfUrl").value || "").trim();
     var vfile = ($("#nzVfFile").files || [])[0] || null;
     var sfile = ($("#nzVfSumFile").files || [])[0] || null;
     var stext = String($("#nzVfSumText").value || "").trim();
 
     if (!title) return setMsg("اكتب عنوان الدرس الأول.", "error");
     if (!grade) return setMsg("اختار الصف الدراسي.", "error");
-    if (!vfile && !sfile && !stext) return setMsg("اختار فيديو أو ملخص (أو الاتنين) قبل الحفظ.", "error");
+    if (!subject) return setMsg("اختار مادة الفيديو.", "error");
+    if (vurl && !ytId(vurl)) return setMsg("رابط يوتيوب غير صالح — الصق لينك زي https://www.youtube.com/watch?v=...", "error");
+    if (!vurl && !vfile && !sfile && !stext) return setMsg("حط رابط يوتيوب، أو اختار ملف فيديو، أو أضف ملخص.", "error");
     if (vfile && vfile.size > MAX_BYTES) return setMsg("الفيديو " + humanSize(vfile.size) + " — أكبر من " + MAX_MB + " ميجا. اضغطه أو ارفعه على يوتيوب.", "error");
     if (sfile && sfile.size > MAX_BYTES) return setMsg("ملف الملخص " + humanSize(sfile.size) + " — أكبر من " + MAX_MB + " ميجا.", "error");
 
     var btn = $("#nzVfSave");
     btn.disabled = true;
     var oldLabel = btn.textContent;
-    btn.textContent = "بيرفع...";
+    btn.textContent = (vfile || sfile) ? "بيرفع..." : "بيحفظ...";
     setMsg("");
     var total = (vfile ? vfile.size : 0) + (sfile ? sfile.size : 0);
     var done = 0;
@@ -222,12 +243,19 @@
 
     setProgress(100);
     btn.textContent = "بيحفظ البيانات...";
-    var row = { title: title, grade: grade, description: desc };
+    var row = { title: title, grade: grade, description: desc, subject: subject };
+    if (vurl) row.youtube_url = vurl;
     if (vpath) { row.video_path = vpath; row.size_bytes = vfile.size; }
     if (spath) row.summary_path = spath;
     if (stext) row.summary_text = stext;
 
     var ins = await c.from("videos").insert(row);
+    var noSubjectCol = false;
+    if (ins.error && /subject/i.test(ins.error.message || "")) {
+      delete row.subject;
+      noSubjectCol = true;
+      ins = await c.from("videos").insert(row);
+    }
     if (ins.error) {
       setProgress(null);
       btn.disabled = false; btn.textContent = oldLabel;
@@ -243,12 +271,16 @@
     setProgress(null);
     btn.disabled = false; btn.textContent = oldLabel;
     $("#nzVidUpForm").reset();
+    $("#nzVfUrlInfo").textContent = "لو حطيت رابط يوتيوب مش محتاج ترفع ملف.";
+    $("#nzVfUrlInfo").style.color = "";
     $("#nzVfFileInfo").textContent = "مفيش ملف مختار";
     $("#nzVfSumInfo").textContent = "مفيش ملف مختار — أو اكتب الملخص تحت";
     var bits = [];
-    if (vpath) bits.push("الفيديو");
+    if (vurl) bits.push("فيديو يوتيوب");
+    else if (vpath) bits.push("الفيديو");
     if (spath || stext) bits.push("الملخص");
-    setMsg("تم الحفظ: " + bits.join(" + ") + " لـ " + (window.gradeLabel ? window.gradeLabel(grade) : grade) + ".", "success");
+    setMsg("تم الحفظ: " + bits.join(" + ") + " لـ " + (window.gradeLabel ? window.gradeLabel(grade) : grade) + "." +
+      (noSubjectCol ? " بس من غير مادة: عمود subject لسه مش موجود في جدول videos — شغّل nz_admin_subject_questions.sql في سوبابيز، وبعدها احفظ الفيديو تاني عشان يظهر تحت المادة." : ""), noSubjectCol ? "error" : "success");
     if (typeof window.loadVideos === "function") { try { window.loadVideos(); } catch (e) {} }
     if (vpath) console.log("[nz-videos] public url:", publicUrl(vpath));
   }
@@ -257,7 +289,15 @@
     var form = $("#nzVidUpForm");
     if (!form) return;
     $("#nzVfGrade").innerHTML = '<option value="">اختار الصف</option>' + (window.gradeOptions ? window.gradeOptions(true) : "");
+    $("#nzVfSubject").innerHTML = '<option value="">اختار المادة</option>' + SUBJECTS.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + "</option>"; }).join("");
     form.addEventListener("submit", submit);
+    $("#nzVfUrl").addEventListener("input", function () {
+      var s = this.value.trim();
+      var info = $("#nzVfUrlInfo");
+      if (!s) { info.textContent = "لو حطيت رابط يوتيوب مش محتاج ترفع ملف."; info.style.color = ""; return; }
+      if (ytId(s)) { info.textContent = "رابط يوتيوب مقروء ✓ — مش محتاج ترفع ملف."; info.style.color = "#0f766e"; }
+      else { info.textContent = "الرابط ده مش رابط يوتيوب صالح."; info.style.color = "#b91c1c"; }
+    });
     $("#nzVfFile").addEventListener("change", function () {
       var f = (this.files || [])[0];
       var info = $("#nzVfFileInfo");
