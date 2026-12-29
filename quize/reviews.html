@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f766e">
+<title>مراجعات — مذاكرتي</title>
+<meta name="description" content="ملفات مراجعة PDF لكل مادة وصف على مذاكرتي. اختار مادتك وحمّل ملف المراجعة.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="مذاكرتي">
+<meta property="og:title" content="مراجعات — مذاكرتي">
+<meta property="og:description" content="ملفات مراجعة PDF لكل مادة وصف، جاهزة للتحميل.">
+<meta property="og:image" content="https://mozakarti.vercel.app/quize/apple-touch-icon.png">
+<meta property="og:locale" content="ar_EG">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="nz-theme.css">
+<style>
+  /* ===== صفحة المراجعات: ملفات PDF لكل مادة ===== */
+  .rv-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:26px 0 2px}
+  .nz .rv-title{font-size:clamp(24px,3vw,32px);font-weight:900;color:#08201c;line-height:1.2}
+  .rv-sub{font-size:13.5px;color:#4e6b66;margin-top:7px}
+  .rv-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}
+  .rv-chip{font:inherit;font-size:13.5px;font-weight:800;padding:7px 14px;border-radius:999px;border:1px solid rgba(14,138,124,.35);
+    background:#fff;color:#0f766e;cursor:pointer;line-height:1;display:inline-flex;align-items:center;gap:6px}
+  .rv-chip b{font-weight:800;font-size:11.5px;opacity:.6}
+  .rv-chip:hover{background:#f0faf8}
+  .rv-chip.on{background:#08201c;border-color:#08201c;color:#34e0c4}
+  .rv-chip.on b{opacity:.85}
+  .rv-notice{font-size:13.5px;color:#4e6b66;margin:6px 0 18px}
+  .rv-notice.error{color:#b91c1c}
+  .rv-sec{margin:0 0 30px;scroll-margin-top:80px}
+  .rv-sec-head{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:900;color:#08201c;
+    margin:0 0 14px;padding-bottom:10px;border-bottom:2px solid rgba(14,138,124,.16)}
+  .rv-sec-head:before{content:"";width:6px;height:22px;border-radius:3px;background:#0e8a7c;flex:none}
+  .rv-sec-head span{font-size:12.5px;font-weight:700;color:#6b7b78}
+  .rv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px}
+  .rv-card{display:flex;flex-direction:column;gap:10px;background:#fff;border:1px solid var(--line);border-radius:18px;
+    padding:16px;box-shadow:0 16px 30px -32px rgba(8,32,28,.95)}
+  .rv-card-top{display:flex;align-items:flex-start;gap:11px}
+  .rv-ico{flex:none;width:42px;height:42px;border-radius:13px;background:#eafffb;color:#0f766e;display:grid;place-items:center}
+  .rv-ico svg{width:21px;height:21px}
+  .rv-card h4{font-size:15px;font-weight:800;color:#08201c;line-height:1.55;margin:0}
+  .rv-meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
+  .rv-tag{font-size:11.5px;font-weight:800;padding:3px 10px;border-radius:99px;background:#f2f7f6;color:#3f5f59;border:1px solid #e6efec}
+  .rv-tag.grade{background:#eafffb;color:#0f766e;border-color:rgba(14,138,124,.22)}
+  .rv-dl{display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 16px;border-radius:13px;
+    background:#0e8a7c;color:#fff;font-weight:800;font-size:13.5px;text-decoration:none;
+    box-shadow:0 14px 24px -20px rgba(14,138,124,.95)}
+  .rv-dl:hover{background:#0c7a6e}
+  .rv-dl svg{width:16px;height:16px}
+  /* كارت الدخول لغير المسجل */
+  .rv-gate{max-width:520px;margin:26px auto 12px;text-align:center;background:#fff;border:1px solid var(--line);
+    border-radius:22px;padding:32px 22px;box-shadow:0 26px 50px -42px rgba(10,58,52,.75)}
+  .rv-gate .ico{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;margin:0 auto 14px;background:#e6f5f1;color:#0f766e}
+  .rv-gate .ico svg{width:26px;height:26px}
+  .rv-gate h3{font-size:20px;font-weight:900;margin:0 0 8px;color:#08201c}
+  .rv-gate p{font-size:13.5px;line-height:1.85;color:#4e6b66;margin:0 auto 18px;max-width:400px}
+  .rv-gate .cta{display:inline-flex;align-items:center;justify-content:center;min-width:210px;padding:13px 26px;
+    border-radius:14px;background:#0e8a7c;color:#fff;font-weight:800;font-size:15px;
+    box-shadow:0 16px 28px -18px rgba(14,138,124,.95)}
+  .rv-gate .cta:hover{background:#0c7a6e}
+  .rv-gate .alt{display:block;margin-top:12px;font-size:12.5px;color:#4e6b66}
+  .rv-gate .alt a{color:#0f766e;font-weight:800}
+  /* حالة فاضية */
+  .rv-empty{max-width:520px;margin:22px auto;text-align:center;background:#fff;border:1px dashed #c9e3dd;
+    border-radius:20px;padding:30px 20px}
+  .rv-empty .ico{width:52px;height:52px;border-radius:16px;display:grid;place-items:center;margin:0 auto 12px;background:#f4faf8;color:#0f766e}
+  .rv-empty .ico svg{width:24px;height:24px}
+  .rv-empty b{display:block;font-size:17px;font-weight:900;color:#08201c;margin-bottom:6px}
+  .rv-empty span{font-size:13px;color:#4e6b66;line-height:1.8}
+  .rv-nohit{text-align:center;font-size:13.5px;color:#4e6b66;margin:8px 0 24px}
+  @media (max-width:600px){
+    .rv-head{margin-top:18px}
+    .rv-sec-head{font-size:17px}
+    .rv-grid{grid-template-columns:1fr}
+    .rv-gate{margin:18px 0 8px;padding:26px 16px}
+    .rv-gate .cta{width:100%;max-width:300px}
+  }
+  /* الوضع الداكن */
+  html.nz-dark .nz .rv-title,html.nz-dark .rv-sec-head h3,html.nz-dark .rv-card h4{color:#e8f5f1}
+  html.nz-dark .rv-card{background:#0f1f1c;border-color:#1d3630}
+  html.nz-dark .rv-tag{background:#132a26;border-color:#1d3630;color:#a9c7c1}
+  html.nz-dark .rv-tag.grade{background:#12312b;color:#5eead4;border-color:#1d4a41}
+  html.nz-dark .rv-ico{background:#12312b;color:#5eead4}
+  html.nz-dark .rv-gate,html.nz-dark .rv-empty{background:#0f1f1c;border-color:#1d3630}
+  html.nz-dark .rv-gate h3,html.nz-dark .rv-empty b{color:#e8f5f1}
+  html.nz-dark .rv-chip{background:#0f1f1c;color:#8ff0e0;border-color:#1d4a41}
+  html.nz-dark .rv-chip.on{background:#34e0c4;color:#06201c;border-color:#34e0c4}
+  /* عارض الملف: يفتح PDF جوه الصفحة من غير تنزيل */
+  .rv-modal{position:fixed;inset:0;z-index:9999;background:rgba(2,12,10,.92);display:flex;align-items:center;justify-content:center;padding:12px}
+  .rv-modal-box{width:min(96vw,900px);height:min(92vh,1000px);background:#fff;border-radius:16px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 40px 80px -30px rgba(0,0,0,.9)}
+  .rv-modal-head{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#06201c;color:#eaf7f4;font-size:13.5px;font-weight:700}
+  .rv-modal-head b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700}
+  .rv-modal-head a{color:#5eead4;text-decoration:none;font-weight:800;white-space:nowrap}
+  .rv-modal-close{flex:none;width:34px;height:34px;border-radius:50%;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:20px;line-height:1;cursor:pointer;display:grid;place-items:center}
+  .rv-modal-close:hover{background:rgba(255,255,255,.26)}
+  .rv-frame{flex:1;width:100%;border:0;background:#eef4f2}
+  @media (max-width:600px){ .rv-modal{padding:0} .rv-modal-box{width:100vw;height:100%;border-radius:0} }
+</style>
+</head>
+<body class="nz">
+<header class="site-header"><div class="wrap hdr">
+  <a class="brand" href="index.html" aria-label="mozakarti — الرئيسية"><img src="logo.svg" alt="مذاكرتي" width="38" height="38"><span class="brand-txt"><b>mozakarti</b><small>مراجعات PDF</small></span></a>
+  <nav class="main-nav">
+    <a href="index.html">الرئيسية</a>
+    <a href="study.html">بطاقات المراجعة</a>
+    <a class="on" href="reviews.html">مراجعات</a>
+    <a href="games.html">ألعاب</a>
+    <a href="leaderboard.html">المتصدرين</a>
+    <a href="review.html">تحليلي</a>
+    <a href="about.html">عن الموقع</a>
+  </nav>
+  <div class="hdr-actions">
+    <a id="nzLoginCta" class="btn-account" href="login.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>تسجيل الدخول</span></a>
+  </div>
+</div></header>
+
+<main class="shell">
+  <section class="rv-head">
+    <div>
+      <h2 class="rv-title">مراجعات</h2>
+      <p class="rv-sub" id="rvSub">ملفات PDF لكل مادة، جاهزة للتحميل على جهازك.</p>
+    </div>
+    <span class="count-pill" id="rvCount">—</span>
+  </section>
+
+  <div class="search" id="rvSearchWrap"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.7-3.7"/></svg></span><input id="rvSearch" type="search" autocomplete="off" placeholder="دوّر على مراجعة بالاسم…" aria-label="بحث في ملفات المراجعة"></div>
+
+  <div class="rv-chips" id="rvChips"></div>
+
+  <p id="rvMsg" class="rv-notice" role="status">جاري التحميل...</p>
+  <div id="rvList"></div>
+  <p id="rvNoHit" class="rv-nohit" hidden>مفيش ملف مراجعة بالاسم ده.</p>
+</main>
+
+<footer class="site-footer"><div class="wrap">تطوير وإعداد: eng. Mahmoud Donkol</div></footer>
+
+<nav class="tabbar" aria-label="التنقل">
+  <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
+  <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>
+  <a class="tab" href="games.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="10" rx="5"/><path d="M8 11v4M6 13h4M16 12h.01M18 14h.01"/></svg><span>ألعاب</span></a>
+  <a class="tab" href="leaderboard.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5v2a3 3 0 0 0 3 3M16 5h3v2a3 3 0 0 1-3 3"/><path d="M12 13v4M9 21h6"/></svg><span>المتصدرين</span></a>
+  <a class="tab" href="profile.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg><span>حسابي</span></a>
+</nav>
+
+<script src="supabase.js"></script>
+<script src="helpers.js"></script>
+<script>
+/* صفحة «مراجعات» — ملفات PDF لكل مادة وصف (جدول review_files + bucket videos).
+   الملفات مخزنة في مسار reviews/<الصف>/<اسم الملف> جوه نفس bucket «videos». */
+(function () {
+  var listEl = document.getElementById("rvList");
+  var msgEl = document.getElementById("rvMsg");
+  var chipsEl = document.getElementById("rvChips");
+  var countEl = document.getElementById("rvCount");
+  var subEl = document.getElementById("rvSub");
+  var searchEl = document.getElementById("rvSearch");
+  var searchWrap = document.getElementById("rvSearchWrap");
+  var noHitEl = document.getElementById("rvNoHit");
+
+  var NO_SUBJECT = "من غير مادة";
+  var activeSubject = "all";
+  var running = false, pending = false;
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  // توحيد العربي عشان البحث يلاقي «إنجليزي» و«انجليزي» و«مراجعه» و«مراجعة»
+  function norm(t) {
+    return String(t == null ? "" : t).normalize("NFKC")
+      .replace(/[\u064B-\u0652\u0640]/g, "")
+      .replace(/[أإآ]/g, "ا").replace(/ى/g, "ي").replace(/ة/g, "ه")
+      .replace(/\s+/g, " ").trim().toLowerCase();
+  }
+  function human(b) {
+    if (!b) return "";
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " ميجا";
+    return Math.max(1, Math.round(b / 1024)) + " كيلو";
+  }
+  function gradeText(g) {
+    if (!g || g === "all") return "كل الصفوف";
+    return (window.gradeLabel ? window.gradeLabel(g) : g);
+  }
+  function publicUrl(sb, path) {
+    if (!path) return "";
+    try {
+      var r = sb.storage.from("videos").getPublicUrl(String(path));
+      return (r && r.data && r.data.publicUrl) || "";
+    } catch (e) { return ""; }
+  }
+  function setMsg(text, kind) {
+    msgEl.textContent = text || "";
+    msgEl.className = "rv-notice" + (kind ? " " + kind : "");
+    msgEl.style.display = text ? "" : "none";
+  }
+
+  var ICON_PDF = '<span class="rv-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 14h6M9 17h4"/></svg></span>';
+  var ICON_DL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0l-4-4m4 4l4-4"/><path d="M5 20h14"/></svg>';
+
+  function gate() {
+    setMsg("");
+    searchWrap.style.display = "none";
+    chipsEl.innerHTML = "";
+    chipsEl.style.display = "none";
+    noHitEl.hidden = true;
+    countEl.style.display = "none";
+    countEl.textContent = "—";
+    subEl.textContent = "ملفات PDF لكل مادة، جاهزة للتحميل على جهازك.";
+    listEl.innerHTML =
+      '<div class="rv-gate">' +
+        '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 12v4m0 0l-2-2m2 2l2-2"/></svg></span>' +
+        '<h3>سجّل دخولك تشوف مراجعات صفك</h3>' +
+        '<p>ملفات مراجعة PDF لكل مادة، مرتبة على صفك الدراسي — تحمّلها وتذاكر منها براحتك.</p>' +
+        '<a class="cta" href="login.html">دخول الطالب</a>' +
+        '<span class="alt">لسه معندكش حساب؟ <a href="login.html">سجّل من هنا</a></span>' +
+      '</div>';
+  }
+
+  function emptyState(grade) {
+    listEl.innerHTML =
+      '<div class="rv-empty">' +
+        '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7a2 2 0 0 1 2-2h5l2 2h5a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg></span>' +
+        '<b>لسه مفيش ملفات مراجعة لـ ' + esc(gradeText(grade)) + '</b>' +
+        '<span>أول ما المشرف يرفع ملفات صفك هتلاقيها هنا على طول. جرّب تبص على <a href="study.html">بطاقات المراجعة</a> أو <a href="index.html">امتحانات صفك</a> في الوقت ده.</span>' +
+      '</div>';
+  }
+
+  function render(items, grade) {
+    activeSubject = "all";
+    var groups = new Map();
+    items.forEach(function (f) {
+      var s = String(f.subject == null ? "" : f.subject).trim() || NO_SUBJECT;
+      if (!groups.has(s)) groups.set(s, []);
+      groups.get(s).push(f);
+    });
+    var names = Array.from(groups.keys()).sort(function (a, b) {
+      if (a === NO_SUBJECT) return 1;
+      if (b === NO_SUBJECT) return -1;
+      return a.localeCompare(b, "ar");
+    });
+
+    // شرائح المواد
+    chipsEl.innerHTML = "";
+    chipsEl.style.display = "";
+    var allChip = document.createElement("button");
+    allChip.type = "button";
+    allChip.className = "rv-chip on";
+    allChip.dataset.subject = "all";
+    allChip.innerHTML = "كل المواد <b>" + items.length + "</b>";
+    chipsEl.append(allChip);
+    names.forEach(function (name) {
+      var c = document.createElement("button");
+      c.type = "button";
+      c.className = "rv-chip";
+      c.dataset.subject = name;
+      c.innerHTML = esc(name) + " <b>" + groups.get(name).length + "</b>";
+      chipsEl.append(c);
+    });
+
+    // الأقسام
+    listEl.innerHTML = "";
+    names.forEach(function (name) {
+      var sec = document.createElement("section");
+      sec.className = "rv-sec";
+      sec.dataset.subject = name;
+      var head = document.createElement("h3");
+      head.className = "rv-sec-head";
+      head.innerHTML = esc(name) + " <span>" + groups.get(name).length + " ملف</span>";
+      var grid = document.createElement("div");
+      grid.className = "rv-grid";
+
+      groups.get(name).forEach(function (f) {
+        var url = publicUrl(window.supabaseClient, f.file_path);
+        var card = document.createElement("article");
+        card.className = "rv-card";
+        card.dataset.title = norm(f.title);
+        card.dataset.subject = name;
+        var tags = '<span class="rv-tag grade">' + esc(gradeText(f.grade)) + "</span>";
+        var size = human(f.size_bytes);
+        if (size) tags += '<span class="rv-tag">' + esc(size) + "</span>";
+        card.innerHTML =
+          '<div class="rv-card-top">' + ICON_PDF + "<h4>" + esc(f.title || "ملف مراجعة") + "</h4></div>" +
+          '<div class="rv-meta">' + tags + "</div>" +
+          (url
+            ? '<a class="rv-dl" href="' + esc(url) + '" data-pdf="' + esc(url) + '" data-title="' + esc(f.title || "ملف مراجعة") + '">' + ICON_DL + "عرض الملف</a>"
+            : '<p class="rv-notice error">رابط الملف مش موجود — اطلب من المشرف يرفعه تاني.</p>');
+        grid.append(card);
+      });
+
+      sec.append(head, grid);
+      listEl.append(sec);
+    });
+
+    countEl.style.display = "";
+    countEl.textContent = items.length + " ملف";
+    subEl.textContent = "ملفات PDF لـ " + gradeText(grade) + "، جاهزة للتحميل على جهازك.";
+    applyFilter();
+  }
+
+  function applyFilter() {
+    var q = norm(searchEl.value);
+    var cards = listEl.querySelectorAll(".rv-card");
+    var shown = 0;
+    for (var i = 0; i < cards.length; i++) {
+      var c = cards[i];
+      var okSubject = activeSubject === "all" || c.dataset.subject === activeSubject;
+      var okText = !q || c.dataset.title.indexOf(q) > -1;
+      var hit = okSubject && okText;
+      c.style.display = hit ? "" : "none";
+      if (hit) shown++;
+    }
+    var secs = listEl.querySelectorAll(".rv-sec");
+    for (var j = 0; j < secs.length; j++) {
+      var any = secs[j].querySelector('.rv-card:not([style*="display: none"])');
+      secs[j].style.display = any ? "" : "none";
+    }
+    noHitEl.hidden = !(q && shown === 0);
+  }
+
+  function paint() {
+    var sb = window.supabaseClient;
+    if (!sb) {
+      setMsg("مش قادر أوصل للسيرفر. اتأكد من النت وجرّب تحديث الصفحة.", "error");
+      return;
+    }
+    if (running) { pending = true; return; }
+    running = true;
+    (async function () {
+      try {
+        var sess = await sb.auth.getSession();
+        var user = sess && sess.data && sess.data.session && sess.data.session.user;
+        if (!user) { gate(); return; }
+
+        var grade = null;
+        if (window.myGrade) {
+          for (var i = 0; i < 4 && !grade; i++) {
+            var me = null;
+            try { me = await window.myGrade(); } catch (e) { me = null; }
+            grade = window.normGrade ? window.normGrade(me && me.grade) : (me && me.grade) || null;
+            if (!grade) await new Promise(function (r) { setTimeout(r, 400); });
+          }
+        }
+        if (!grade) {
+          setMsg("");
+          chipsEl.innerHTML = "";
+          chipsEl.style.display = "none";
+          searchWrap.style.display = "none";
+          listEl.innerHTML =
+            '<div class="rv-empty">' +
+              '<span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 21a7.5 7.5 0 0 1 15 0"/></svg></span>' +
+              "<b>لسه مش عارفين صفك</b>" +
+              '<span>اختار صفك من <a href="profile.html">حسابي</a> وهتلاقي ملفات مراجعة صفك هنا.</span>' +
+            "</div>";
+          countEl.style.display = "none";
+          countEl.textContent = "—";
+          return;
+        }
+
+        setMsg("جاري التحميل...");
+        var res = await sb.from("review_files").select("*").in("grade", [grade, "all"]).order("created_at", { ascending: false });
+        if (res.error) {
+          listEl.innerHTML = "";
+          setMsg("تعذر تحميل ملفات المراجعة: " + res.error.message + " (تأكد إن review-files.sql اتشغّل في سوبابيز)", "error");
+          countEl.textContent = "—";
+          return;
+        }
+        var items = res.data || [];
+        searchWrap.style.display = "";
+        countEl.style.display = "";
+        if (!items.length) {
+          setMsg("");
+          chipsEl.innerHTML = "";
+          chipsEl.style.display = "none";
+          searchWrap.style.display = "none";
+          countEl.textContent = "0 ملف";
+          subEl.textContent = "ملفات PDF لـ " + gradeText(grade) + "، جاهزة للتحميل على جهازك.";
+          emptyState(grade);
+          return;
+        }
+        setMsg("");
+        render(items, grade);
+      } catch (err) {
+        setMsg("حصل خطأ: " + ((err && err.message) || err), "error");
+      } finally {
+        running = false;
+        if (pending) { pending = false; paint(); }
+      }
+    })();
+  }
+
+  chipsEl.addEventListener("click", function (e) {
+    var b = e.target.closest(".rv-chip");
+    if (!b) return;
+    activeSubject = b.dataset.subject || "all";
+    chipsEl.querySelectorAll(".rv-chip").forEach(function (c) { c.classList.toggle("on", c === b); });
+    applyFilter();
+  });
+  searchEl.addEventListener("input", applyFilter);
+
+  // زرار الهيدر: لو داخل، يبقى «حسابي»
+  function cta() {
+    var sb = window.supabaseClient;
+    if (!sb || !sb.auth) return;
+    sb.auth.getSession().then(function (r) {
+      var on = r && r.data && r.data.session;
+      var el = document.getElementById("nzLoginCta");
+      if (!el) return;
+      el.setAttribute("href", on ? "profile.html" : "login.html");
+      var sp = el.querySelector("span");
+      if (sp) sp.textContent = on ? "حسابي" : "تسجيل الدخول";
+    }).catch(function () {});
+  }
+
+  paint();
+  cta();
+  try {
+    var sb0 = window.supabaseClient;
+    if (sb0 && sb0.auth && sb0.auth.onAuthStateChange) {
+      sb0.auth.onAuthStateChange(function () { paint(); cta(); });
+    }
+  } catch (e) {}
+})();
+</script>
+<script src="nz-header.js">
+  // ===== عارض الملف: يفتح PDF جوه الصفحة =====
+  function closePdf() {
+    var m = document.querySelector(".rv-modal");
+    if (m) m.remove();
+    document.body.style.overflow = "";
+    document.removeEventListener("keydown", pdfEsc);
+  }
+  function pdfEsc(e) { if (e.key === "Escape") closePdf(); }
+  function openPdf(url, title) {
+    closePdf();
+    var wrap = document.createElement("div");
+    wrap.className = "rv-modal";
+    wrap.innerHTML =
+      '<div class="rv-modal-box" role="dialog" aria-modal="true">' +
+        '<div class="rv-modal-head"><b>' + esc(title || "ملف مراجعة") + '</b>' +
+          '<a href="' + esc(url) + '" target="_blank" rel="noopener">تحميل</a>' +
+          '<button class="rv-modal-close" type="button" aria-label="قفل">×</button></div>' +
+        '<iframe class="rv-frame" src="' + esc(url) + '#view=FitH" title="' + esc(title || "") + '"></iframe>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.body.style.overflow = "hidden";
+    wrap.addEventListener("click", function (e) {
+      if (e.target === wrap || (e.target.closest && e.target.closest(".rv-modal-close"))) closePdf();
+    });
+    document.addEventListener("keydown", pdfEsc);
+  }
+  document.addEventListener("click", function (e) {
+    var a = e.target && e.target.closest ? e.target.closest("a[data-pdf]") : null;
+    if (!a) return;
+    e.preventDefault();
+    openPdf(a.getAttribute("data-pdf"), a.getAttribute("data-title"));
+  });
+</script>
+</body>
+</html>

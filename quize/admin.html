@@ -122,6 +122,21 @@
       <div class="field"><label for="vGrade">الصف الدراسي</label><select id="vGrade" required></select></div>
       <button class="button" type="submit">حفظ الفيديو</button>
     </form>
+    <!-- ⬇️ رفع ملفات المراجعة (PDF): جدول review_files + نفس bucket «videos» -->
+    <form id="nzRevUpForm" class="card" style="background:#f0faf8;margin-top:18px">
+      <h3>📄 رفع ملف مراجعة (PDF)</h3>
+      <p class="muted" style="margin-top:0">ملفات مراجعة لكل مادة وصف، غير الملخصات اللي تحت الفيديوهات. PDF بس، وحد الملف 50 ميجا.</p>
+      <div class="field"><label for="nzRevTitle">عنوان الملف</label><input id="nzRevTitle" maxlength="200" placeholder="مثال: مراجعة النحو — الترم الأول"></div>
+      <div class="field"><label for="nzRevGrade">الصف الدراسي</label><select id="nzRevGrade"></select></div>
+      <div class="field"><label for="nzRevSubject">المادة (اختياري)</label><input id="nzRevSubject" maxlength="60" placeholder="مثال: عربي"></div>
+      <div class="field"><label for="nzRevFile">ملف PDF</label><input id="nzRevFile" type="file" accept="application/pdf,.pdf"><small id="nzRevFileInfo">مفيش ملف مختار</small></div>
+      <div class="nz-rv-prog" id="nzRevProg"><div class="nz-rv-bar"><i id="nzRevBar"></i></div><span id="nzRevPct">0%</span></div>
+      <div class="form-actions"><button id="nzRevSave" class="button" type="submit">رفع</button></div>
+      <p id="nzRevMsg" class="notice" role="status"></p>
+    </form>
+
+    <div class="adm-sec-head" style="margin-top:22px"><h3>ملفات المراجعة المرفوعة</h3><span class="adm-count" id="nzRevCount">0</span></div>
+    <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الملف</th><th>الصف</th><th>المادة</th><th>الحجم</th><th>تاريخ الرفع</th><th>إجراءات</th></tr></thead><tbody id="nzRevRows"><tr><td colspan="6" class="muted">سجّل دخولك تشوف الملفات.</td></tr></tbody></table></div>
     <div class="adm-toolbar"><div class="adm-search"><input id="videoSearch" placeholder="ابحث بعنوان الفيديو"></div><select id="videoGradeFilter"></select></div>
     <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الفيديو</th><th>الصف</th><th>الرابط</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead><tbody id="videoList"></tbody></table></div>
     <div id="videoPager" class="adm-pager"></div>
@@ -562,6 +577,286 @@ $("refreshStudents").addEventListener("click", loadStudents);
 <script src="admin-nz-extras.js"></script>
 <script src="admin-nz-dash.js"></script>
 <script src="admin-nz-videos.js"></script>
+<script>
+/* admin-nz-reviews — رفع ملفات المراجعة (PDF) من لوحة المشرف.
+   ملف مستقل جوه admin.html: بيضيف كارت رفع وقايمة تحت كارت رفع الفيديو، ومبيلمسش أي كود قديم.
+   المطلوب مرة واحدة في Supabase: شغّل review-files.sql (جدول review_files + سياسات bucket «videos»). */
+(function () {
+  if (window.__nzRevReady) return;
+  window.__nzRevReady = true;
+
+  var BUCKET = "videos";
+  var FOLDER = "reviews";
+  var MAX_MB = 50;
+  var MAX_BYTES = MAX_MB * 1024 * 1024;
+
+  function $(s) { return document.querySelector(s); }
+  function sb() { return window.supabaseClient || null; }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]; }); }
+  function apiBase() { try { return String(SUPABASE_URL).replace(/\/+$/, ""); } catch (e) { return ""; } }
+  function apiKey() { try { return String(SUPABASE_ANON_KEY); } catch (e) { return ""; } }
+  function gradeText(g) { return (window.gradeLabel ? window.gradeLabel(g) : g) || "—"; }
+
+  var CSS =
+    "#nzRevUpForm small{display:block;margin-top:6px;font-size:.8rem;color:#5f7a74}" +
+    "#nzRevUpForm .nz-rv-prog{display:none;align-items:center;gap:10px;margin:12px 0}" +
+    "#nzRevUpForm .nz-rv-prog.on{display:flex}" +
+    "#nzRevUpForm .nz-rv-bar{flex:1;height:12px;border-radius:999px;background:#e1ebe8;overflow:hidden}" +
+    "#nzRevUpForm .nz-rv-bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#0f766e,#14b8a6);transition:width .18s}" +
+    "#nzRevUpForm .nz-rv-prog span{font-weight:700;font-size:.9rem;color:#0f766e;min-width:44px;text-align:left}" +
+    "#nzRevMsg.nz-rv-err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:10px 14px;font-weight:700}" +
+    "#nzRevMsg.nz-rv-ok{background:#f0fdf4;border:1px solid #86efac;color:#14532d;border-radius:12px;padding:10px 14px;font-weight:700}" +
+    "#nzRevRows a.nz-rv-open{color:#0f766e;font-weight:800;text-decoration:none;border-bottom:2px solid #ffc247}";
+
+  function injectCss() {
+    if ($("#nz-rev-css")) return;
+    var st = document.createElement("style");
+    st.id = "nz-rev-css";
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+
+  function setMsg(text, kind) {
+    var el = $("#nzRevMsg");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "notice" + (kind === "error" ? " nz-rv-err" : kind === "success" ? " nz-rv-ok" : "");
+  }
+  function setProgress(pct) {
+    var box = $("#nzRevProg"), bar = $("#nzRevBar"), txt = $("#nzRevPct");
+    if (!box) return;
+    if (pct == null) { box.classList.remove("on"); bar.style.width = "0"; txt.textContent = "0%"; return; }
+    box.classList.add("on");
+    var p = Math.max(0, Math.min(100, Math.round(pct)));
+    bar.style.width = p + "%";
+    txt.textContent = p + "%";
+  }
+  function humanSize(b) {
+    if (!b) return "—";
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " ميجا";
+    return Math.round(b / 1024) + " كيلو";
+  }
+  function fmtDate(d) {
+    // من غير ساعات ولا شرطة مائلة: التاريخ العربي بيتقلب في خلية RTL
+    if (!d) return "—";
+    try { return new Date(d).toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }); }
+    catch (e) { return "—"; }
+  }
+  function cleanName(name) {
+    var base = String(name || "").split(/[\\/]/).pop() || "file";
+    var stem = base.replace(/\.[^.]+$/, "")
+      .replace(/[^\w\u0621-\u064A-]+/g, "-")
+      .replace(/-+/g, "-").replace(/^-|-$/g, "")
+      .slice(0, 40);
+    return (stem || "file") + ".pdf";
+  }
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  }
+  function publicUrl(path) {
+    try {
+      var r = sb().storage.from(BUCKET).getPublicUrl(path);
+      return (r && r.data && r.data.publicUrl) || "";
+    } catch (e) { return ""; }
+  }
+  async function token() {
+    try {
+      var r = await sb().auth.getSession();
+      return (r && r.data && r.data.session && r.data.session.access_token) || "";
+    } catch (e) { return ""; }
+  }
+  function uploadWithProgress(path, file, onLoaded) {
+    return new Promise(function (resolve, reject) {
+      var base = apiBase();
+      if (!base) return reject(new Error("إعدادات سوبابيز مش مقروءة (supabase.js)."));
+      token().then(function (tk) {
+        if (!tk) return reject(new Error("مفيش جلسة دخول للمشرف. سجّل خروج وادخل تاني."));
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", base + "/storage/v1/object/" + BUCKET + "/" + path.split("/").map(encodeURIComponent).join("/"), true);
+        xhr.setRequestHeader("Authorization", "Bearer " + tk);
+        xhr.setRequestHeader("apikey", apiKey());
+        xhr.setRequestHeader("x-upsert", "true");
+        xhr.setRequestHeader("cache-control", "max-age=31536000");
+        xhr.setRequestHeader("Content-Type", "application/pdf");
+        if (xhr.upload) xhr.upload.onprogress = function (e) { if (e.lengthComputable) onLoaded(e.loaded); };
+        xhr.onload = function () {
+          if (xhr.status >= 200 && xhr.status < 300) return resolve(true);
+          var msg = "";
+          try { msg = (JSON.parse(xhr.responseText) || {}).message || ""; } catch (e) { msg = xhr.responseText || ""; }
+          var err = new Error(msg || ("كود " + xhr.status));
+          err.status = xhr.status;
+          reject(err);
+        };
+        xhr.onerror = function () { reject(new Error("الشبكة قطعت أثناء الرفع.")); };
+        xhr.send(file);
+      }).catch(reject);
+    });
+  }
+  function explain(err) {
+    var m = String((err && err.message) || err || "");
+    var s = err && err.status;
+    if (s === 413 || /too large|exceeded the maximum/i.test(m)) return "الملف أكبر من الحد المسموح (" + MAX_MB + " ميجا). اضغط الـ PDF أو قسّمه.";
+    if (s === 403 || /row-level security|Unauthorized|new row violates|violates row-level/i.test(m)) return "الرفع مرفوض: تأكد إنك داخل بحساب مشرف وإن review-files.sql اتشغّل.";
+    if (s === 404 || /Bucket not found/i.test(m)) return "الـ bucket اسمه videos مش موجود. شغّل videos-upload.sql في سوبابيز مرة واحدة.";
+    if (/relation .*review_files.* does not exist|schema cache|column .* does not exist|Could not find the table/i.test(m)) return "جدول review_files لسه مش موجود. شغّل review-files.sql في سوبابيز مرة واحدة. (" + m + ")";
+    return m || "حصل خطأ غير معروف.";
+  }
+
+  async function submit(e) {
+    if (e) e.preventDefault();
+    var c = sb();
+    if (!c) return setMsg("إعدادات سوبابيز مش متظبطة في supabase.js.", "error");
+
+    var title = String($("#nzRevTitle").value || "").trim();
+    var grade = String($("#nzRevGrade").value || "");
+    var subject = String($("#nzRevSubject").value || "").trim();
+    var file = ($("#nzRevFile").files || [])[0] || null;
+
+    if (!title) return setMsg("اكتب عنوان الملف الأول.", "error");
+    if (!grade) return setMsg("اختار الصف الدراسي.", "error");
+    if (!file) return setMsg("اختار ملف PDF الأول.", "error");
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return setMsg("الملف لازم يكون PDF.", "error");
+    if (file.size > MAX_BYTES) return setMsg("الملف " + humanSize(file.size) + " — أكبر من " + MAX_MB + " ميجا.", "error");
+
+    var btn = $("#nzRevSave");
+    var oldLabel = btn.textContent;
+    btn.disabled = true; btn.textContent = "بيرفع...";
+    setMsg("");
+    setProgress(0);
+
+    var path = FOLDER + "/" + (grade || "all") + "/" + stamp() + "-" + cleanName(file.name);
+    try {
+      await uploadWithProgress(path, file, function (loaded) { setProgress(file.size ? (100 * loaded) / file.size : 100); });
+    } catch (err) {
+      setProgress(null);
+      btn.disabled = false; btn.textContent = oldLabel;
+      setMsg("الرفع وقف: " + explain(err), "error");
+      return;
+    }
+
+    setProgress(100);
+    btn.textContent = "بيحفظ البيانات...";
+    var ins = await c.from("review_files").insert({
+      title: title,
+      grade: grade,
+      subject: subject || null,
+      file_path: path,
+      size_bytes: file.size
+    });
+    if (ins.error) {
+      setProgress(null);
+      btn.disabled = false; btn.textContent = oldLabel;
+      try { await c.storage.from(BUCKET).remove([path]); } catch (e2) {}
+      setMsg("الملف اترفع بس الحفظ فشل: " + explain(ins.error), "error");
+      return;
+    }
+
+    setProgress(null);
+    btn.disabled = false; btn.textContent = oldLabel;
+    $("#nzRevUpForm").reset();
+    $("#nzRevGrade").innerHTML = '<option value="">اختار الصف</option>' + (window.gradeOptions ? window.gradeOptions(true) : "");
+    $("#nzRevFileInfo").textContent = "مفيش ملف مختار";
+    setMsg("تم رفع «" + title + "» لـ " + gradeText(grade) + ".", "success");
+    loadList();
+  }
+
+  async function loadList() {
+    var c = sb();
+    var rows = $("#nzRevRows");
+    if (!c || !rows) return;
+    var tk = await token();
+    if (!tk) {
+      rows.innerHTML = '<tr><td colspan="6" class="muted">سجّل دخولك تشوف الملفات.</td></tr>';
+      $("#nzRevCount").textContent = "0";
+      return;
+    }
+    var res = await c.from("review_files").select("*").order("created_at", { ascending: false });
+    if (res.error) {
+      rows.innerHTML = '<tr><td colspan="6" class="error">تعذر تحميل الملفات: ' + esc(res.error.message) + ' (شغّل review-files.sql)</td></tr>';
+      return;
+    }
+    var data = res.data || [];
+    $("#nzRevCount").textContent = String(data.length);
+    if (!data.length) {
+      rows.innerHTML = '<tr><td colspan="6" class="muted">لسه مفيش ملفات مراجعة. ارفع أول واحد من الكارت اللي فوق.</td></tr>';
+      return;
+    }
+    rows.innerHTML = data.map(function (f) {
+      var url = publicUrl(f.file_path);
+      return "<tr>" +
+        "<td><b>" + esc(f.title) + "</b></td>" +
+        "<td>" + esc(gradeText(f.grade)) + "</td>" +
+        "<td>" + esc(f.subject || "—") + "</td>" +
+        "<td>" + esc(humanSize(f.size_bytes)) + "</td>" +
+        "<td>" + esc(fmtDate(f.created_at)) + "</td>" +
+        '<td><div class="form-actions">' +
+          (url ? '<a class="nz-rv-open" href="' + esc(url) + '" target="_blank" rel="noopener">فتح</a>' : "") +
+          '<button type="button" class="button button-small button-danger" data-del="' + esc(f.id) + '" data-path="' + esc(f.file_path) + '" data-title="' + esc(f.title) + '">حذف</button>' +
+        "</div></td>" +
+      "</tr>";
+    }).join("");
+  }
+
+  async function remove(e) {
+    var btn = e.target.closest("[data-del]");
+    if (!btn) return;
+    var c = sb();
+    if (!c) return;
+    var title = btn.getAttribute("data-title") || "الملف";
+    if (!confirm("حذف «" + title + "»؟ الملف هيتمسح من التخزين كمان.")) return;
+    btn.disabled = true;
+    var del = await c.from("review_files").delete().eq("id", btn.getAttribute("data-del"));
+    if (del.error) {
+      btn.disabled = false;
+      return setMsg("تعذر الحذف: " + explain(del.error), "error");
+    }
+    var path = btn.getAttribute("data-path");
+    if (path) { try { await c.storage.from(BUCKET).remove([path]); } catch (e2) {} }
+    setMsg("تم حذف «" + title + "».", "success");
+    loadList();
+  }
+
+  function wire() {
+    var form = $("#nzRevUpForm");
+    if (!form || form.dataset.wired) return;
+    form.dataset.wired = "1";
+    injectCss();
+    $("#nzRevGrade").innerHTML = '<option value="">اختار الصف</option>' + (window.gradeOptions ? window.gradeOptions(true) : "");
+    form.addEventListener("submit", submit);
+    $("#nzRevFile").addEventListener("change", function () {
+      var f = (this.files || [])[0];
+      var info = $("#nzRevFileInfo");
+      info.textContent = f ? (f.name + " — " + humanSize(f.size)) : "مفيش ملف مختار";
+      info.style.color = f && f.size > MAX_BYTES ? "#b91c1c" : "";
+    });
+    $("#nzRevRows").addEventListener("click", remove);
+  }
+
+  function boot() {
+    wire();
+    document.querySelectorAll('.tab[data-tab="videosTab"]').forEach(function (t) {
+      t.addEventListener("click", function () { setTimeout(loadList, 60); });
+    });
+    // أول ما المشرف يدخل، نجيب القايمة
+    var tries = 0;
+    var timer = setInterval(function () {
+      var box = document.getElementById("adminBox");
+      if (box && !box.classList.contains("hidden")) {
+        clearInterval(timer);
+        wire();
+        loadList();
+      }
+      if (++tries > 40) clearInterval(timer);
+    }, 400);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  window.nzReviewsRefresh = loadList;
+})();
+</script>
 <nav class="tabbar" aria-label="التنقل">
   <a class="tab" href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z"/></svg><span>الرئيسية</span></a>
   <a class="tab" href="study.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/></svg><span>بطاقات</span></a>

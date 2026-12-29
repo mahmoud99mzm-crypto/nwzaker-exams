@@ -149,7 +149,7 @@
       if (!$('meta[name="apple-mobile-web-app-capable"]')) {
         add("meta", { name: "apple-mobile-web-app-capable", content: "yes" });
         add("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" });
-        add("meta", { name: "apple-mobile-web-app-title", content: "نزاكر" });
+        add("meta", { name: "apple-mobile-web-app-title", content: "مذاكرتي" });
         add("meta", { name: "mobile-web-app-capable", content: "yes" });
       }
     } catch (e) {}

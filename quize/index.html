@@ -5,6 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f766e">
 <title>مذاكرتي — امتحانات وفيديوهات وملخصات لكل صف</title>
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="مذاكرتي">
+  <meta property="og:title" content="مذاكرتي — امتحانات بتتصحح في ثانية">
+  <meta property="og:description" content="امتحانات على منهج صفك، بتتصحح في ثانية وتوريك غلطك مع الشرح. وفيديوهات شرح وملخصات.">
+  <meta property="og:image" content="https://mozakarti.vercel.app/quize/apple-touch-icon.png">
+  <meta property="og:locale" content="ar_EG">
+  <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="منصة مذاكرتي: امتحانات بتتصحح في ثانية، وفيديوهات شرح وملخصات لكل صف. اختار صفك ومادتك وابدأ.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -19,6 +26,7 @@
   <nav class="main-nav">
     <a class="on" href="index.html">الرئيسية</a>
     <a href="study.html">بطاقات المراجعة</a>
+    <a href="reviews.html">مراجعات</a>
     <a href="games.html">ألعاب</a>
     <a href="leaderboard.html">المتصدرين</a>
     <a href="review.html">تحليلي</a>
@@ -102,6 +110,13 @@
     <span class="st-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg></span>
   </a>
 
+  <a class="strip" href="reviews.html">
+    <span class="st-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></span>
+    <span class="st-txt"><b>مراجعات</b><small>ملفات PDF لكل مادة جاهزة للتحميل</small></span>
+    <span class="st-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 6l-6 6 6 6"/></svg></span>
+  </a>
+
+
   <section class="exams" id="exams">
     <div class="sec-head"><h2 id="examsTitle">الامتحانات المتاحة</h2><span class="count-pill" id="examCount">—</span></div>
     <div class="search"><span class="s-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.7-3.7"/></svg></span><input id="nzExamSearch" type="search" placeholder="دوّر على امتحان بالاسم…" aria-label="بحث في الامتحانات"></div>
@@ -131,5 +146,46 @@
 <script src="admin-gate.js" defer></script>
 <script src="duhha.js"></script>
 <script src="nz-header.js"></script>
+
+<script>
+/* «بكرة عندك إيه» — بيملا سلايد جدولي من جدول الطالب المحفوظ */
+(function () {
+  var DAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
+  var MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
+  function ar(n) { return String(n).replace(/[0-9]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩"[+c]; }); }
+  var tm = new Date(); tm.setDate(tm.getDate() + 1);
+  var wd = tm.getDay();
+
+  function ready(fn) { if (document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
+
+  ready(function () {
+    var slide = document.querySelector(".slide.s-today");
+    if (!slide) return;
+    var figB = slide.querySelector(".date-fig b");
+    var figS = slide.querySelector(".date-fig small");
+    var lede = slide.querySelector(".lede");
+    var cta = slide.querySelector(".hero-cta .btn.primary");
+    if (figB) figB.textContent = ar(tm.getDate());
+    if (figS) figS.textContent = DAYS[wd] + " · " + MONTHS[tm.getMonth()];
+
+    try {
+      var sb = window.supabaseClient;
+      if (!sb || !sb.auth) return;
+      sb.auth.getSession().then(function (r) {
+        var uid = r && r.data && r.data.session && r.data.session.user && r.data.session.user.id;
+        if (!uid) return;
+        return sb.from("student_timetable").select("periods").eq("user_id", uid).eq("weekday", wd).maybeSingle()
+          .then(function (q) {
+            var periods = (q && q.data && q.data.periods) || [];
+            if (!periods.length) return;
+            var list = periods.filter(Boolean).slice(0, 6).join(" · ");
+            if (lede) lede.textContent = "بكرة " + DAYS[wd] + ": " + list;
+            if (cta) cta.textContent = "عدّل جدولي";
+          });
+      }).catch(function () {});
+    } catch (e) {}
+  });
+})();
+</script>
 </body>
 </html>
