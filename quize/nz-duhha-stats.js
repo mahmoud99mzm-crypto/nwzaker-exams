@@ -48,7 +48,7 @@
     if (s.max_streak) bits.push('أطول سلسلة يومية ' + s.max_streak + ' يوم');
     if (s.streak_3plus) bits.push('طلاب عدّوا 3 أيام متتالية ' + s.streak_3plus);
     if (!bits.length) return '';
-    return 'حقائق نزاكر من قاعدة البيانات (استخدم الأرقام دي لو الطالب سأل عن عدد أو ترتيب، ومتقولهاش لوحدها، ومتذكرش أسماء طلاب أبداً — أسماء المتصدرين في صفحة المتصدرين بس): ' + bits.join(' · ');
+    return 'حقائق مذاكرتي من قاعدة البيانات (استخدم الأرقام دي لو الطالب سأل عن عدد أو ترتيب، ومتقولهاش لوحدها، ومتذكرش أسماء طلاب أبداً — أسماء المتصدرين في صفحة المتصدرين بس): ' + bits.join(' · ');
   }
 
   function readCache() {
@@ -130,7 +130,7 @@
         var isPost = init && init.method && String(init.method).toUpperCase() === 'POST';
         if (isDuhha && isPost && typeof init.body === 'string' && init.body.indexOf('"message"') !== -1) {
           var body = JSON.parse(init.body);
-          if (body && typeof body.message === 'string' && body.message.indexOf('حقائق نزاكر') === -1) {
+          if (body && typeof body.message === 'string' && body.message.indexOf('حقائق مذاكرتي') === -1) {
             return load().then(function (line) {
               if (line) {
                 body.message = body.message + '\n\n[' + line + ']';

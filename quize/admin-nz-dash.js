@@ -913,3 +913,313 @@
 
   window.__nzAdmSaveExam = save;
 })();
+
+/* ===== ملخصات مستقلة (PDF) =====
+   كارت «رفع ملخص» في تبويب الفيديوهات + قايمة الملخصات المرفوعة.
+   بيرفع الملف على التخزين (bucket «videos» / فولدر «summaries») وبيكتب صف في جدول summaries،
+   فالملخص بيظهر في تاب «ملخصات» جوه صفحة المادة (nz-subject.js) مفلتر بالمادة والصف.
+   المطلوب مرة واحدة في سوبابيز: شغّل nz_summaries.sql. */
+(function () {
+  "use strict";
+  if (window.__nzAdmSums) return;
+  window.__nzAdmSums = true;
+
+  var BUCKET = "videos";
+  var FOLDER = "summaries";
+  var MAX_MB = 50;
+  var MAX_BYTES = MAX_MB * 1024 * 1024;
+  var SUBJECTS = ["عربي", "رياضيات", "علوم", "دراسات", "إنجليزي", "دين", "كمبيوتر"];
+
+  function $(s) { return document.querySelector(s); }
+  function sb() { return window.supabaseClient || null; }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c];
+    });
+  }
+  function apiBase() { try { return String(SUPABASE_URL).replace(/\/+$/, ""); } catch (e) { return ""; } }
+  function apiKey() { try { return String(SUPABASE_ANON_KEY); } catch (e) { return ""; } }
+  function gradeText(g) { return (window.gradeLabel ? window.gradeLabel(g) : g) || "—"; }
+
+  var CSS =
+    "#nzSumUpForm small{display:block;margin-top:6px;font-size:.8rem;color:#5f7a74}" +
+    "#nzSumUpForm .nz-sm-prog{display:none;align-items:center;gap:10px;margin:12px 0}" +
+    "#nzSumUpForm .nz-sm-prog.on{display:flex}" +
+    "#nzSumUpForm .nz-sm-bar{flex:1;height:12px;border-radius:999px;background:#e1ebe8;overflow:hidden}" +
+    "#nzSumUpForm .nz-sm-bar i{display:block;height:100%;width:0;border-radius:999px;background:linear-gradient(90deg,#0f766e,#14b8a6);transition:width .18s}" +
+    "#nzSumUpForm .nz-sm-prog span{font-weight:700;font-size:.9rem;color:#0f766e;min-width:44px;text-align:left}" +
+    "#nzSumMsg.nz-sm-err{background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;border-radius:12px;padding:10px 14px;font-weight:700}" +
+    "#nzSumMsg.nz-sm-ok{background:#f0fdf4;border:1px solid #86efac;color:#14532d;border-radius:12px;padding:10px 14px;font-weight:700}" +
+    "#nzSumRows a.nz-sm-open{color:#0f766e;font-weight:800;text-decoration:none;border-bottom:2px solid #ffc247}" +
+    "#nzSumRows select.nz-sm-sub{max-width:130px;padding:6px 8px;border-radius:10px;border:1px solid #dbe8e4;background:#fff;font-family:inherit;font-weight:700;color:#08201c}";
+
+  function injectCss() {
+    if ($("#nz-sums-css")) return;
+    var st = document.createElement("style");
+    st.id = "nz-sums-css";
+    st.textContent = CSS;
+    document.head.appendChild(st);
+  }
+
+  function setMsg(text, kind) {
+    var el = $("#nzSumMsg");
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "notice" + (kind === "error" ? " nz-sm-err" : kind === "success" ? " nz-sm-ok" : "");
+  }
+  function setProgress(pct) {
+    var box = $("#nzSumProg"), bar = $("#nzSumBar"), txt = $("#nzSumPct");
+    if (!box) return;
+    if (pct == null) { box.classList.remove("on"); bar.style.width = "0"; txt.textContent = "0%"; return; }
+    box.classList.add("on");
+    var p = Math.max(0, Math.min(100, Math.round(pct)));
+    bar.style.width = p + "%";
+    txt.textContent = p + "%";
+  }
+  function humanSize(b) {
+    if (!b) return "—";
+    if (b >= 1024 * 1024) return (b / (1024 * 1024)).toFixed(1) + " ميجا";
+    return Math.max(1, Math.round(b / 1024)) + " كيلو";
+  }
+  function fmtDate(d) {
+    if (!d) return "—";
+    try { return new Date(d).toLocaleDateString("ar-EG", { day: "numeric", month: "long", year: "numeric" }); }
+    catch (e) { return "—"; }
+  }
+  function cleanName(name) {
+    var base = String(name || "").split(/[\\/]/).pop() || "file";
+    var stem = base.replace(/\.[^.]+$/, "")
+      .replace(/[^A-Za-z0-9-]+/g, "-")
+      .replace(/-+/g, "-").replace(/^-|-$/g, "")
+      .slice(0, 40);
+    return (stem || "summary") + ".pdf";
+  }
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? "0" : "") + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  }
+  function publicUrl(path) {
+    try {
+      var r = sb().storage.from(BUCKET).getPublicUrl(path);
+      return (r && r.data && r.data.publicUrl) || "";
+    } catch (e) { return ""; }
+  }
+  async function token() {
+    try {
+      var r = await sb().auth.getSession();
+      return (r && r.data && r.data.session && r.data.session.access_token) || "";
+    } catch (e) { return ""; }
+  }
+  function uploadWithProgress(path, file, onLoaded) {
+    return new Promise(function (resolve, reject) {
+      var base = apiBase();
+      if (!base) return reject(new Error("إعدادات سوبابيز مش مقروءة (supabase.js)."));
+      token().then(function (tk) {
+        if (!tk) return reject(new Error("مفيش جلسة دخول للمشرف. سجّل خروج وادخل تاني."));
+        var xhr = new XMLHttpRequest();
+        xhr.open("POST", base + "/storage/v1/object/" + BUCKET + "/" + path.split("/").map(encodeURIComponent).join("/"), true);
+        xhr.setRequestHeader("Authorization", "Bearer " + tk);
+        xhr.setRequestHeader("apikey", apiKey());
+        xhr.setRequestHeader("x-upsert", "true");
+        xhr.setRequestHeader("cache-control", "max-age=31536000");
+        xhr.setRequestHeader("Content-Type", "application/pdf");
+        if (xhr.upload) xhr.upload.onprogress = function (e) { if (e.lengthComputable) onLoaded(e.loaded); };
+        xhr.onload = function () {
+          if (xhr.status >= 200 && xhr.status < 300) return resolve(true);
+          var msg = "";
+          try { msg = (JSON.parse(xhr.responseText) || {}).message || ""; } catch (e) { msg = xhr.responseText || ""; }
+          var err = new Error(msg || ("كود " + xhr.status));
+          err.status = xhr.status;
+          reject(err);
+        };
+        xhr.onerror = function () { reject(new Error("الشبكة قطعت أثناء الرفع.")); };
+        xhr.send(file);
+      }).catch(reject);
+    });
+  }
+  function explain(err) {
+    var m = String((err && err.message) || err || "");
+    var s = err && err.status;
+    if (s === 413 || /too large|exceeded the maximum/i.test(m)) return "الملف أكبر من الحد المسموح (" + MAX_MB + " ميجا). اضغط الـ PDF أو قسّمه.";
+    if (s === 403 || /row-level security|Unauthorized|new row violates|violates row-level/i.test(m)) return "الرفع مرفوض: تأكد إنك داخل بحساب مشرف وإن nz_summaries.sql اتشغّل. (" + m + ")";
+    if (s === 404 || /Bucket not found/i.test(m)) return "الـ bucket اسمه videos مش موجود. شغّل videos-upload.sql في سوبابيز مرة واحدة.";
+    if (/relation .*summaries.* does not exist|schema cache|column .* does not exist|Could not find the table/i.test(m)) return "جدول summaries لسه مش جاهز. شغّل nz_summaries.sql في سوبابيز مرة واحدة. (" + m + ")";
+    return m || "حصل خطأ غير معروف.";
+  }
+
+  async function submit(e) {
+    if (e) e.preventDefault();
+    var c = sb();
+    if (!c) return setMsg("إعدادات سوبابيز مش متظبطة في supabase.js.", "error");
+
+    var title = String($("#nzSumTitle").value || "").trim();
+    var grade = String($("#nzSumGrade").value || "");
+    var subject = String($("#nzSumSubject").value || "").trim();
+    var file = ($("#nzSumFile").files || [])[0] || null;
+
+    if (!title) return setMsg("اكتب عنوان الملخص الأول.", "error");
+    if (!grade) return setMsg("اختار الصف الدراسي.", "error");
+    if (!subject) return setMsg("اختار المادة عشان الملخص يظهر في صفحتها.", "error");
+    if (!file) return setMsg("اختار ملف PDF الأول.", "error");
+    if (!/\.pdf$/i.test(file.name) && file.type !== "application/pdf") return setMsg("الملف لازم يكون PDF.", "error");
+    if (file.size > MAX_BYTES) return setMsg("الملف " + humanSize(file.size) + " — أكبر من " + MAX_MB + " ميجا.", "error");
+
+    var btn = $("#nzSumSave");
+    var oldLabel = btn.textContent;
+    btn.disabled = true; btn.textContent = "بيرفع...";
+    setMsg("");
+    setProgress(0);
+
+    var path = FOLDER + "/" + (grade || "all") + "/" + stamp() + "-" + cleanName(file.name);
+    try {
+      await uploadWithProgress(path, file, function (loaded) { setProgress(file.size ? (100 * loaded) / file.size : 100); });
+    } catch (err) {
+      setProgress(null);
+      btn.disabled = false; btn.textContent = oldLabel;
+      setMsg("الرفع وقف: " + explain(err), "error");
+      return;
+    }
+
+    setProgress(100);
+    btn.textContent = "بيحفظ البيانات...";
+    var ins = await c.from("summaries").insert({
+      title: title,
+      grade: grade,
+      subject: subject,
+      file_path: path,
+      file_url: publicUrl(path),
+      size_bytes: file.size
+    });
+    if (ins.error) {
+      setProgress(null);
+      btn.disabled = false; btn.textContent = oldLabel;
+      try { await c.storage.from(BUCKET).remove([path]); } catch (e2) {}
+      setMsg("الملف اترفع بس الحفظ فشل: " + explain(ins.error), "error");
+      return;
+    }
+
+    setProgress(null);
+    btn.disabled = false; btn.textContent = oldLabel;
+    $("#nzSumUpForm").reset();
+    $("#nzSumGrade").innerHTML = '<option value="">اختار الصف</option>' + (window.gradeOptions ? window.gradeOptions(true) : "");
+    $("#nzSumSubject").innerHTML = '<option value="">اختار المادة</option>' + SUBJECTS.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join("");
+    $("#nzSumFileInfo").textContent = "مفيش ملف مختار";
+    setMsg("تم رفع «" + title + "» لـ " + gradeText(grade) + " — " + subject + ".", "success");
+    loadList();
+  }
+
+  async function loadList() {
+    var c = sb();
+    var rows = $("#nzSumRows");
+    if (!c || !rows) return;
+    var tk = await token();
+    if (!tk) {
+      rows.innerHTML = '<tr><td colspan="6" class="muted">سجّل دخولك تشوف الملخصات.</td></tr>';
+      $("#nzSumCount").textContent = "0";
+      return;
+    }
+    var res = await c.from("summaries").select("*").order("created_at", { ascending: false });
+    if (res.error) {
+      rows.innerHTML = '<tr><td colspan="6" class="error">تعذر تحميل الملخصات: ' + esc(res.error.message) + ' (شغّل nz_summaries.sql)</td></tr>';
+      return;
+    }
+    var data = res.data || [];
+    $("#nzSumCount").textContent = String(data.length);
+    if (!data.length) {
+      rows.innerHTML = '<tr><td colspan="6" class="muted">لسه مفيش ملخصات. ارفع أول واحد من الكارت اللي فوق.</td></tr>';
+      return;
+    }
+    rows.innerHTML = data.map(function (f) {
+      var url = f.file_url || publicUrl(f.file_path);
+      var opts = SUBJECTS.map(function (x) {
+        return '<option value="' + esc(x) + '"' + (x === f.subject ? ' selected' : '') + '>' + esc(x) + '</option>';
+      }).join('');
+      if (f.subject && SUBJECTS.indexOf(f.subject) < 0) {
+        opts = '<option value="' + esc(f.subject) + '" selected>' + esc(f.subject) + '</option>' + opts;
+      }
+      return "<tr>" +
+        "<td><b>" + esc(f.title) + "</b></td>" +
+        "<td>" + esc(gradeText(f.grade)) + "</td>" +
+        '<td><select class="nz-sm-sub" data-sub="' + esc(f.id) + '" aria-label="مادة الملخص">' + opts + '</select></td>' +
+        "<td>" + esc(humanSize(f.size_bytes)) + "</td>" +
+        "<td>" + esc(fmtDate(f.created_at)) + "</td>" +
+        '<td><div class="form-actions">' +
+        (url ? '<a class="nz-sm-open" href="' + esc(url) + '" target="_blank" rel="noopener">فتح</a>' : "") +
+        '<button type="button" class="button button-small button-danger" data-del="' + esc(f.id) + '" data-path="' + esc(f.file_path || "") + '" data-title="' + esc(f.title) + '">حذف</button>' +
+        "</div></td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  // تغيير مادة ملخص من القايمة (بدل ما يتمسح ويترفع تاني)
+  async function changeSubject(e) {
+    var sel = e.target.closest("[data-sub]");
+    if (!sel) return;
+    var c = sb();
+    if (!c) return;
+    sel.disabled = true;
+    var r = await c.from("summaries").update({ subject: sel.value }).eq("id", sel.getAttribute("data-sub"));
+    sel.disabled = false;
+    if (r.error) return setMsg("تعذر تعديل المادة: " + explain(r.error), "error");
+    setMsg("اتغيرت المادة لـ «" + sel.value + "» — الملخص هيظهر في صفحة المادة دي.", "success");
+  }
+
+  async function remove(e) {
+    var btn = e.target.closest("[data-del]");
+    if (!btn) return;
+    var c = sb();
+    if (!c) return;
+    var title = btn.getAttribute("data-title") || "الملخص";
+    if (!confirm("حذف «" + title + "»؟ الملف هيتمسح من التخزين كمان.")) return;
+    btn.disabled = true;
+    var del = await c.from("summaries").delete().eq("id", btn.getAttribute("data-del"));
+    if (del.error) {
+      btn.disabled = false;
+      return setMsg("تعذر الحذف: " + explain(del.error), "error");
+    }
+    var path = btn.getAttribute("data-path");
+    if (path) { try { await c.storage.from(BUCKET).remove([path]); } catch (e2) {} }
+    setMsg("تم حذف «" + title + "».", "success");
+    loadList();
+  }
+
+  function wire() {
+    var form = $("#nzSumUpForm");
+    if (!form || form.dataset.wired) return;
+    form.dataset.wired = "1";
+    injectCss();
+    $("#nzSumGrade").innerHTML = '<option value="">اختار الصف</option>' + (window.gradeOptions ? window.gradeOptions(true) : "");
+    $("#nzSumSubject").innerHTML = '<option value="">اختار المادة</option>' + SUBJECTS.map(function (x) { return '<option value="' + esc(x) + '">' + esc(x) + '</option>'; }).join("");
+    form.addEventListener("submit", submit);
+    $("#nzSumFile").addEventListener("change", function () {
+      var f = (this.files || [])[0];
+      var info = $("#nzSumFileInfo");
+      info.textContent = f ? (f.name + " — " + humanSize(f.size)) : "مفيش ملف مختار";
+      info.style.color = f && f.size > MAX_BYTES ? "#b91c1c" : "";
+    });
+    $("#nzSumRows").addEventListener("click", remove);
+    $("#nzSumRows").addEventListener("change", changeSubject);
+  }
+
+  function boot() {
+    wire();
+    document.querySelectorAll('.tab[data-tab="videosTab"]').forEach(function (t) {
+      t.addEventListener("click", function () { setTimeout(loadList, 60); });
+    });
+    var tries = 0;
+    var timer = setInterval(function () {
+      var box = document.getElementById("adminBox");
+      if (box && !box.classList.contains("hidden")) {
+        clearInterval(timer);
+        wire();
+        loadList();
+      }
+      if (++tries > 40) clearInterval(timer);
+    }, 400);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
+  window.nzSummariesRefresh = loadList;
+})();

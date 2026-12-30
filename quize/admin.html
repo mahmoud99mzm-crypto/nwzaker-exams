@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>لوحة المشرف - nwzaker-exam</title>
+<title>لوحة المشرف - مذاكرتي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
@@ -138,6 +138,20 @@
 
     <div class="adm-sec-head" style="margin-top:22px"><h3>ملفات المراجعة المرفوعة</h3><span class="adm-count" id="nzRevCount">0</span></div>
     <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الملف</th><th>الصف</th><th>المادة</th><th>الحجم</th><th>تاريخ الرفع</th><th>إجراءات</th></tr></thead><tbody id="nzRevRows"><tr><td colspan="6" class="muted">سجّل دخولك تشوف الملفات.</td></tr></tbody></table></div>
+    <form id="nzSumUpForm" class="card" style="background:#f0faf8;margin-top:18px">
+      <h3 style="margin:0 0 4px">رفع ملخص (PDF)</h3>
+      <p class="muted" style="margin:0 0 12px">الملخص ده مستقل عن الفيديوهات: بيظهر في تاب «ملخصات» جوه صفحة المادة اللي تختارها.</p>
+      <div class="field"><label for="nzSumTitle">عنوان الملخص</label><input id="nzSumTitle" maxlength="200" placeholder="مثال: ملخص النحو — الترم الأول"></div>
+      <div class="field"><label for="nzSumGrade">الصف الدراسي</label><select id="nzSumGrade"></select></div>
+      <div class="field"><label for="nzSumSubject">المادة</label><select id="nzSumSubject"></select></div>
+      <div class="field"><label for="nzSumFile">ملف PDF</label><input id="nzSumFile" type="file" accept="application/pdf,.pdf"><small id="nzSumFileInfo">مفيش ملف مختار</small></div>
+      <div class="nz-sm-prog" id="nzSumProg"><div class="nz-sm-bar"><i id="nzSumBar"></i></div><span id="nzSumPct">0%</span></div>
+      <div class="form-actions"><button id="nzSumSave" class="button" type="submit">رفع الملخص</button></div>
+      <p id="nzSumMsg" class="notice" role="status"></p>
+    </form>
+
+    <div class="adm-sec-head" style="margin-top:22px"><h3>الملخصات المرفوعة</h3><span class="adm-count" id="nzSumCount">0</span></div>
+    <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الملخص</th><th>الصف</th><th>المادة</th><th>الحجم</th><th>تاريخ الرفع</th><th>إجراءات</th></tr></thead><tbody id="nzSumRows"><tr><td colspan="6" class="muted">سجّل دخولك تشوف الملخصات.</td></tr></tbody></table></div>
     <div class="adm-toolbar"><div class="adm-search"><input id="videoSearch" placeholder="ابحث بعنوان الفيديو"></div><select id="videoGradeFilter"></select></div>
     <div class="adm-tablewrap"><table class="adm-table"><thead><tr><th>الفيديو</th><th>الصف</th><th>المادة</th><th>الرابط</th><th>تاريخ الإضافة</th><th>إجراءات</th></tr></thead><tbody id="videoList"></tbody></table></div>
     <div id="videoPager" class="adm-pager"></div>

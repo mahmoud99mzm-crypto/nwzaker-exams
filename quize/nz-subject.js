@@ -106,18 +106,58 @@
     document.removeEventListener('keydown', escClose);
   }
 
+  var SUMCOLS = 'id,title,grade,file_url';
+  var SUM_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>';
+  var SUM_CSS =
+    '.slist .srow{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line,#dbe8e4);' +
+    'border-radius:16px;padding:12px 14px;text-decoration:none;box-shadow:0 10px 20px -22px rgba(11,42,38,.9);' +
+    'transition:border-color .15s,box-shadow .15s}' +
+    '.slist .srow:hover{border-color:#34e0c4;box-shadow:0 12px 24px -18px rgba(15,118,110,.35)}' +
+    '.slist .srow-ico{flex:0 0 auto;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:#e6fbf5;color:#0f766e}' +
+    '.slist .srow-ico svg{width:20px;height:20px}' +
+    '.slist .srow-t{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1;text-align:start}' +
+    '.slist .srow-t b{font-weight:800;font-size:1rem;color:var(--ink,#08201c);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+    '.slist .srow-t small{font-size:.78rem;font-weight:700;color:var(--muted,#4e6b66)}' +
+    '.slist .srow-go{flex:0 0 auto;font-size:.82rem;font-weight:800;color:#0f766e;background:#e6fbf5;border-radius:999px;padding:6px 12px}' +
+    'html.nz-dark .slist .srow{background:#0f1f1c;border-color:#1d3630;box-shadow:none}' +
+    'html.nz-dark .slist .srow-t b{color:#e8f5f1}' +
+    'html.nz-dark .slist .srow-t small{color:#9dc0b8}' +
+    'html.nz-dark .slist .srow-ico,html.nz-dark .slist .srow-go{background:#132a26;color:#34e0c4}';
+  function injectSumCss() {
+    if (document.getElementById('nz-sub-sums-css')) return;
+    var st = document.createElement('style');
+    st.id = 'nz-sub-sums-css';
+    st.textContent = SUM_CSS;
+    document.head.appendChild(st);
+  }
+
   function loadSums() {
     return new Promise(function (resolve) {
       var sb = window.supabaseClient;
-      if (sb && sb.from) {
-        try {
-          sb.from('summaries').select('id,title,grade,file_url')
-            .then(function (r) { resolve(r && !r.error && r.data ? r.data : []); }).catch(function () { resolve([]); });
-          return;
-        } catch (e) {}
+      if (!sb || !sb.from) return resolve([]);
+      function run(cols, ordered) {
+        return new Promise(function (ok) {
+          try {
+            var q = sb.from('summaries').select(cols);
+            if (ordered) q = q.order('created_at', { ascending: false });
+            q.then(function (r) { ok(r || {}); }).catch(function (e) { ok({ error: e }); });
+          } catch (e) { ok({ error: e }); }
+        });
       }
-      resolve([]);
+      // لو عمود subject (أو created_at) لسه مش موجود، نرجع للأعمدة القديمة
+      run(SUMCOLS + ',subject,created_at', true).then(function (r) {
+        if (!r.error && r.data) return resolve(r.data);
+        run(SUMCOLS, false).then(function (r2) { resolve(!r2.error && r2.data ? r2.data : []); });
+      });
     });
+  }
+
+  // مادة الملخص: عمود summaries.subject لو موجود، وإلا تخمين من العنوان.
+  // '' معناها مش عارفين مادته — بنعرضه في كل المواد عشان ملخص قديم مايختفيش.
+  function sumSlug(s) {
+    var sub = s && s.subject != null ? String(s.subject).trim() : '';
+    if (sub) return slugOf(sub) || 'other';
+    return slugOf(s && s.title) || '';
   }
 
   function paintPager() {
@@ -252,6 +292,8 @@
   function paintSums() {
     var box = document.getElementById('sumsList');
     var items = sums.filter(function (s) {
+      var sg = sumSlug(s);
+      if (sg && sg !== SUB.slug) return false; // ملخص مادة تانية
       var g = window.normGrade ? window.normGrade(s.grade) : s.grade;
       return !activeGrade || g === activeGrade || !g;
     });
@@ -259,8 +301,13 @@
       box.innerHTML = '<p class="empty">مفيش ملخصات لمادة ' + esc(SUB.name) + ' في ' + esc(N.gLabel(activeGrade)) + ' لسه.</p>';
       return 0;
     }
+    injectSumCss();
     box.innerHTML = items.map(function (s) {
-      return '<a class="srow" href="' + esc(s.file_url || '#') + '" target="_blank" rel="noopener"><b>' + esc(s.title) + '</b><span>' + esc(N.gLabel(window.normGrade ? window.normGrade(s.grade) : s.grade)) + '</span></a>';
+      var g = N.gLabel(window.normGrade ? window.normGrade(s.grade) : s.grade);
+      return '<a class="srow" href="' + esc(s.file_url || '#') + '" target="_blank" rel="noopener">' +
+        '<i class="srow-ico" aria-hidden="true">' + SUM_ICO + '</i>' +
+        '<span class="srow-t"><b>' + esc(s.title) + '</b><small>' + esc(g) + ' · PDF</small></span>' +
+        '<span class="srow-go">فتح</span></a>';
     }).join('');
     return items.length;
   }

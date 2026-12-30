@@ -1,4 +1,4 @@
-/* نزاكر - service worker: يخلي الموقع يفتح من غير نت، وبيستقبل إشعارات push */
+/* مذاكرتي - service worker: يخلي الموقع يفتح من غير نت، وبيستقبل إشعارات push */
 const CACHE = "nz-cache-v3";
 const CORE = [
   "./index.html", "./study.html", "./games.html", "./videos.html", "./profile.html",
@@ -45,9 +45,12 @@ self.addEventListener("push", function (e) {
   try { d = e.data ? e.data.json() : {}; }
   catch (err) { try { d = { body: e.data.text() }; } catch (e2) { d = {}; } }
 
-  var title = d.title || "نزاكر";
+  var title = d.title || "مذاكرتي";
+  title = String(title).replace(/نزاكر/g, "مذاكرتي");
+  var body = d.body || "عندك حاجة جديدة على مذاكرتي.";
+  body = String(body).replace(/نزاكر/g, "مذاكرتي");
   var options = {
-    body: d.body || "عندك حاجة جديدة على نزاكر.",
+    body: body,
     icon: d.icon || "./icon-192.png",
     badge: "./icon-192.png",
     dir: "rtl",

@@ -82,7 +82,7 @@
 
   var IOS_STEPS = '<b>خطوتين بس:</b><ol>' +
     '<li>افتح الموقع في <b>Safari</b>، ودوس زر المشاركة <b>↥</b> تحت.</li>' +
-    '<li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b>، وبعدها افتح نزاكر من الأيقونة اللي على الشاشة.</li></ol>';
+    '<li>اختار <b>«إضافة إلى الشاشة الرئيسية»</b>، وبعدها افتح مذاكرتي من الأيقونة اللي على الشاشة.</li></ol>';
 
   function bindUI() {
     var card = document.getElementById("installCard");
@@ -115,7 +115,7 @@
 
       if (card && !st.installed) {
         if (st.canPrompt) {
-          if (stateEl) stateEl.textContent = "ثبّت نزاكر على شاشتك: يفتح أسرع، وبيشتغل من غير متصفح.";
+          if (stateEl) stateEl.textContent = "ثبّت مذاكرتي على شاشتك: يفتح أسرع، وبيشتغل من غير متصفح.";
           if (helpEl) { helpEl.innerHTML = ""; helpEl.classList.add("hidden"); helpEl.setAttribute("hidden", ""); }
           show(btn, true);
         } else if (st.ios) {

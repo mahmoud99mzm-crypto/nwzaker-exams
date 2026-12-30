@@ -14,8 +14,8 @@
   var TITLES = [                                              // العنوان حسب أطول سلسلة
     [7, "مذاكر منتظم", "🥉"],
     [14, "مثابر", "🥈"],
-    [30, "بطل نزاكر", "🥇"],
-    [60, "أسطورة نزاكر", "👑"]
+    [30, "بطل مذاكرتي", "🥇"],
+    [60, "أسطورة مذاكرتي", "👑"]
   ];
   var BOARD_SIZE = 5;                                         // عدد الطلاب في اللوحة
   // =====================================
@@ -138,9 +138,9 @@
   // ===== زرار المشاركة =====
   function shareText(kind, a, b, c) {
     if (kind === "exam") {
-      return "حليت امتحان «" + a + "» على نزاكر وجبت " + b + " من " + c + " ✅\nجرّب انت كمان 👇";
+      return "حليت امتحان «" + a + "» على مذاكرتي وجبت " + b + " من " + c + " ✅\nجرّب انت كمان 👇";
     }
-    return "جاوبت سؤال النهاردة على نزاكر" + (a ? " و" + a + " يوم ورا بعض 🔥" : "") + "\nجرّب انت كمان 👇";
+    return "جاوبت سؤال النهاردة على مذاكرتي" + (a ? " و" + a + " يوم ورا بعض 🔥" : "") + "\nجرّب انت كمان 👇";
   }
   function shareUrl(kind, a, b, c) {
     return "https://wa.me/?text=" + encodeURIComponent(shareText(kind, a, b, c) + "\n" + SITE_URL);
@@ -154,7 +154,7 @@
       var url = shareUrl(kind, a, b, c);
       try {
         if (navigator.share) {
-          navigator.share({ title: "نزاكر", text: shareText(kind, a, b, c), url: SITE_URL }).catch(function () { window.open(url, "_blank", "noopener"); });
+          navigator.share({ title: "مذاكرتي", text: shareText(kind, a, b, c), url: SITE_URL }).catch(function () { window.open(url, "_blank", "noopener"); });
           return;
         }
       } catch (e) {}
