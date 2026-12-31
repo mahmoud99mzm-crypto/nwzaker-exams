@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /quize/admin.html
+
+Sitemap: https://mozakarti.vercel.app/sitemap.xml
