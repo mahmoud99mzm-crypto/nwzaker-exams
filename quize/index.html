@@ -146,46 +146,7 @@
 <script src="admin-gate.js" defer></script>
 <script src="duhha.js"></script>
 <script src="nz-header.js"></script>
+<script src="nz-timetable.js"></script>
 
-<script>
-/* «بكرة عندك إيه» — بيملا سلايد جدولي من جدول الطالب المحفوظ */
-(function () {
-  var DAYS = ["الأحد","الاثنين","الثلاثاء","الأربعاء","الخميس","الجمعة","السبت"];
-  var MONTHS = ["يناير","فبراير","مارس","أبريل","مايو","يونيو","يوليو","أغسطس","سبتمبر","أكتوبر","نوفمبر","ديسمبر"];
-  function ar(n) { return String(n).replace(/[0-9]/g, function (c) { return "٠١٢٣٤٥٦٧٨٩"[+c]; }); }
-  var tm = new Date(); tm.setDate(tm.getDate() + 1);
-  var wd = tm.getDay();
-
-  function ready(fn) { if (document.readyState !== "loading") fn(); else document.addEventListener("DOMContentLoaded", fn); }
-
-  ready(function () {
-    var slide = document.querySelector(".slide.s-today");
-    if (!slide) return;
-    var figB = slide.querySelector(".date-fig b");
-    var figS = slide.querySelector(".date-fig small");
-    var lede = slide.querySelector(".lede");
-    var cta = slide.querySelector(".hero-cta .btn.primary");
-    if (figB) figB.textContent = ar(tm.getDate());
-    if (figS) figS.textContent = DAYS[wd] + " · " + MONTHS[tm.getMonth()];
-
-    try {
-      var sb = window.supabaseClient;
-      if (!sb || !sb.auth) return;
-      sb.auth.getSession().then(function (r) {
-        var uid = r && r.data && r.data.session && r.data.session.user && r.data.session.user.id;
-        if (!uid) return;
-        return sb.from("student_timetable").select("periods").eq("user_id", uid).eq("weekday", wd).maybeSingle()
-          .then(function (q) {
-            var periods = (q && q.data && q.data.periods) || [];
-            if (!periods.length) return;
-            var list = periods.filter(Boolean).slice(0, 6).join(" · ");
-            if (lede) lede.textContent = "بكرة " + DAYS[wd] + ": " + list;
-            if (cta) cta.textContent = "عدّل جدولي";
-          });
-      }).catch(function () {});
-    } catch (e) {}
-  });
-})();
-</script>
 </body>
 </html>
