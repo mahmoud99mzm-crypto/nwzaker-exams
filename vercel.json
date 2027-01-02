@@ -1,4 +1,9 @@
 {
+  "functions": {
+    "api/mozakarti.js": {
+      "maxDuration": 30
+    }
+  },
   "redirects": [
     {
       "source": "/",
